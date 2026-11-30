@@ -6097,6 +6097,61 @@ html{background:#EEF3FD}
  #screen-admin .qa-cg{flex-wrap:wrap}#screen-admin .qa-cg select{width:100%}
 }
 @media(prefers-reduced-motion:reduce){#screen-admin .qa-ed{animation:none}#screen-admin *{transition-duration:.01ms!important}}
+/* ══ Ficha por usuario ══ */
+#screen-admin .qa-ed{padding:0;animation:qaIn .38s var(--qa-ease) both}
+#screen-admin .qa-bc{display:flex;align-items:center;gap:10px;padding:14px var(--qa-pad) 0;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--q-brand,#1F47B8)}
+#screen-admin .qa-bc .qa-bk{display:none;border:0;background:var(--q-soft,#EBF0FD);color:var(--q-brand,#1F47B8);border-radius:99px;padding:7px 12px;font:inherit;font-size:12px;font-weight:800;letter-spacing:0;text-transform:none;cursor:pointer;align-items:center;gap:6px}
+#screen-admin .qa-eh{padding:12px var(--qa-pad) 18px;border-bottom:0;gap:16px;align-items:center}
+#screen-admin .qa-eh .qa-av{width:64px;height:64px;font-size:20px;box-shadow:0 0 0 3px #fff,0 0 0 4px var(--q-line,#E4E9F2)}
+#screen-admin .qa-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#screen-admin .qa-tag.ok{background:#E6F6EE;color:#13744A}
+#screen-admin .qa-tabs{position:sticky;top:64px;z-index:5;display:flex;gap:4px;padding:0 var(--qa-pad);background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--q-line,#E4E9F2);overflow-x:auto;scrollbar-width:none}
+#screen-admin .qa-tb{position:relative;display:inline-flex;align-items:center;gap:8px;padding:14px 14px 13px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:700;color:var(--q-mut,#68758E);cursor:pointer;white-space:nowrap;transition:color .18s}
+#screen-admin .qa-tb:hover{color:var(--q-ink,#0E1A33)}
+#screen-admin .qa-tb.on{color:var(--q-brand,#1F47B8)}
+#screen-admin .qa-tb::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--q-brand,#1F47B8);transform:scaleX(0);transition:transform .28s var(--qa-ease)}
+#screen-admin .qa-tb.on::after{transform:scaleX(1)}
+#screen-admin .qa-tb em{font-style:normal;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--q-wash,#F2F5FA);color:var(--q-mut,#68758E)}
+#screen-admin .qa-pane{padding:24px var(--qa-pad) 8px;animation:qaIn .3s var(--qa-ease) both}
+#screen-admin .qa-ph{display:flex;align-items:center;gap:20px;padding:18px;border:1px solid var(--q-line,#E4E9F2);border-radius:18px;background:var(--q-wash,#F7F9FC);margin-bottom:20px}
+#screen-admin .qa-bigav{position:relative;width:96px;height:96px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:800;color:#fff;background:linear-gradient(135deg,#3563E9,#193A98);box-shadow:0 0 0 4px #fff,0 8px 20px -10px rgba(14,26,51,.4)}
+#screen-admin .qa-bigav img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+#screen-admin .qa-cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;border:3px solid #fff;background:var(--q-brand,#1F47B8);color:#fff;font-size:12px;cursor:pointer;display:grid;place-items:center;transition:transform .15s}
+#screen-admin .qa-cam:hover{transform:scale(1.08)}
+#screen-admin .qa-phi b{display:block;font-size:15px;font-weight:800}
+#screen-admin .qa-phi small{display:block;font-size:12.5px;color:var(--q-mut,#68758E);margin:2px 0 10px}
+#screen-admin .qa-row{display:flex;flex-wrap:wrap;gap:8px}
+#screen-admin .qa-row .qa-btn{height:36px;padding:0 14px;font-size:13px}
+#screen-admin .qa-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#screen-admin .qa-form .qa-f input,#screen-admin .qa-form .qa-f select{width:100%;height:46px;border-radius:12px;border:1px solid var(--q-line,#E4E9F2);background:#fff;padding:0 14px;font:inherit;font-size:15px;font-weight:600;color:var(--q-ink,#0E1A33);outline:none;transition:border-color .15s,box-shadow .15s}
+#screen-admin .qa-form .qa-f select{-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364748B' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center}
+#screen-admin .qa-form .qa-f input:focus,#screen-admin .qa-form .qa-f select:focus{border-color:var(--q-brand,#1F47B8);box-shadow:0 0 0 4px rgba(31,71,184,.1)}
+#screen-admin .qa-form .qa-f input.ro{background:var(--q-wash,#F7F9FC);color:var(--q-mut,#68758E)}
+#screen-admin .qa-act{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:14px;padding:14px 16px;border:1px solid var(--q-line,#E4E9F2);border-radius:14px}
+#screen-admin .qa-act b{display:block;font-size:14px}#screen-admin .qa-act small{font-size:12.5px;color:var(--q-mut,#68758E)}
+#screen-admin .qa-copy{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;font-weight:700;color:var(--q-ink2,#38455F)}
+#screen-admin .qa-copy i{color:var(--q-brand,#1F47B8)}
+#screen-admin .qa-copy select{flex:1;max-width:280px;height:38px;border-radius:10px;border:1px solid var(--q-line,#E4E9F2);background:#fff;padding:0 10px;font:inherit;font-size:13.5px}
+#screen-admin .qa-ps{display:block;margin:6px 0 4px}
+#screen-admin .qa-ps input{width:100%;height:42px;border-radius:99px;border:1px solid var(--q-line,#E4E9F2);background:var(--q-wash,#F7F9FC);padding:0 14px 0 38px;font:inherit;font-size:14px;outline:none}
+#screen-admin .qa-ps input:focus{border-color:var(--q-brand,#1F47B8);background:#fff}
+#screen-admin .qa-mq{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#screen-admin .qa-mq .qa-md{margin:12px 0 4px}#screen-admin .qa-mq .qa-lnk{font-size:12.5px}
+#screen-admin .qa-ef{position:sticky;bottom:0;z-index:6;margin:16px 0 0;padding:14px var(--qa-pad);background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--q-line,#E4E9F2);border-radius:0 0 var(--qa-card-r) var(--qa-card-r)}
+#screen-admin .qa-ef .qa-btn[disabled]{opacity:.45}
+@media(max-width:1000px){
+ #screen-admin .qa-bc .qa-bk{display:inline-flex}
+ #screen-admin .qa-wrap:not(.has-sel) #qa-ed{display:none}
+ #screen-admin .qa-wrap.has-sel .qa-list{display:none}
+ #screen-admin .qa-ed{padding:0}
+ #screen-admin .qa-tabs{top:52px}
+ #screen-admin .qa-form{grid-template-columns:1fr}
+ #screen-admin .qa-ph{flex-direction:column;text-align:center}#screen-admin .qa-row{justify-content:center}
+ #screen-admin .qa-act{flex-direction:column;align-items:stretch}
+ #screen-admin .qa-ef{bottom:0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+ #screen-admin .qa-ef .qa-l{width:100%;margin:0}
+ #screen-admin .qa-list{max-height:none}#screen-admin .qa-users{max-height:none}
+}
 </style>
 </head>
 <body>
@@ -17841,7 +17896,7 @@ html.qsp-admin #tab-config{display:flex!important}
     <button class="qa-btn pri" type="button" onclick="qaNuevo()"><i class="fas fa-user-plus"></i><span>Nuevo usuario</span></button>
     <button class="qa-btn" type="button" onclick="doLogout()" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="fas fa-arrow-right-from-bracket"></i></button>
   </header>
-  <main class="qa-wrap">
+  <main class="qa-wrap" id="qa-wrap">
     <section class="qa-card qa-list">
       <div class="qa-lh">
         <h3>Usuarios<span id="qa-n"></span></h3>
@@ -17971,7 +18026,7 @@ function qaCan(p, key) {
 
 /* ── Aplicar permisos al usuario que inicia sesión ── */
 const QA_RAW = {};
-function qaDenied() { showToast('Su usuario no tiene permiso para esta acción.', 'error'); }
+function qaDenied() { /* sin aviso: la función simplemente no está disponible, igual que el cargo */ }
 function qaGet(name) { var m = /^(ISOA|DOCS|AAI)\./.exec(name); if (m) return window[m[1]] && window[m[1]][name.slice(m[0].length)]; return window[name]; }
 function qaSet(name, fn) { var m = /^(ISOA|DOCS|AAI)\./.exec(name); if (m) { if (window[m[1]]) window[m[1]][name.slice(m[0].length)] = fn; } else window[name] = fn; }
 function qaApply(raw) {
@@ -18071,47 +18126,66 @@ function qaRenderList() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.qa-u');
-  if (b) { QA.cargo = undefined; QA.sel = b.dataset.uid; QA.draft = JSON.parse(JSON.stringify(qaNorm(QA.acceso[QA.sel]))); qaRenderList(); qaRenderEd(); if (innerWidth <= 900) document.getElementById('qa-ed').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (b) { QA.cargo = undefined; QA.pf = null; QA.tab = 'perfil'; QA.sel = b.dataset.uid; QA.draft = JSON.parse(JSON.stringify(qaNorm(QA.acceso[QA.sel]))); qaRenderList(); qaRenderEd(); document.getElementById('qa-wrap').classList.add('has-sel'); if (innerWidth <= 900) window.scrollTo({ top: 0 }); return; }
+  if (e.target.closest && e.target.closest('#qa-back-list')) { document.getElementById('qa-wrap').classList.remove('has-sel'); return; }
   const hd = e.target.closest && e.target.closest('.qa-mh2');
   if (hd && !e.target.closest('.qa-tgl')) { const k = hd.dataset.m; QA.open[k] = !QA.open[k]; hd.parentNode.classList.toggle('open', !!QA.open[k]); }
   const pr = e.target.closest && e.target.closest('[data-preset]'); if (pr) qaPreset(pr.dataset.preset);
 });
 function qaTgl(key, on, dis, cls) { return `<span class="qa-tgl${cls ? ' ' + cls : ''}"><input type="checkbox" data-key="${key}"${on ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${key}"><span class="qa-tg"></span></span>`; }
+function qaPf(u) { if (!QA.pf || QA.pf.uid !== u.uid) QA.pf = { uid: u.uid, nombre: u.nombre, telefono: (QA.perfiles[u.uid] || {}).telefono || '', foto: u.foto || '' }; return QA.pf; }
+function qaModHtml(m, P) {
+  const modOn = !m.tab || P['mod.' + m.k] !== false; let mo = 0, mn = 0;
+  m.groups.forEach(g => g.items.forEach(it => { mn++; if (qaCan(P, it[0])) mo++; }));
+  const groups = m.groups.map(g => {
+    const gOn = !g.k || P[g.k] !== false, gDis = !modOn;
+    const items = g.items.map(it => { const dis = !modOn || !gOn; return `<label class="qa-it${dis ? ' dis' : ''}" data-s="${qaEsc((it[1] + ' ' + it[2]).toLowerCase())}"><span class="qa-itt"><b>${qaEsc(it[1])}</b><small>${qaEsc(it[2])}</small></span>${qaTgl(it[0], P[it[0]] !== false, dis)}</label>`; }).join('');
+    return `<div class="qa-grp${gOn ? '' : ' gOff'}"><div class="qa-gh"><span class="qa-gi"><i class="fas ${g.i || 'fa-circle'}"></i></span><b>${qaEsc(g.t)}</b>${g.k ? `<span class="qa-gl">${gOn ? 'Visible' : 'Oculto'}</span>` + qaTgl(g.k, gOn, gDis, 'sm') : ''}</div><div class="qa-items">${items}</div></div>`;
+  }).join('');
+  return `<section class="qa-mc${QA.open[m.k] ? ' open' : ''}${modOn ? '' : ' mOff'}"><div class="qa-mh2" data-m="${m.k}" role="button" tabindex="0"><span class="qa-mi"><i class="fas ${m.i}"></i></span><span class="qa-mt"><b>${qaEsc(m.t)}</b><small>${modOn ? mo + ' de ' + mn + ' permisos activos' : 'Módulo oculto para este usuario'}</small></span>${m.tab ? qaTgl('mod.' + m.k, modOn, false) : ''}<i class="fas fa-chevron-down qa-chev"></i></div><div class="qa-mbody"><div class="qa-mq"><p class="qa-md">${qaEsc(m.d)}</p><span><button type="button" class="qa-lnk" data-mall="${m.k}:1">Activar todo</button> · <button type="button" class="qa-lnk" data-mall="${m.k}:0">Quitar todo</button></span></div>${groups}</div></section>`;
+}
 function qaRenderEd() {
   const u = qaUsers().find(x => x.uid === QA.sel); const ed = document.getElementById('qa-ed');
-  if (!u) { ed.innerHTML = '<div class="qa-empty"><i class="fas fa-user-gear"></i>Seleccione un usuario para configurar lo que puede ver y hacer.</div>'; return; }
-  const d = QA.draft, P = d.permisos, [on, n] = qaCount(P);
-  const mods = QA_TREE.map(m => {
-    const modOn = !m.tab || P['mod.' + m.k] !== false; let mo = 0, mn = 0;
-    m.groups.forEach(g => g.items.forEach(it => { mn++; if (qaCan(P, it[0])) mo++; }));
-    const groups = m.groups.map(g => {
-      const gOn = !g.k || P[g.k] !== false, gDis = !modOn;
-      const items = g.items.map(it => { const dis = !modOn || !gOn; return `<label class="qa-it${dis ? ' dis' : ''}"><span class="qa-itt"><b>${qaEsc(it[1])}</b><small>${qaEsc(it[2])}</small></span>${qaTgl(it[0], P[it[0]] !== false, dis)}</label>`; }).join('');
-      return `<div class="qa-grp${gOn ? '' : ' gOff'}"><div class="qa-gh"><span class="qa-gi"><i class="fas ${g.i || 'fa-circle'}"></i></span><b>${qaEsc(g.t)}</b>${g.k ? `<span class="qa-gl">${gOn ? 'Visible' : 'Oculto'}</span>` + qaTgl(g.k, gOn, gDis, 'sm') : ''}</div><div class="qa-items">${items}</div></div>`;
-    }).join('');
-    return `<section class="qa-mc${QA.open[m.k] ? ' open' : ''}${modOn ? '' : ' mOff'}"><div class="qa-mh2" data-m="${m.k}" role="button" tabindex="0"><span class="qa-mi"><i class="fas ${m.i}"></i></span><span class="qa-mt"><b>${qaEsc(m.t)}</b><small>${modOn ? mo + ' de ' + mn + ' permisos activos' : 'Módulo oculto para este usuario'}</small></span>${m.tab ? qaTgl('mod.' + m.k, modOn, false) : ''}<i class="fas fa-chevron-down qa-chev"></i></div><div class="qa-mbody"><p class="qa-md">${qaEsc(m.d)}</p>${groups}</div></section>`;
-  }).join('');
-  ed.innerHTML = `<div class="qa-ed">
-    <div class="qa-eh">${qaAv(u)}<div class="qa-et"><h2>${qaEsc(u.nombre)}</h2><p>${qaEsc([u.cargo, u.email].filter(Boolean).join(' · ') || 'Sin datos de perfil')}</p></div><div class="qa-sum"><b>${on}</b><small>de ${n} permisos</small></div></div>
-    <div class="qa-sec"><h4>Cuenta</h4><div class="qa-acc">
-      <label class="qa-it"><span class="qa-itt"><b>Usuario activo</b><small>Si se apaga, no puede iniciar sesión</small></span><span class="qa-tgl"><input type="checkbox" data-root="activo"${d.activo ? ' checked' : ''}><span class="qa-tg"></span></span></label>
-      <label class="qa-it"><span class="qa-itt"><b>Administrador</b><small>Puede abrir esta configuración</small></span><span class="qa-tgl"><input type="checkbox" data-root="admin"${d.admin ? ' checked' : ''}><span class="qa-tg"></span></span></label>
-      <label class="qa-it qa-cg"><span class="qa-itt"><b>Cargo</b><small>Solo el administrador lo cambia. Directora de Calidad aprueba indicadores.</small></span><select id="qa-cargo">${qaCargos(qaCargoSel(u)).map(c => `<option${c === qaCargoSel(u) ? ' selected' : ''}>${qaEsc(c)}</option>`).join('')}</select></label>
-    </div></div>
-    <div class="qa-sec"><h4>Perfil rápido</h4><p class="qa-hint">Aplica una base y luego ajuste los detalles abajo.</p><div class="qa-pres">
-      <button type="button" class="qa-pre" data-preset="todo"><i class="fas fa-unlock"></i><b>Acceso total</b><small>Ve y hace todo</small></button>
-      <button type="button" class="qa-pre" data-preset="auditor"><i class="fas fa-clipboard-user"></i><b>Auditor</b><small>Diligencia, sin borrar ni administrar</small></button>
-      <button type="button" class="qa-pre" data-preset="consulta"><i class="fas fa-eye"></i><b>Solo consulta</b><small>Ve los módulos, sin cambiar nada</small></button>
-      <button type="button" class="qa-pre" data-preset="nada"><i class="fas fa-lock"></i><b>Sin acceso</b><small>Apaga todo para empezar de cero</small></button>
-    </div></div>
-    <div class="qa-sec"><div class="qa-sh"><h4>Permisos por módulo</h4><span><button type="button" class="qa-lnk" onclick="qaExpand(true)">Abrir todo</button> · <button type="button" class="qa-lnk" onclick="qaExpand(false)">Cerrar todo</button></span></div>
-      <p class="qa-hint">Apagar un módulo o una sección oculta también todo lo que tiene adentro.</p>${mods}</div>
-    <div class="qa-ef"><span class="qa-l" id="qa-state"></span>
-      ${u.email ? '<button type="button" class="qa-btn" onclick="qaReset()"><i class="fas fa-key"></i>Cambiar contraseña</button>' : ''}
-      <button type="button" class="qa-btn pri" id="qa-save" onclick="qaGuardar()"><i class="fas fa-floppy-disk"></i>Guardar cambios</button>
+  if (!u) { ed.innerHTML = '<div class="qa-empty"><i class="fas fa-user-gear"></i>Seleccione un usuario para configurar su perfil y lo que puede ver y hacer.</div>'; return; }
+  const d = QA.draft, P = d.permisos, [on, n] = qaCount(P), pf = qaPf(u), tab = QA.tab || 'perfil', yo = QA.me && QA.me.uid === u.uid;
+  const stat = !QA.acceso[u.uid] ? '<span class="qa-tag new">Sin activar</span>' : !d.activo ? '<span class="qa-tag off">Inactivo</span>' : '<span class="qa-tag ok">Activo</span>';
+  const av = pf.foto ? `<img src="${qaEsc(pf.foto)}" alt="">` : qaEsc(qaIni(pf.nombre));
+  const tabs = [['perfil', 'fa-id-card', 'Perfil'], ['cuenta', 'fa-shield-halved', 'Cuenta'], ['permisos', 'fa-sliders', 'Permisos']].map(t => `<button type="button" class="qa-tb${tab === t[0] ? ' on' : ''}" data-tab="${t[0]}"><i class="fas ${t[1]}"></i><span>${t[2]}</span>${t[0] === 'permisos' ? `<em>${on}/${n}</em>` : ''}</button>`).join('');
+  let body;
+  if (tab === 'perfil') body = `<div class="qa-pane">
+    <div class="qa-ph"><div class="qa-bigav" id="qa-bigav">${av}<button type="button" class="qa-cam" data-foto="pick" aria-label="Cambiar foto"><i class="fas fa-camera"></i></button></div>
+      <div class="qa-phi"><b>Foto de perfil</b><small>Se ve en todo Qualisig. JPG o PNG.</small><div class="qa-row"><button type="button" class="qa-btn" data-foto="pick"><i class="fas fa-image"></i>Cambiar foto</button>${pf.foto ? '<button type="button" class="qa-btn dng" data-foto="del"><i class="fas fa-trash"></i>Quitar</button>' : ''}</div><input type="file" id="qa-file" accept="image/*" hidden></div></div>
+    <div class="qa-form">
+      <div class="qa-f"><label for="qa-pn">Nombre completo</label><input id="qa-pn" data-pf="nombre" value="${qaEsc(pf.nombre)}" autocomplete="off"></div>
+      <div class="qa-f"><label for="qa-pt">Teléfono</label><input id="qa-pt" data-pf="telefono" type="tel" value="${qaEsc(pf.telefono)}" placeholder="Ej: 300 123 4567" autocomplete="off"></div>
+      <div class="qa-f"><label for="qa-cargo">Cargo</label><select id="qa-cargo">${qaCargos(qaCargoSel(u)).map(c => `<option${c === qaCargoSel(u) ? ' selected' : ''}>${qaEsc(c)}</option>`).join('')}</select></div>
+      <div class="qa-f"><label>Correo</label><input value="${qaEsc(u.email)}" readonly class="ro"></div>
     </div></div>`;
+  else if (tab === 'cuenta') body = `<div class="qa-pane"><div class="qa-acc">
+      <label class="qa-it"><span class="qa-itt"><b>Usuario activo</b><small>Si se apaga, no puede iniciar sesión</small></span><span class="qa-tgl"><input type="checkbox" data-root="activo"${d.activo ? ' checked' : ''}><span class="qa-tg"></span></span></label>
+      <label class="qa-it"><span class="qa-itt"><b>Administrador</b><small>Puede abrir esta configuración y editar a los demás</small></span><span class="qa-tgl"><input type="checkbox" data-root="admin"${d.admin ? ' checked' : ''}><span class="qa-tg"></span></span></label></div>
+      ${u.email ? `<div class="qa-act"><div><b>Contraseña</b><small>Se envía un correo a ${qaEsc(u.email)} para crear una nueva.</small></div><button type="button" class="qa-btn" onclick="qaReset()"><i class="fas fa-key"></i>Enviar enlace</button></div>` : ''}
+      ${yo ? '' : ''}</div>`;
+  else body = `<div class="qa-pane">
+      <div class="qa-sec" style="padding-top:0"><h4>Perfil rápido</h4><p class="qa-hint">Aplica una base y luego ajuste los detalles.</p><div class="qa-pres">
+        <button type="button" class="qa-pre" data-preset="todo"><i class="fas fa-unlock"></i><b>Acceso total</b><small>Ve y hace todo</small></button>
+        <button type="button" class="qa-pre" data-preset="auditor"><i class="fas fa-clipboard-user"></i><b>Auditor</b><small>Diligencia, sin borrar ni administrar</small></button>
+        <button type="button" class="qa-pre" data-preset="consulta"><i class="fas fa-eye"></i><b>Solo consulta</b><small>Ve los módulos, sin cambiar nada</small></button>
+        <button type="button" class="qa-pre" data-preset="nada"><i class="fas fa-lock"></i><b>Sin acceso</b><small>Apaga todo para empezar de cero</small></button></div>
+        <div class="qa-copy"><i class="fas fa-copy"></i><span>Copiar permisos de</span><select id="qa-copy"><option value="">Elegir usuario…</option>${qaUsers().filter(x => x.uid !== u.uid).map(x => `<option value="${qaEsc(x.uid)}">${qaEsc(x.nombre)}</option>`).join('')}</select></div></div>
+      <div class="qa-sec"><div class="qa-sh"><h4>Permisos por módulo</h4><span><button type="button" class="qa-lnk" onclick="qaExpand(true)">Abrir todo</button> · <button type="button" class="qa-lnk" onclick="qaExpand(false)">Cerrar todo</button></span></div>
+        <label class="qa-search qa-ps"><i class="fas fa-search"></i><input id="qa-ps" type="search" placeholder="Buscar un permiso" autocomplete="off"></label>
+        <p class="qa-hint">Apagar un módulo o una sección oculta también todo lo que tiene adentro.</p>${QA_TREE.map(m => qaModHtml(m, P)).join('')}</div></div>`;
+  ed.innerHTML = `<div class="qa-ed">
+    <div class="qa-bc"><button type="button" class="qa-bk" id="qa-back-list"><i class="fas fa-arrow-left"></i>Usuarios</button><span>Editando a</span></div>
+    <div class="qa-eh">${qaAv({ foto: pf.foto, nombre: pf.nombre })}<div class="qa-et"><h2>${qaEsc(pf.nombre || u.nombre)}</h2><p>${qaEsc([qaCargoSel(u), u.email].filter(Boolean).join(' · ') || 'Sin datos de perfil')}</p><div class="qa-chips">${stat}${d.admin ? '<span class="qa-tag adm">Administrador</span>' : ''}${yo ? '<span class="qa-tag">Usted</span>' : ''}</div></div><div class="qa-sum"><b>${on}</b><small>de ${n} permisos</small></div></div>
+    <nav class="qa-tabs">${tabs}</nav>${body}
+    <div class="qa-ef"><span class="qa-l" id="qa-state"></span>
+      <button type="button" class="qa-btn" id="qa-disc" onclick="qaDescartar()"><i class="fas fa-rotate-left"></i>Descartar</button>
+      <button type="button" class="qa-btn pri" id="qa-save" onclick="qaGuardar()"><i class="fas fa-floppy-disk"></i>Guardar cambios</button></div></div>`;
   qaDirty();
 }
+function qaDescartar() { QA.cargo = undefined; QA.pf = null; QA.draft = JSON.parse(JSON.stringify(qaNorm(QA.acceso[QA.sel]))); qaRenderEd(); qaRenderList(); }
 const QA_CARGOS = ['Directora de Calidad', 'Gestor de Calidad', 'Asistente de Calidad', 'Auditor'];
 function qaCargos(cur) { return cur && !QA_CARGOS.includes(cur) ? [cur, ...QA_CARGOS] : QA_CARGOS; }
 function qaCargoSel(u) { return QA.cargo !== undefined ? QA.cargo : (u.cargo || 'Gestor de Calidad'); }
@@ -18123,27 +18197,69 @@ function qaPreset(k) {
   if (k === 'auditor') QA_KEYS.forEach(x => { if (/\.(definitivo|restaurar|respaldo)$|^ind\.(crear|activar|mant|aprobar|historialDel|v\.config|v\.aprobaciones|v\.historico)$|^iso\.reiniciar$/.test(x)) P[x] = false; });
   QA.draft.permisos = P; if (k === 'nada') QA.draft.admin = false; qaRenderEd();
 }
-function qaDirty() { const s = document.getElementById('qa-state'); if (!s) return; const pf = QA.perfiles[QA.sel] || {}, same = JSON.stringify(QA.draft) === JSON.stringify(qaNorm(QA.acceso[QA.sel])) && (QA.cargo === undefined || QA.cargo === (pf.cargo || 'Gestor de Calidad')); s.textContent = same ? 'Sin cambios' : 'Cambios sin guardar'; s.style.color = same ? '' : '#B36A00'; }
+function qaPfDirty() { const u = qaUsers().find(x => x.uid === QA.sel); if (!u || !QA.pf) return false; const pf = QA.perfiles[QA.sel] || {}; return QA.pf.nombre.trim() !== u.nombre || (QA.pf.telefono || '').trim() !== (pf.telefono || '') || (QA.pf.foto || '') !== (u.foto || '') || (QA.cargo !== undefined && QA.cargo !== (pf.cargo || 'Gestor de Calidad')); }
+function qaDirty() { const s = document.getElementById('qa-state'); if (!s) return; const same = JSON.stringify(QA.draft) === JSON.stringify(qaNorm(QA.acceso[QA.sel])) && !qaPfDirty(); s.textContent = same ? 'Sin cambios' : 'Cambios sin guardar'; s.style.color = same ? '' : '#B36A00'; const sv = document.getElementById('qa-save'), dc = document.getElementById('qa-disc'); if (sv) sv.disabled = same; if (dc) dc.disabled = same; }
 document.addEventListener('change', e => {
   const i = e.target; if (!i.closest || !i.closest('#qa-ed')) return;
   if (i.id === 'qa-cargo') { QA.cargo = i.value; qaDirty(); return; }
+  if (i.id === 'qa-copy') { if (!i.value) return; QA.draft.permisos = JSON.parse(JSON.stringify(qaNorm(QA.acceso[i.value]).permisos)); qaRenderEd(); showToast('Permisos copiados. Revise y guarde.', 'success'); return; }
+  if (i.id === 'qa-file') { qaFoto(i.files && i.files[0]); i.value = ''; return; }
   if (i.dataset.root) { QA.draft[i.dataset.root] = i.checked; qaRenderList(); qaDirty(); return; }
   if (!i.dataset.key) return; QA.draft.permisos[i.dataset.key] = i.checked;
-  const y = window.scrollY; qaRenderEd(); window.scrollTo(0, y);
+  const y = window.scrollY, sq = (document.getElementById('qa-ps') || {}).value; qaRenderEd(); window.scrollTo(0, y); if (sq) { const q = document.getElementById('qa-ps'); q.value = sq; qaFiltrar(sq); }
 });
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('#qa-ed [data-tab],[data-foto],[data-mall]'); if (!t) return;
+  if (t.dataset.tab) { QA.tab = t.dataset.tab; qaRenderEd(); return; }
+  if (t.dataset.foto === 'pick') { const f = document.getElementById('qa-file'); if (f) f.click(); return; }
+  if (t.dataset.foto === 'del') { QA.pf.foto = ''; qaRenderEd(); qaRenderList(); return; }
+  if (t.dataset.mall) { const [k, v] = t.dataset.mall.split(':'), m = QA_TREE.find(x => x.k === k); m.groups.forEach(g => { if (g.k) QA.draft.permisos[g.k] = v === '1'; g.items.forEach(it => QA.draft.permisos[it[0]] = v === '1'); }); if (v === '1' && m.tab) QA.draft.permisos['mod.' + m.k] = true; QA.open[k] = true; const y = window.scrollY; qaRenderEd(); window.scrollTo(0, y); }
+});
+document.addEventListener('input', e => {
+  const i = e.target; if (!i.closest || !i.closest('#qa-ed')) return;
+  if (i.dataset.pf) { QA.pf[i.dataset.pf] = i.value; const h = document.querySelector('#qa-ed .qa-et h2'); if (i.dataset.pf === 'nombre' && h) h.textContent = i.value || 'Sin nombre'; qaDirty(); return; }
+  if (i.id === 'qa-ps') qaFiltrar(i.value);
+});
+function qaFiltrar(q) {
+  q = (q || '').toLowerCase().trim();
+  document.querySelectorAll('#qa-ed .qa-it[data-s]').forEach(l => { l.style.display = !q || l.dataset.s.includes(q) ? '' : 'none'; });
+  document.querySelectorAll('#qa-ed .qa-grp').forEach(g => { g.style.display = !q || [...g.querySelectorAll('.qa-it')].some(x => x.style.display !== 'none') ? '' : 'none'; });
+  document.querySelectorAll('#qa-ed .qa-mc').forEach(m => { const any = [...m.querySelectorAll('.qa-grp')].some(g => g.style.display !== 'none'); m.style.display = any ? '' : 'none'; if (q && any) m.classList.add('open'); });
+}
+function qaFoto(file) {
+  if (!file || !QA.pf) return; const r = new FileReader();
+  r.onload = ev => { const img = new Image(); img.onload = () => {
+    const c = document.createElement('canvas'); c.width = c.height = 300; const x = c.getContext('2d'), m = Math.min(img.width, img.height);
+    x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 300, 300);
+    QA.pf.foto = c.toDataURL('image/jpeg', 0.88); qaRenderEd(); qaRenderList(); }; img.src = ev.target.result; };
+  r.readAsDataURL(file);
+}
+async function qaSubirFoto(dataUrl) {
+  const fd = new FormData(); fd.append('file', dataUrl); fd.append('upload_preset', 'qualisig_fotos'); fd.append('folder', 'perfiles');
+  const res = await fetch('https://api.cloudinary.com/v1_1/dqstmx4u8/image/upload', { method: 'POST', body: fd });
+  if (!res.ok) throw new Error('No se pudo subir la foto (HTTP ' + res.status + ')');
+  const j = await res.json(); if (!j.secure_url) throw new Error((j.error && j.error.message) || 'No se pudo subir la foto'); return j.secure_url;
+}
 document.addEventListener('keydown', e => { const hd = e.target.closest && e.target.closest('.qa-mh2'); if (hd && (e.key === 'Enter' || e.key === ' ') && e.target === hd) { e.preventDefault(); hd.click(); } });
 async function qaGuardar() {
   const b = document.getElementById('qa-save'); if (!QA.sel || !b) return;
   if (QA.sel === (QA.me && QA.me.uid) && !QA.draft.admin && !QA.configOnly && !await qsConfirm('Quitar su propio acceso', 'Si guarda, dejará de ser administrador y no podrá volver a esta configuración.', 'Guardar')) return;
-  b.disabled = true;
+  b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i>Guardando';
   try {
+    const pf = QA.perfiles[QA.sel] || {}, upd = {};
+    if (QA.pf && QA.pf.uid === QA.sel) {
+      const nombre = QA.pf.nombre.trim(); if (!nombre) { QA.tab = 'perfil'; qaRenderEd(); showToast('El nombre no puede quedar vacío.', 'error'); return; }
+      if (nombre !== (pf.nombre || '')) upd.nombre = nombre;
+      if ((QA.pf.telefono || '').trim() !== (pf.telefono || '')) upd.telefono = (QA.pf.telefono || '').trim();
+      if ((QA.pf.foto || '') !== (pf.avatarUrl || '')) { let f = QA.pf.foto || ''; if (f.startsWith('data:')) { try { f = await qaSubirFoto(f); QA.pf.foto = f; } catch (e) { showToast(e.message, 'error'); return; } } upd.avatarUrl = f || null; }
+    }
+    if (QA.cargo !== undefined && QA.cargo !== pf.cargo) upd.cargo = QA.cargo;
     await db.ref('config/acceso/usuarios/' + QA.sel).set(Object.assign(qaDb(QA.draft), { updatedAt: Date.now(), updatedBy: QA.me ? QA.me.email : '' }));
-    const pf = QA.perfiles[QA.sel] || {};
-    if (QA.cargo !== undefined && QA.cargo !== pf.cargo) await db.ref('perfiles/' + QA.sel).update({ cargo: QA.cargo, updatedAt: Date.now() });
-    QA.cargo = undefined;
-    showToast('Permisos guardados. El usuario los verá de inmediato.', 'success');
+    if (Object.keys(upd).length) { upd.updatedAt = Date.now(); await db.ref('perfiles/' + QA.sel).update(upd); }
+    QA.cargo = undefined; QA.pf = null;
+    showToast('Cambios guardados.', 'success');
   } catch (e) { showToast('No se pudo guardar: ' + (/PERMISSION/i.test(e.code || e.message) ? 'revise las reglas de Firebase.' : e.message), 'error'); }
-  b.disabled = false; qaDirty(); qaRenderList();
+  b.innerHTML = '<i class="fas fa-floppy-disk"></i>Guardar cambios'; qaRenderEd(); qaRenderList();
 }
 async function qaReset() {
   const u = qaUsers().find(x => x.uid === QA.sel); if (!u || !u.email) return;
