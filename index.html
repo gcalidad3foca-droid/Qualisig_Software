@@ -6017,7 +6017,7 @@ mark{background:#FFF1B8;color:inherit;border-radius:3px;padding:0 1px}
 #qs-cover{position:fixed;inset:0;z-index:99998;background:var(--qs-login-bg);opacity:0;transition:opacity .32s cubic-bezier(.4,0,.2,1);pointer-events:all}
 #qs-cover.on{opacity:1}
 html{background:#EEF3FD}
-@media(prefers-reduced-motion:reduce){.qs-lo-b,.qs-lo-c,#qs-cover{transition:none}}
+
 
 @keyframes qsCard{from{opacity:0;transform:translate3d(0,22px,0) scale(.975)}to{opacity:1;transform:none}}
 @keyframes qsLg{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
@@ -6027,16 +6027,16 @@ html{background:#EEF3FD}
 #screen-login.qs-out .login-card{opacity:0;transform:translate3d(0,-14px,0) scale(.98);transition:opacity .34s cubic-bezier(.4,0,1,1),transform .4s cubic-bezier(.4,0,1,1);animation:none!important}
 #screen-login.qs-out .login-card>*{animation:none}
 #screen-login.qs-out{opacity:0;transition:opacity .32s ease .16s}
-@media(prefers-reduced-motion:reduce){#screen-login .login-card,#screen-login .login-card>*{animation:none!important}#screen-login.qs-out,#screen-login.qs-out .login-card{transition:none}}
+@media(prefers-reduced-motion:reduce){#screen-login .login-card,#screen-login .login-card>*{animation-name:qsFade!important}}
 #screen-dashboard.qs-in .qs-nav>.qs-nav-ind{animation:qsFade .5s ease .3s both}
-@media(prefers-reduced-motion:reduce){.screen.qs-in,#screen-dashboard.qs-in .qs-side,#screen-dashboard.qs-in .qs-nav>.nav-tab,#screen-dashboard.qs-in .qs-nav>.qs-nav-ind,#screen-dashboard.qs-in .dash-body>.module.active>*,#screen-dashboard.qs-in .dash-body>.module.active>.audit-view.active>*,#screen-dashboard.qs-in .dash-body>.module.active>.dash-view.active>*{animation:none!important}#qs-splash{transition:none}}
+@media(prefers-reduced-motion:reduce){#screen-dashboard.qs-in .qs-side,#screen-dashboard.qs-in .qs-nav,#screen-dashboard.qs-in .qs-nav>.nav-tab,#screen-dashboard.qs-in .dash-body>.module.active>*,#screen-dashboard.qs-in .dash-body>.module.active>.audit-view.active>*,#screen-dashboard.qs-in .dash-body>.module.active>.dash-view.active>*{animation-name:qsFade!important}}
 @keyframes qsNavUp{from{opacity:0;transform:translate3d(0,100%,0)}to{opacity:1;transform:none}}
 @media(max-width:1000px){
 #screen-dashboard.qs-in .qs-side{animation:qsFade .5s ease .02s both}
 #screen-dashboard.qs-in .qs-nav{animation:qsNavUp .7s cubic-bezier(.22,1,.36,1) .12s both}
 #screen-dashboard.qs-in .qs-nav>.nav-tab:nth-child(n){animation:qsFade .45s ease .32s both}
 }
-@media(max-width:1000px) and (prefers-reduced-motion:reduce){#screen-dashboard.qs-in .qs-nav{animation:none}}
+
 </style>
 <style id="qa-polish">#screen-admin{--qa-card-r:20px;--qa-ctl-r:14px;--qa-gap:22px;--qa-ease:cubic-bezier(.22,1,.36,1);--qa-pad:28px;--qa-sh:0 1px 2px rgba(14,26,51,.04),0 14px 34px -22px rgba(14,26,51,.22)}
 #screen-admin .qa-top{padding:12px var(--qa-pad);gap:12px;border-bottom:1px solid var(--q-line,#E4E9F2);background:rgba(250,251,253,.86)}
