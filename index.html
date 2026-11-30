@@ -5909,6 +5909,11 @@ mark{background:#FFF1B8;color:inherit;border-radius:3px;padding:0 1px}
 .gd-au .gd-ai-h>div{align-self:center}
 .gd-au .gd-au-un{display:none!important}
 .gd-au .gd-ai-cp{align-items:flex-end}.gd-au .gd-ai-cp textarea{padding:10px 0}.gd-au .gd-ai-sd{margin-bottom:0}
+.gd-au .gd-au-hb{display:flex;align-items:center;gap:8px;min-width:84px;height:18px}
+.gd-au .gd-au-hb i{position:relative;top:auto;bottom:auto;left:auto;height:6px;flex:1 1 auto;max-width:100%;border-radius:99px;min-width:6px}
+.gd-au .gd-au-hb b{order:2;padding:0;flex:none;min-width:16px;text-align:right}
+.gd-au .gd-au-t td.l{min-width:150px;max-width:260px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.gd-au .gd-au-t td.t{min-width:90px;font-size:11.5px;line-height:1.3}
 
 /* ══ Documentos · móvil ══ */
 .gd-dr-hd{display:none}
@@ -20587,8 +20592,70 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     if (/\b(cita\w*|escrit\w*|observacion\w*|que dejo|dejo el auditor|dijo el auditor|textual\w*|con detalle|detallad\w*|desglos\w*|comentario\w*|redactad\w*|que anoto|anotad\w*|que escribio|que puso)\b/.test(nt)) q.detalle = 1;
     if (q.detalle && q.op !== 'informe' && !q.pdf) q.op = 'hallazgos';
     const lim = nt.match(/\btop\s*(\d{1,2})\b|\blos\s+(\d{1,2})\s+(?:mas|principales)/); if (lim) q.limite = +(lim[1] || lim[2]);
-    q.follow = nt.split(' ').length <= 9 && FOLLOW_RE.test(nt) && !/resumen general|todas las sedes|todas las auditorias|desde cero|nueva consulta/.test(nt);
+    numFilters(nt, text, q);
+    if ((q.riesgo || q.pmax != null || q.pmin != null) && /\bauditorias?\b/.test(nt) && !/\bpor (mes|sede|categoria|auditor)|cada (mes|sede)|\bsedes\b/.test(nt) && !['resumen', 'hallazgos', 'informe', 'detalle'].includes(q.op)) q.op = 'auditorias';
+    if (/\b(cuantas|cuantos|numero de|total de|cantidad de)\b/.test(nt) && /\b(auditorias?|hallazgos?|no conformidades)\b/.test(nt)) { q.cuenta = 1; if (!q.op && /auditorias/.test(nt)) q.op = 'auditorias'; }
+    semantic(nt, text, q); textFilter(nt, text, q); if (q.buscar && !q.op) q.op = 'hallazgos';
+    q.follow = nt.split(' ').length <= 9 && FOLLOW_RE.test(nt) && !q.top && !q.cuenta && !(/^(en|de|del|por|para|con|sin)\b/.test(nt) && nt.split(' ').length > 5) && !/resumen general|todas las sedes|todas las auditorias|desde cero|nueva consulta/.test(nt);
     return q;
+  }
+  // ── Semántica: superlativos, dimensión, filtros numéricos y búsqueda por texto ──
+  const NUMW = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
+  const DIMS = { item: 'hallazgos?|items?|preguntas?|criterios?|puntos?|fallas?|falencias?|debilidades|incumplimientos?|no conformidades|problemas?|oportunidades de mejora|observaciones|errores', categoria: 'categorias?|areas?|procesos?|momentos?|componentes?', sede: 'sedes?|sucursales?', mes: 'mes(?:es)?', auditor: 'auditor(?:es)?', auditoria: 'auditorias?' };
+  const DIM_RE = new RegExp('\\b(' + Object.entries(DIMS).map(([k, v]) => '(?<' + k + '>' + v + ')').join('|') + ')\\b', 'g');
+  const DIMN = '(?:sedes?|mes(?:es)?|categorias?|auditor(?:es)?|auditorias?|momentos?|areas?|procesos?|items?|hallazgos?|preguntas?)';
+  const REPW = 'repite\\w*|repetid\\w*|frecuent\\w*|comun\\w*|recurrent\\w*|reincid\\w*|incumpl\\w*|fall\\w*|critic\\w*|grave\\w*|aparec\\w*|problem\\w*|hallazgos|no conformidades|observaciones|errores|cumplimiento|auditorias|auditad\\w*|puntaje|calificacion|porcentaje|promedio|riesgo|incidencia\\w*|debil\\w*|baj[oa]s?|floj\\w*|problematic\\w*|malo\\w*|deficiente\\w*';
+  const R_TOP = [
+    [new RegExp('\\b(mas|menos|mayor(?:es)?|menor(?:es)?) (?:se |tiene |tienen |tuvo |tuvieron |presenta |presentan |registra |registran |hay )?(?:' + REPW + ')\\b'), 'a'],
+    [new RegExp('\\b(?:repite\\w*|repetid\\w*|frecuent\\w*|fall\\w*|incumpl\\w*) (mas|menos)\\b'), 'a'],
+    [new RegExp('\\b(?:peor|mejor)(?:es)? (?:\\d{1,2} |un |una |dos |tres |cuatro |cinco |seis |siete |ocho |nueve |diez )?' + DIMN + '\\b'), 'b'],
+    [/\b(?:esta|estan|queda|quedo|quedaron|va|van|salio|salieron|estamos|salimos|anda|andan)\s+(?:peor|mejor)\b/, 'a'],
+    [new RegExp('\\b' + DIMN + ' (?:con|que tiene|que tienen|que tuvo|que tuvieron|que presenta|que presentan|que registra|tiene|tienen)(?: el| la| los| las)? (?:mayor\\w*|menor\\w*|mas|menos|peor\\w*|mejor\\w*)\\b'), 'c'],
+    [new RegExp('\\b(?:principal(?:es)?|recurrent\\w*|reincident\\w*|repetid\\w*)\\b.*\\b' + DIMN + '\\b|\\b' + DIMN + '\\b.*\\b(?:principal(?:es)?|recurrent\\w*|reincident\\w*|repetid\\w*)\\b'), 'a'],
+    [/\btop\s*\d+\b/, 'a']
+  ];
+  const STOPB = new Set('la el los las de del en al por para con sin un una unos unas que se mas menos este esta estos estas ano mes meses sede sedes hallazgo hallazgos item items auditoria auditorias servicio incognito paciente foca viu dame damelo muestrame mostrar dime cual cuales quiero ver todos todas total cuantos cuantas son hay tiene tienen hizo favor porfa necesito saber ese esa eso esos esas lo y o a e como cuando donde quien quienes cuanto cuanta fueron ha han he sido ser fue tema temas relacionado relacionados relacionada relacionadas palabra palabras sobre acerca respecto referente'.split(' '));
+  function semantic(nt, text, q){
+    const hall = /\b(hallazg|no conform|item|pregunta)/.test(nt);
+    if (q.op === 'informe' || q.pdf || q.op === 'pendientes' || q.op === 'detalle') return;
+    let m0 = null, kind = '';
+    for (const [re, k] of R_TOP) { const m = re.exec(nt); if (m) { m0 = m; kind = k; break; } }
+    if (!m0) return;
+    const hits = [...nt.matchAll(DIM_RE)].map(m => ({ i: m.index, dim: Object.keys(m.groups).find(k => m.groups[k]), w: m[0] }));
+    let h = null;
+    if (kind === 'b') h = hits.find(x => x.i >= m0.index);
+    else if (kind === 'c') h = hits.find(x => x.i === m0.index);
+    else h = hits.filter(x => x.i < m0.index).pop() || hits.find(x => x.i >= m0.index);
+    const rep = /repite|repetid|frecuent|comun|recurrent|reincid|incumpl|fall/.test(nt);
+    const dim = h ? h.dim : rep ? 'item' : 'sede';
+    const w = h ? h.w : '', plural = /s$/.test(w) && w !== 'mes';
+    const nm = nt.match(new RegExp('\\b(\\d{1,2}|' + Object.keys(NUMW).join('|') + ')\\s+(?:' + DIMN + ')\\b')), ex = nm ? (+nm[1] || NUMW[nm[1]]) : (q.limite || 0);
+    const cumpl = dim !== 'item' && (/\b(debil\w*|baj[oa]s?|floj\w*|problematic\w*)\b/.test(nt) || /\b(cumplimiento|promedio|puntaje|calificacion|porcentaje|resultados?|desempeno|rendimiento)\b/.test(nt) || (/\b(?:peor|mejor)\w*\b/.test(nt) && !/hallazg|incumpl|fall|problem|error|no conform|observac|repit/.test(nt)));
+    const cant = !cumpl && (/\b(mas|menos|mayor|menor)\s+(?:cantidad de\s+)?(auditorias|auditad\w*)\b/.test(nt) || (dim === 'auditor' && !/hallazg|cumpl|promedio|puntaje/.test(nt)));
+    const met = cumpl ? 'cumplimiento' : cant ? 'cantidad' : 'hallazgos';
+    const low = /\b(menos|menor(?:es)?|mas baj\w+|peor(?:es)?|minim\w+|debil\w*|floj\w*|problematic\w*|baj[oa]s?)\b/.test(nt);
+    q.orden = met === 'cumplimiento' ? (low ? 'peor' : 'mejor') : ((/\b(menos|menor(?:es)?|minim\w+)\b/.test(nt) || /\bmejor(?:es)? \w*(sede|mes|categoria|auditor|momento|area|proceso)/.test(nt)) ? 'mejor' : 'peor');
+    q.top = 1; q.dim = dim; q.metrica = met; q.limite = Math.min(30, ex || (plural ? 5 : 1));
+    q.op = met === 'hallazgos' ? 'hallazgos' : 'cumplimiento';
+    q.agrupar = met === 'hallazgos' ? dim : (dim === 'item' || (met === 'cantidad' && dim === 'categoria') ? 'sede' : dim);
+    const pm = nt.match(/\bcada (sede|mes|categoria)\b|\bpor (sede|mes|categoria)\b/); if (pm && dim === 'item') q.por = pm[1] || pm[2];
+    q.detalle = 0; q.ev = 0;
+  }
+  function numFilters(nt, text, q){
+    const rk = nt.match(/\briesgo\s+(alto|medio|bajo)\b|\b(alto|medio|bajo)\s+riesgo\b/); if (rk) q.riesgo = (rk[1] || rk[2]).toLowerCase(); else if (/\ben riesgo\b|\bcriticas? en cumplimiento\b/.test(nt)) q.riesgo = 'alto';
+    const cx = /cumpl|porcentaje|promedio|puntaje|calificacion|riesgo|%/.test(nt);
+    const mx = nt.match(/\b(?:menos de|menor(?:es)? (?:a|de|que)|inferior(?:es)? a|por debajo de|debajo de)\s*(\d{2,3})\s*%?/), mn = nt.match(/\b(?:mas de|mayor(?:es)? (?:a|de|que)|superior(?:es)? a|por encima de|encima de|arriba de|al menos)\s*(\d{2,3})\s*%?/);
+    if (mx && cx && +mx[1] >= 30 && +mx[1] <= 100) q.pmax = +mx[1]; if (mn && cx && +mn[1] >= 30 && +mn[1] <= 100) q.pmin = +mn[1];
+  }
+  function textFilter(nt, text, q){
+    let bs = null; const bq = String(text).match(/["“«]([^"”»]{3,60})["”»]/); if (bq) bs = norm(bq[1]);
+    if (!bs) { const m = nt.match(/\b(?:sobre|relacionad[oa]s? con|acerca de|que (?:mencionen?|digan|hablen de|incluyan?|contengan)|con la palabra|del tema|en el tema de|referente a|respecto a)\s+(.+)$/); if (m) bs = m[1]; }
+    if (!bs && !q.categoria) { const m = nt.match(/\b(?:hallazgos?|items?|incumplimientos?|no conformidades|fallas?|observaciones|problemas?|preguntas?)\s+(?:de|del|con|en|sobre)\s+(?:la |el |los |las )?(.+)$/); if (m) bs = m[1]; }
+    if (!bs) return;
+    bs = bs.split(/\b(?: en | de la sede| de las sedes| del mes| durante| del ano| este | esta | desde | hasta | por sede| por mes| por categoria| de foca| de viu| en foca| en viu)\b/)[0];
+    const known = new Set(); sedesAll().forEach(s => norm(s).split(/[^a-z0-9]+/).forEach(t => t && known.add(t)));
+    const toks = bs.split(/[^a-z0-9]+/).filter(t => t.length >= 3 && !STOPB.has(t) && !known.has(t) && !/^\d+$/.test(t) && !monthOf(t) && !/^(nc|cp|deficien\w*|aceptable|excelente|conforme\w*|parcial\w*|cumpl\w*|auditad\w*|resumen|informe|pdf|detalle|fotos?|evidencias?|ano|anos)$/.test(t));
+    if (toks.length && toks.length <= 5) q.buscar = toks.join(' ');
   }
   const FRIENDLY = [
     [/^(hola|holi|ola|hey|buenas|buenos dias|buen dia|buenas tardes|buenas noches|saludos|que tal|como estas|como vas|como te va|todo bien)\b/, 'hola'],
@@ -20632,6 +20699,7 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     const sys = 'Conviertes preguntas sobre auditorías de calidad (FOCA y VIU) en JSON. Responde SOLO el JSON, sin texto.\n' +
       'HOY: ' + new Date().toISOString().slice(0, 10) + '.\nSEDES: ' + sedesAll().join(' | ') + '\nCATEGORÍAS (servicio): ' + (CATS || []).join(' | ') + '\nMOMENTOS (paciente incógnito): ' + Object.values(PI_MOMENTOS_LABELS).join(' | ') + '\n' +
       'Esquema: {"intencion":"consulta|saludo|gracias|despedida|ayuda|fuera_de_tema","respuesta_corta":"solo si no es consulta: 1-2 frases cordiales en español","fuente":"servicio|pi|ambas|null","op":"resumen|auditorias|cumplimiento|hallazgos|detalle|informe|pendientes","agrupar":"mes|sede|categoria|item|auditoria|auditor|null","seguimiento":true|false,"entidad":"foca|viu|null","sedes":["nombre exacto de SEDES"],"meses":[1-12],"anio":numero|null,"categoria":"nombre exacto de CATEGORÍAS o MOMENTOS|null","resultado":"NC|CP|C|NA|D|A|B|E|null","auditoria":"id|null","pdf":true|false,"detalle":true|false,"evidencia":true|false,"orden":"peor|mejor|null","limite":numero|null}\n' +
+      'ÍTEM = una pregunta o criterio específico de la lista; CATEGORÍA = grupo temático que reúne varios ítems. "el hallazgo/ítem que más se repite" → op hallazgos, agrupar item, limite 1 (singular) o 5 (plural). "la categoría con más hallazgos" → agrupar categoria, limite 1. "la sede con peor cumplimiento" → op cumplimiento, agrupar sede, orden peor, limite 1. Nunca devuelvas todos los hallazgos cuando pide "el que más".\n' +
       'Reglas: detalle true si pide ver los hallazgos escritos, citados, con la observación o comentario del auditor, o desglosados (op hallazgos). evidencia true si pide fotos, evidencia o imágenes de los hallazgos. pdf true cuando pide un RESUMEN o CONSOLIDADO en PDF/documento/informe (op resumen). op informe SOLO cuando pide el informe completo individual de cada auditoría. Si pide generar, enviar, dar o descargar un "informe" o "reporte" (o PDF) completo → op informe. "hallazgos"/"no conformidades"/"oportunidades de mejora"/"debilidades" → op hallazgos. "resumen"/"informe"/"panorama" → resumen. "cumplimiento"/"porcentaje"/"promedio"/"resultados" → cumplimiento. Usa agrupar cuando el usuario diga "por mes/sede/categoría/auditoría". seguimiento true SOLO si la pregunta depende de la anterior ("y en octubre?", "ahora por sede", "solo las NC"); en ese caso deja null lo no mencionado. Si menciona sede/mes/categoría nuevos y completos, seguimiento false. "qué sedes faltan por auditar/sin auditar" → op pendientes. "mejor/peor sede", "ranking", "compara" → op cumplimiento agrupar sede (o mes si compara meses). Rangos: "de septiembre a noviembre" → meses [9,10,11]; "primer trimestre" → [1,2,3]; "últimos 3 meses" según HOY. Números: "sede 2" = FOCA SEDE 2. Tolera errores de ortografía. Ante duda elige la interpretación más probable, no preguntes. Saludos o charla breve → intencion saludo/gracias/despedida/ayuda con respuesta_corta cordial y corta. Cosas ajenas a auditorías → fuera_de_tema.' +
       (prev ? '\nCONSULTA PREVIA: ' + JSON.stringify(prev) : '');
     let j = null;
@@ -20656,22 +20724,25 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     q.ev = loc.ev || J.evidencia === true ? 1 : 0; q.detalle = q.ev || loc.detalle || J.detalle === true ? 1 : 0;
     q.pdf = (loc.pdf || J.pdf === true) && loc.op !== 'informe' ? 1 : 0;
     if (q.pdf) q.op = 'resumen'; else if (loc.op === 'informe') q.op = 'informe'; else if (q.detalle) q.op = 'hallazgos';
-    q.agrupar = loc.agrupar || (loc.follow && prev && !loc.op ? (prev.agrupar || null) : null) || (['cumplimiento', 'hallazgos'].includes(q.op) && ['mes', 'sede', 'categoria', 'item', 'auditoria', 'auditor'].includes(J.agrupar) ? J.agrupar : null);
-    q.orden = ['peor', 'mejor'].includes(J.orden) ? J.orden : (loc.orden || null);
-    q.limite = num(J.limite) > 0 ? Math.min(30, num(J.limite)) : (loc.limite || null);
+    q.agrupar = loc.agrupar || (loc.follow && prev && !loc.op ? (prev.agrupar || null) : null) || (['cumplimiento', 'hallazgos'].includes(q.op) && ['mes', 'sede', 'categoria', 'item', 'auditoria', 'auditor'].includes(J.agrupar) && /\b(por|cada|agrupa\w*|segun|desglos\w*)\b/.test(norm(text)) ? J.agrupar : null);
+    q.orden = loc.top ? loc.orden : (['peor', 'mejor'].includes(J.orden) ? J.orden : (loc.orden || null));
+    q.limite = loc.top ? loc.limite : (num(J.limite) > 0 ? Math.min(30, num(J.limite)) : (loc.limite || null));
+    ['top', 'dim', 'metrica', 'riesgo', 'pmin', 'pmax', 'buscar', 'cuenta', 'por'].forEach(k => { q[k] = loc[k] != null ? loc[k] : null; });
     // seguimiento: lo no dicho se hereda de la consulta anterior
     const seg = !!prev && (J.seguimiento === true || (loc.follow && !j) || (loc.follow && J.seguimiento !== false));
     if (seg) {
       const opChanged = q.op && q.op !== prev.op;
       ['sedes', 'meses'].forEach(k => { if (!q[k].length) q[k] = prev[k] || []; });
-      ['anio', 'categoria', 'entidad', 'fuente', 'resultado', 'orden', 'limite'].forEach(k => { if (!q[k]) q[k] = prev[k] || null; });
+      const regroup = !!(q.agrupar && prev.agrupar && q.agrupar !== prev.agrupar) || (q.op && q.op !== prev.op);
+      ['anio', 'categoria', 'entidad', 'fuente', 'resultado', 'riesgo', 'pmin', 'pmax', 'buscar'].forEach(k => { if (!q[k]) q[k] = prev[k] || null; });
+      if (!regroup) ['orden', 'limite', 'top', 'dim', 'metrica'].forEach(k => { if (!q[k]) q[k] = prev[k] || null; });
       if (!q.op) q.op = prev.op; if (!q.agrupar && !opChanged) q.agrupar = prev.agrupar || null;
       if (!opChanged) { if (!q.detalle) q.detalle = prev.detalle || 0; if (!q.ev) q.ev = prev.ev || 0; if (!q.pdf) q.pdf = prev.pdf || 0; }
     }
     if (!q.fuente) q.fuente = scope.fuente || 'ambas';
     if (q.op === 'pendientes' && q.fuente === 'ambas') q.fuente = 'sv';
     if (!q.entidad && scope.ent) q.entidad = scope.ent;
-    if (!q.op) q.op = (q.categoria || q.resultado) || (q.sedes.length === 1 && !q.meses.length) ? 'hallazgos' : 'resumen';
+    if (!q.op) q.op = (q.categoria || q.resultado || q.buscar) || (q.sedes.length === 1 && !q.meses.length) ? 'hallazgos' : 'resumen';
     return { q, intent: String(J.intencion || 'consulta'), short: J.respuesta_corta || '', seg };
   }
   const OP_LBL = { resumen: 'Resumen', cumplimiento: 'Cumplimiento', hallazgos: 'Hallazgos', auditorias: 'Listado de auditorías', detalle: 'Detalle de auditoría', informe: 'Informe completo', pendientes: 'Sedes sin auditar' };
@@ -20687,19 +20758,41 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
   const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
   function filtro(src, q){
     const base = src === 'sv' ? D.sv : D.pi; if (!base) return { A: [], F: [] };
-    const sd = (q.sedes || []).map(norm);
-    const A = base.A.filter(a => (!q.entidad || a.ent === q.entidad) && (!sd.length || sd.includes(norm(a.sede))) && (!q.anio || a.y === q.anio) && (!q.meses || !q.meses.length || q.meses.includes(a.m)) && (!q.auditoria || String(a.id).toUpperCase() === String(q.auditoria).toUpperCase()));
+    const sd = (q.sedes || []).map(norm), grp = q.op === 'cumplimiento' && ['sede', 'mes', 'auditor'].includes(q.agrupar);
+    const pOK = a => grp || ((!q.riesgo || rl(a.pct).toLowerCase() === q.riesgo) && (q.pmin == null || a.pct >= q.pmin) && (q.pmax == null || a.pct < q.pmax));
+    const A = base.A.filter(a => (!q.entidad || a.ent === q.entidad) && (!sd.length || sd.includes(norm(a.sede))) && (!q.anio || a.y === q.anio) && (!q.meses || !q.meses.length || q.meses.includes(a.m)) && (!q.auditoria || String(a.id).toUpperCase() === String(q.auditoria).toUpperCase()) && pOK(a));
     const ids = new Set(A.map(a => a.id)), nc = q.categoria ? norm(q.categoria) : '';
-    const F = base.F.filter(f => ids.has(f.aid) && (!nc || norm(f.cat) === nc || norm(f.cat).includes(nc) || norm(f.mom) === nc));
+    const bt = q.buscar ? q.buscar.split(' ').map(t => t.length >= 6 ? t.slice(0, -2) : t) : null, need = bt ? Math.max(1, Math.ceil(bt.length * .6)) : 0;
+    const F = base.F.filter(f => ids.has(f.aid) && (!nc || norm(f.cat) === nc || norm(f.cat).includes(nc) || norm(f.mom) === nc) && (!q.itemx || f.item === q.itemx) && (!bt || (() => { const hay = norm(f.item + ' ' + f.obs + ' ' + f.om + ' ' + f.cat); return bt.filter(t => hay.includes(t)).length >= need; })()));
     return { A, F, ids };
   }
   function labelFiltros(q){
     const L = []; if (q.entidad) L.push(q.entidad.toUpperCase()); if (q.sedes && q.sedes.length) L.push(q.sedes.length > 2 ? q.sedes.length + ' sedes' : q.sedes.join(', '));
-    if (q.meses && q.meses.length) L.push(q.meses.map(m => MES[m]).join(', ')); if (q.anio) L.push(String(q.anio)); if (q.categoria) L.push(q.categoria); if (q.resultado) L.push(RES_LBL[q.resultado] || q.resultado); return L;
+    if (q.meses && q.meses.length) L.push(q.meses.map(m => MES[m]).join(', ')); if (q.anio) L.push(String(q.anio)); if (q.categoria) L.push(q.categoria); if (q.resultado) L.push(RES_LBL[q.resultado] || q.resultado); if (q.buscar) L.push('“' + q.buscar + '”'); if (q.itemx) L.push('«' + clip(q.itemx, 40) + '»'); if (q.riesgo) L.push('Riesgo ' + q.riesgo); if (q.pmax != null) L.push('< ' + q.pmax + '%'); if (q.pmin != null) L.push('≥ ' + q.pmin + '%'); return L;
   }
   const act = (t, q) => { S.acts.push({ t, q }); return S.acts.length - 1; };
   const sortGrp = (rows, q, key) => { const o = q.orden; rows.sort((a, b) => o === 'mejor' ? b[key] - a[key] : o === 'peor' ? a[key] - b[key] : 0); return rows; };
 
+  const NOUN = { item: ['hallazgo', 'hallazgos', 'M'], categoria: ['categoría', 'categorías', 'F'], momento: ['momento', 'momentos', 'M'], sede: ['sede', 'sedes', 'F'], mes: ['mes', 'meses', 'M'], auditor: ['auditor', 'auditores', 'M'], auditoria: ['auditoría', 'auditorías', 'F'] };
+  const pl = (n, a, b) => n === 1 ? a : b;
+  function topLead(o){
+    const { all, g, q, src, A, asc, kind } = o; if (!q.top || !all.length) return '';
+    const sc = labelFiltros(q).filter(x => x !== (RES_LBL[q.resultado] || '')).join(' · '), en = sc ? ' en ' + sc : '', nk = g === 'categoria' && src === 'pi' ? 'momento' : g, N = NOUN[nk] || NOUN.item, art = N[2] === 'F' ? ['La', 'Las'] : ['El', 'Los'];
+    const lab = x => g === 'mes' || g === 'auditoria' ? glabel(x.k, g, A) : x.k, n = Math.min(all.length, q.limite || 1), one = (q.limite || 1) === 1 || n === 1;
+    if (kind === 'hall') {
+      const set = o.set, mm = x => set.map(k => x.n[k] ? RES_LBL[k].toLowerCase() + ' ' + x.n[k] : '').filter(Boolean).join(', '), r = all[0], nx = all[1];
+      if (g === 'item') {
+        const sd = [...r.sedes], one1 = (q.sedes || []).length === 1, sedeTxt = one1 ? '' : sd.length === 1 ? ' en ' + sd[0] : ' en ' + sd.length + ' sedes' + (sd.length <= 3 ? ' (' + sd.join(', ') + ')' : '');
+        if (r.t === 1 && !asc) return 'Ningún hallazgo se repite' + en + ': cada uno aparece una sola vez' + (all.length > 1 ? ' (' + all.length + ' distintos)' : '') + '.';
+        return one ? 'El hallazgo ' + (asc ? 'menos' : 'más') + ' repetido' + en + ' es «' + clip(r.k, 150) + '»: ' + r.t + ' ' + pl(r.t, 'vez', 'veces') + ' (' + mm(r) + ')' + sedeTxt + '.' + (nx ? ' Le sigue «' + clip(nx.k, 90) + '» con ' + nx.t + '.' : '') : (n < (q.limite || 1) ? 'Solo hay ' + n : 'Los ' + n) + ' hallazgos ' + (asc ? 'menos' : 'más') + ' repetidos' + en + '. El primero es «' + clip(r.k, 120) + '» con ' + r.t + ' ' + pl(r.t, 'vez', 'veces') + '.';
+      }
+      return one ? art[0] + ' ' + N[0] + ' con ' + (asc ? 'menos' : 'más') + ' hallazgos' + en + ' es ' + lab(r) + ': ' + r.t + ' ' + pl(r.t, 'hallazgo', 'hallazgos') + ' (' + mm(r) + ').' + (nx ? ' Le sigue ' + lab(nx) + ' con ' + nx.t + '.' : '') : (n < (q.limite || 1) ? 'Solo hay ' + n : art[1] + ' ' + n) + ' ' + N[1] + ' con ' + (asc ? 'menos' : 'más') + ' hallazgos' + en + '. ' + (N[2] === 'F' ? 'La primera' : 'El primero') + ' es ' + lab(r) + ' con ' + r.t + '.';
+    }
+    const r = all[0], nx = all[1], prm = x => (o.val ? o.val(x) : x.p + '%');
+    if (q.metrica === 'cantidad') return one ? art[0] + ' ' + N[0] + ' con ' + (asc ? 'menos' : 'más') + ' auditorías' + en + ' es ' + lab(r) + ': ' + r.n + ' ' + pl(r.n, 'auditoría', 'auditorías') + ' (promedio ' + r.p + '%).' + (nx ? ' Le sigue ' + lab(nx) + ' con ' + nx.n + '.' : '') : art[1] + ' ' + n + ' ' + N[1] + ' con ' + (asc ? 'menos' : 'más') + ' auditorías' + en + '. ' + (N[2] === 'F' ? 'La primera' : 'El primero') + ' es ' + lab(r) + ' con ' + r.n + '.';
+    return one ? art[0] + ' ' + N[0] + ' con ' + (asc ? 'menor' : 'mayor') + ' cumplimiento' + en + ' es ' + lab(r) + ': ' + prm(r) + (r.n ? ' (' + r.n + ' ' + pl(r.n, 'auditoría', 'auditorías') + ')' : '') + '.' + (nx ? ' Le sigue ' + lab(nx) + ' con ' + prm(nx) + '.' : '') : art[1] + ' ' + n + ' ' + N[1] + ' con ' + (asc ? 'menor' : 'mayor') + ' cumplimiento' + en + '. ' + (N[2] === 'F' ? 'La primera' : 'El primero') + ' es ' + lab(r) + ' con ' + prm(r) + '.';
+  }
+  const RST = { top: 0, limite: null, orden: null, metrica: null, dim: null, por: null };
   function secResumen(src, A, F, q){
     const ps = A.map(a => a.pct), av = avg(ps), neg = NEG[src], cnt = {}; neg.forEach(r => cnt[r] = F.filter(f => f.res === r).length);
     const bySede = {}; A.forEach(a => { (bySede[a.sede || 'Sin sede'] = bySede[a.sede || 'Sin sede'] || []).push(a.pct); });
@@ -20709,7 +20802,7 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     neg.forEach(r => kp.push({ l: RES_LBL[r], v: cnt[r], c: RES_CLR[r][0], s: 'hallazgos' }));
     const meses = {}; A.forEach(a => { const k = gkey(a, 'mes'); (meses[k] = meses[k] || []).push(a.pct); });
     const mk = Object.keys(meses).sort(); const spark = mk.length > 1 ? mk.map(k => ({ l: MS[+k.split('-')[1]] + ' ' + k.slice(2, 4), v: avg(meses[k]) })) : null;
-    const rows = sRows.map(r => ({ cells: [r.s, r.n, r.p], ask: act('Hallazgos de ' + r.s, { ...q, op: 'hallazgos', agrupar: 'item', sedes: [r.s], fuente: src }) }));
+    const rows = sRows.map(r => ({ cells: [r.s, r.n, r.p], ask: act('Hallazgos de ' + r.s, { ...q, ...RST, op: 'hallazgos', agrupar: 'item', sedes: [r.s], fuente: src }) }));
     const facts = ['Auditorías: ' + A.length, 'Promedio: ' + av + '%', neg.map(r => RES_LBL[r] + ': ' + cnt[r]).join(', '), best ? 'Mejor sede: ' + best.s + ' (' + best.p + '%)' : '', worst && sRows.length > 1 ? 'Sede más baja: ' + worst.s + ' (' + worst.p + '%)' : '', mk.length > 1 ? 'Por mes: ' + mk.map(k => MS[+k.split('-')[1]] + ' ' + k.slice(2, 4) + ' ' + avg(meses[k]) + '%').join(', ') : ''].filter(Boolean).join('\n');
     return { src, title: 'Resumen · ' + SRC_LBL[src], kpis: kp, spark, table: { title: 'Por sede', cols: [{ l: 'Sede' }, { l: 'Aud.', t: 'num' }, { l: 'Promedio', t: 'pct' }], rows }, facts };
   }
@@ -20718,43 +20811,55 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     if (g === 'categoria') {
       const m = {}; F.forEach(f => { (m[f.cat] = m[f.cat] || {})[f.res] = (m[f.cat][f.res] || 0) + 1; });
       const neg = NEG[src], pos = POS[src], rows = Object.entries(m).map(([c, v]) => { const p = pos.reduce((s, r) => s + (v[r] || 0), 0), n = neg.reduce((s, r) => s + (v[r] || 0), 0), tot = p + n; return { c, v, p, n, pc: tot ? Math.round(p / tot * 100) : 0, tot }; });
-      sortGrp(rows, q, 'pc'); if (!q.orden) rows.sort((a, b) => a.pc - b.pc);
+      sortGrp(rows, q, 'pc'); if (!q.orden) rows.sort((a, b) => a.pc - b.pc); if (q.pmax != null) { const k = rows.filter(r => r.pc < q.pmax); rows.length = 0; rows.push(...k); } if (q.pmin != null) { const k = rows.filter(r => r.pc >= q.pmin); rows.length = 0; rows.push(...k); }
+      const allC = rows.map(r => ({ k: r.c, p: r.pc, n: 0 })), leadC = topLead({ all: allC, g: 'categoria', q, src, A, asc: q.orden === 'peor', kind: 'cum' }); if (q.limite) rows.length = Math.min(rows.length, q.limite);
       const cols = [{ l: src === 'sv' ? 'Categoría' : 'Momento' }, ...neg.map(r => ({ l: r, t: 'res', r })), { l: src === 'sv' ? '% cumple' : '% favorable', t: 'pct' }];
-      return { src, title: 'Cumplimiento por ' + (src === 'sv' ? 'categoría' : 'momento') + ' · ' + SRC_LBL[src], kpis: [{ l: 'Ítems evaluados', v: F.filter(f => f.res !== 'NA').length }, { l: 'Auditorías', v: A.length }], table: { cols, rows: rows.map(r => ({ cells: [r.c, ...neg.map(x => r.v[x] || 0), r.pc], ask: act('Hallazgos de ' + r.c, { ...q, op: 'hallazgos', agrupar: 'item', categoria: r.c, fuente: src }) })) }, facts: rows.map(r => r.c + ': ' + r.pc + '% (' + neg.map(x => x + ' ' + (r.v[x] || 0)).join(', ') + ')').join('\n') };
+      return { src, title: 'Cumplimiento por ' + (src === 'sv' ? 'categoría' : 'momento') + ' · ' + SRC_LBL[src], kpis: [{ l: 'Ítems evaluados', v: F.filter(f => f.res !== 'NA').length }, { l: 'Auditorías', v: A.length }], table: { cols, rows: rows.map(r => ({ cells: [r.c, ...neg.map(x => r.v[x] || 0), r.pc], ask: act('Hallazgos de ' + r.c, { ...q, ...RST, op: 'hallazgos', agrupar: 'item', categoria: r.c, fuente: src }) })) }, facts: rows.map(r => r.c + ': ' + r.pc + '% (' + neg.map(x => x + ' ' + (r.v[x] || 0)).join(', ') + ')').join('\n'), leadTxt: leadC, topKey: allC[0] && allC[0].k };
     }
     const m = {}; A.forEach(a => { (m[gkey(a, g)] = m[gkey(a, g)] || []).push(a); });
     let rows = Object.entries(m).map(([k, v]) => ({ k, n: v.length, p: avg(v.map(a => a.pct)), mn: Math.min(...v.map(a => a.pct)), mx: Math.max(...v.map(a => a.pct)) }));
-    if (g === 'mes') rows.sort((a, b) => a.k.localeCompare(b.k)); else { rows.sort((a, b) => b.p - a.p); sortGrp(rows, q, 'p'); if (q.orden === 'peor') rows.sort((a, b) => a.p - b.p); }
+    if (q.pmax != null) rows = rows.filter(r => r.p < q.pmax); if (q.pmin != null) rows = rows.filter(r => r.p >= q.pmin); if (q.riesgo) rows = rows.filter(r => rl(r.p).toLowerCase() === q.riesgo);
+    if (q.metrica === 'cantidad') rows.sort((a, b) => (q.orden === 'mejor' ? a.n - b.n : b.n - a.n) || b.p - a.p);
+    else if (g === 'mes' && !q.top) rows.sort((a, b) => a.k.localeCompare(b.k)); else { rows.sort((a, b) => b.p - a.p); sortGrp(rows, q, 'p'); if (q.orden === 'peor') rows.sort((a, b) => a.p - b.p); }
+    const cond = [q.riesgo ? 'con riesgo ' + q.riesgo : '', q.pmax != null ? 'menor a ' + q.pmax + '%' : '', q.pmin != null ? 'de ' + q.pmin + '% o más' : ''].filter(Boolean).join(' y '), nmG = { sede: ['sede', 'sedes'], mes: ['mes', 'meses'], auditor: ['auditor', 'auditores'], auditoria: ['auditoría', 'auditorías'] }[g] || ['grupo', 'grupos'];
+    const leadT = !q.top && cond && q.metrica !== 'cantidad' ? (rows.length ? rows.length + ' ' + pl(rows.length, nmG[0], nmG[1]) + ' ' + (q.riesgo ? '' : 'con cumplimiento ') + cond + ': ' + rows.slice(0, 6).map(r => glabel(r.k, g, A) + ' (' + r.p + '%)').join(', ') + (rows.length > 6 ? ' y ' + (rows.length - 6) + ' más' : '') + '.' : 'Ninguna ' + nmG[0] + ' ' + (q.riesgo ? '' : 'tiene cumplimiento ') + cond + '.') : '';
+    const allR = rows.slice(), leadR = leadT || topLead({ all: allR.map(r => ({ ...r, k: r.k })), g, q, src, A: A, asc: q.metrica === 'cantidad' ? q.orden === 'mejor' : q.orden === 'peor', kind: 'cum' }); if (q.limite) rows = rows.slice(0, q.limite);
     const ps = A.map(a => a.pct), av = avg(ps);
-    const spark = g === 'mes' && rows.length > 1 ? rows.map(r => ({ l: MS[+r.k.split('-')[1]] + ' ' + r.k.slice(2, 4), v: r.p })) : null;
+    const spark = g === 'mes' && !q.top && rows.length > 1 ? rows.map(r => ({ l: MS[+r.k.split('-')[1]] + ' ' + r.k.slice(2, 4), v: r.p })) : null;
     const nm = g === 'mes' ? 'Mes' : g === 'sede' ? 'Sede' : g === 'auditor' ? 'Auditor' : 'Auditoría';
     return { src, title: 'Cumplimiento por ' + (g === 'mes' ? 'mes' : g === 'sede' ? 'sede' : g === 'auditor' ? 'auditor' : 'auditoría') + ' · ' + SRC_LBL[src], kpis: [{ l: 'Promedio', v: av + '%', c: rc(av), s: 'Riesgo ' + rl(av).toLowerCase() }, { l: 'Auditorías', v: A.length }, { l: 'Más baja', v: Math.min(...ps) + '%', c: rc(Math.min(...ps)) }, { l: 'Más alta', v: Math.max(...ps) + '%', c: rc(Math.max(...ps)) }], spark,
-      table: { cols: [{ l: nm }, { l: 'Aud.', t: 'num' }, { l: 'Promedio', t: 'pct' }, { l: 'Nivel', t: 'lvl' }], rows: rows.map(r => ({ cells: [glabel(r.k, g, A), r.n, r.p, r.p], ask: g === 'mes' ? act('Resumen de ' + glabel(r.k, g, A), { ...q, op: 'resumen', agrupar: null, meses: [+r.k.split('-')[1]], anio: +r.k.split('-')[0], fuente: src }) : g === 'sede' ? act('Hallazgos de ' + r.k, { ...q, op: 'hallazgos', agrupar: 'item', sedes: [r.k], fuente: src }) : act('Detalle de la auditoría ' + glabel(r.k, g, A), { ...q, op: 'detalle', auditoria: r.k, fuente: src }) })) },
-      facts: rows.map(r => glabel(r.k, g, A) + ': ' + r.p + '% (' + r.n + ' aud., rango ' + r.mn + '–' + r.mx + ')').join('\n') + '\nPromedio general: ' + av + '%' };
+      table: { cols: [{ l: nm }, { l: 'Aud.', t: 'num' }, { l: 'Promedio', t: 'pct' }, { l: 'Nivel', t: 'lvl' }], rows: rows.map(r => ({ cells: [glabel(r.k, g, A), r.n, r.p, r.p], ask: g === 'mes' ? act('Resumen de ' + glabel(r.k, g, A), { ...q, ...RST, op: 'resumen', agrupar: null, meses: [+r.k.split('-')[1]], anio: +r.k.split('-')[0], fuente: src }) : g === 'sede' ? act('Hallazgos de ' + r.k, { ...q, ...RST, op: 'hallazgos', agrupar: 'item', sedes: [r.k], fuente: src }) : act('Detalle de la auditoría ' + glabel(r.k, g, A), { ...q, ...RST, op: 'detalle', auditoria: r.k, fuente: src }) })) },
+      facts: rows.map(r => glabel(r.k, g, A) + ': ' + r.p + '% (' + r.n + ' aud., rango ' + r.mn + '–' + r.mx + ')').join('\n') + '\nPromedio general: ' + av + '%', leadTxt: leadR, topKey: allR[0] && allR[0].k };
   }
   function secHall(src, A, F, q){
     const set = q.resultado && (NEG.sv.concat(NEG.pi, POS.sv, POS.pi, ['NA'])).includes(q.resultado) && ((src === 'sv' && ['NC', 'CP', 'C', 'NA'].includes(q.resultado)) || (src === 'pi' && ['D', 'A', 'B', 'E', 'NA'].includes(q.resultado))) ? [q.resultado] : NEG[src];
     const H = F.filter(f => set.includes(f.res)), g = q.agrupar || 'item', byA = new Map(A.map(a => [a.id, a]));
+    if (q.top && q.por && g === 'item') {
+      const gg = {}; H.forEach(f => { const a = byA.get(f.aid), k = q.por === 'categoria' ? f.cat : q.por === 'mes' ? gkey(a, 'mes') : (a.sede || 'Sin sede'); const o = (gg[k] = gg[k] || {}); o[f.item] = (o[f.item] || 0) + 1; });
+      const pr = Object.entries(gg).map(([k, o]) => { const e = Object.entries(o).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]; return { k, item: e[0], t: e[1] }; }).sort((a, b) => b.t - a.t || String(a.k).localeCompare(String(b.k))), P = { sede: 'Sede', mes: 'Mes', categoria: src === 'sv' ? 'Categoría' : 'Momento' }[q.por], sc2 = labelFiltros(q).filter(x => x !== (RES_LBL[q.resultado] || '')).join(' · ');
+      return { src, title: 'Hallazgo más repetido por ' + P.toLowerCase() + ' · ' + SRC_LBL[src], kpis: [{ l: 'Hallazgos', v: H.length }, { l: 'Auditorías', v: A.length }], table: pr.length ? { cols: [{ l: P }, { l: 'Hallazgo más repetido', t: 'txt' }, { l: 'Veces', t: 'num' }], rows: pr.map(r => ({ cells: [q.por === 'mes' ? glabel(r.k, 'mes', A) : r.k, clip(r.item, 120), r.t], ask: null })) } : null, facts: pr.slice(0, 10).map(r => r.k + ': ' + clip(r.item, 90) + ' (' + r.t + ')').join('\n'), leadTxt: pr.length ? 'Este es el hallazgo más repetido de cada ' + P.toLowerCase() + (sc2 ? ' en ' + sc2 : '') + '. ' + (pr[0].t > 1 ? 'El mayor es en ' + (q.por === 'mes' ? glabel(pr[0].k, 'mes', A) : pr[0].k) + ': «' + clip(pr[0].item, 100) + '» (' + pr[0].t + ' veces).' : 'En ninguno se repite: cada hallazgo aparece una sola vez.') : '' };
+    }
     const m = {}; H.forEach(f => { const a = byA.get(f.aid); const k = g === 'item' ? f.item : g === 'categoria' ? f.cat : gkey(a, g); const o = m[k] = m[k] || { n: {}, t: 0, sedes: new Set(), cats: new Set() }; o.n[f.res] = (o.n[f.res] || 0) + 1; o.t++; o.sedes.add(a.sede || 'Sin sede'); o.cats.add(f.cat); });
     let rows = Object.entries(m).map(([k, o]) => ({ k, ...o }));
-    if (g === 'mes') rows.sort((a, b) => a.k.localeCompare(b.k)); else rows.sort((a, b) => q.orden === 'mejor' ? a.t - b.t : b.t - a.t);
-    if (q.limite) rows = rows.slice(0, q.limite);
-    const nm = { item: src === 'sv' ? 'Ítem' : 'Pregunta', categoria: src === 'sv' ? 'Categoría' : 'Momento', sede: 'Sede', auditoria: 'Auditoría', mes: 'Mes' }[g];
+    if (g === 'mes' && !q.top) rows.sort((a, b) => a.k.localeCompare(b.k)); else rows.sort((a, b) => (q.orden === 'mejor' ? a.t - b.t : b.t - a.t) || String(a.k).localeCompare(String(b.k)));
+    const allH = rows.slice(), leadH = topLead({ all: allH, g, q, src, A, asc: q.orden === 'mejor', kind: 'hall', set }); if (q.limite) rows = rows.slice(0, q.limite);
+    const nm = { item: src === 'sv' ? 'Ítem' : 'Pregunta', categoria: src === 'sv' ? 'Categoría' : 'Momento', sede: 'Sede', auditoria: 'Auditoría', mes: 'Mes', auditor: 'Auditor' }[g];
     const cols = [{ l: nm }, ...set.map(r => ({ l: r, t: 'res', r })), { l: 'Total', t: 'bar' }]; if (g === 'item') cols.push({ l: 'Sedes', t: 'txt' });
     const mx = Math.max(1, ...rows.map(r => r.t)), tot = H.length;
     const trows = rows.map(r => {
       const cells = [g === 'mes' || g === 'auditoria' ? glabel(r.k, g, A) : r.k, ...set.map(x => r.n[x] || 0), [r.t, mx]]; if (g === 'item') cells.push(r.sedes.size > 2 ? [...r.sedes].slice(0, 2).join(', ') + ' +' + (r.sedes.size - 2) : [...r.sedes].join(', '));
-      const ask = g === 'sede' ? act('Hallazgos de ' + r.k, { ...q, agrupar: 'item', sedes: [r.k] }) : g === 'categoria' ? act('Hallazgos de ' + r.k, { ...q, agrupar: 'item', categoria: r.k }) : g === 'auditoria' ? act('Detalle de la auditoría ' + glabel(r.k, g, A), { ...q, op: 'detalle', auditoria: r.k, agrupar: null }) : g === 'mes' ? act('Hallazgos de ' + glabel(r.k, g, A), { ...q, agrupar: 'item', meses: [+r.k.split('-')[1]], anio: +r.k.split('-')[0] }) : act('¿En qué sedes se repite?: ' + clip(r.k, 60), { ...q, agrupar: 'sede', categoria: null, op: 'hallazgos' });
-      return { cells, ask: g === 'item' ? null : ask };
+      const ask = g === 'sede' ? act('Hallazgos de ' + r.k, { ...q, ...RST, agrupar: 'item', sedes: [r.k] }) : g === 'categoria' ? act('Hallazgos de ' + r.k, { ...q, ...RST, agrupar: 'item', categoria: r.k }) : g === 'auditoria' ? act('Detalle de la auditoría ' + glabel(r.k, g, A), { ...q, ...RST, op: 'detalle', auditoria: r.k, agrupar: null }) : g === 'mes' ? act('Hallazgos de ' + glabel(r.k, g, A), { ...q, ...RST, agrupar: 'item', meses: [+r.k.split('-')[1]], anio: +r.k.split('-')[0] }) : act('¿En qué sedes se repite?: ' + clip(r.k, 60), { ...q, ...RST, agrupar: 'sede', itemx: r.k, top: 0, limite: null, orden: null, op: 'hallazgos' });
+      return { cells, ask };
     });
     const byCat = {}; H.forEach(f => { byCat[f.cat] = (byCat[f.cat] || 0) + 1; }); const top = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const kp = [{ l: 'Hallazgos', v: tot, c: tot ? RES_CLR[set[0]][0] : '' , s: set.map(r => RES_LBL[r]).join(' + ') }, { l: 'Auditorías', v: A.length }];
     set.forEach(r => kp.push({ l: RES_LBL[r], v: H.filter(f => f.res === r).length, c: RES_CLR[r][0] }));
-    return { src, title: 'Hallazgos por ' + nm.toLowerCase() + ' · ' + SRC_LBL[src], kpis: kp, table: tot ? { cols, rows: trows } : null, facts: 'Hallazgos (' + set.join('+') + '): ' + tot + ' en ' + A.length + ' auditorías\n' + (top.length ? 'Categorías con más hallazgos: ' + top.map(t => t[0] + ' ' + t[1]).join(', ') + '\n' : '') + rows.slice(0, 10).map(r => clip(g === 'mes' || g === 'auditoria' ? glabel(r.k, g, A) : r.k, 90) + ': ' + r.t + (g === 'item' ? ' (' + [...r.sedes].slice(0, 3).join(', ') + ')' : '')).join('\n') };
+    return { src, title: 'Hallazgos por ' + nm.toLowerCase() + ' · ' + SRC_LBL[src], kpis: kp, table: tot ? { cols, rows: trows } : null, facts: 'Hallazgos (' + set.join('+') + '): ' + tot + ' en ' + A.length + ' auditorías\n' + (top.length ? 'Categorías con más hallazgos: ' + top.map(t => t[0] + ' ' + t[1]).join(', ') + '\n' : '') + rows.slice(0, 10).map(r => clip(g === 'mes' || g === 'auditoria' ? glabel(r.k, g, A) : r.k, 90) + ': ' + r.t + (g === 'item' ? ' (' + [...r.sedes].slice(0, 3).join(', ') + ')' : '')).join('\n'), leadTxt: leadH || (q.cuenta ? 'Hay ' + tot + ' ' + pl(tot, 'hallazgo', 'hallazgos') + (set.length > 1 && tot ? ' (' + set.map(r => [r, H.filter(f => f.res === r).length]).filter(x => x[1]).map(x => RES_LBL[x[0]].toLowerCase() + ' ' + x[1]).join(', ') + ')' : '') + (labelFiltros(q).length ? ' en ' + labelFiltros(q).join(' · ') : '') + '.' : ''), topKey: allH[0] && allH[0].k };
   }
   function secLista(src, A, F, q){
     const L = A.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || 0); const lim = q.limite || 40, sh = L.slice(0, lim);
-    return { src, title: 'Auditorías · ' + SRC_LBL[src], kpis: [{ l: 'Auditorías', v: A.length }, { l: 'Promedio', v: avg(A.map(a => a.pct)) + '%', c: rc(avg(A.map(a => a.pct))) }], table: { cols: [{ l: 'Fecha' }, { l: 'Sede' }, { l: 'Resultado', t: 'pct' }, { l: 'Auditor', t: 'txt' }], rows: sh.map(a => ({ cells: [a.fecha ? a.fecha.slice(0, 10) : '—', a.sede || '—', a.pct, a.auditor || '—'], ask: act('Detalle de la auditoría ' + (a.sede || a.id) + ' ' + (a.fecha || '').slice(0, 10), { ...q, op: 'detalle', auditoria: a.id, fuente: src }) })) }, facts: sh.slice(0, 12).map(a => (a.fecha || '').slice(0, 10) + ' · ' + a.sede + ' · ' + a.pct + '%').join('\n') + (L.length > 12 ? '\n(+' + (L.length - 12) + ' más)' : '') };
+    const enL = labelFiltros(q).join(' · '), cdL = [q.riesgo ? 'con riesgo ' + q.riesgo : '', q.pmax != null ? 'menor a ' + q.pmax + '%' : '', q.pmin != null ? 'de ' + q.pmin + '% o más' : ''].filter(Boolean).join(' y '), leadL = !q.cuenta && cdL ? A.length + ' ' + pl(A.length, 'auditoría', 'auditorías') + ' ' + (q.riesgo ? '' : 'con cumplimiento ') + cdL + (A.length ? ': ' + A.slice().sort((a, b) => a.pct - b.pct).slice(0, 4).map(a => a.sede + ' ' + String(a.fecha).slice(0, 10) + ' (' + a.pct + '%)').join(', ') + (A.length > 4 ? ' y ' + (A.length - 4) + ' más' : '') : '') + '.' : q.cuenta ? 'Se ' + pl(A.length, 'realizó ' + A.length + ' auditoría', 'realizaron ' + A.length + ' auditorías') + (enL ? ' en ' + enL : '') + ' (promedio ' + avg(A.map(a => a.pct)) + '%).' : '';
+    return { leadTxt: leadL, src, title: 'Auditorías · ' + SRC_LBL[src], kpis: [{ l: 'Auditorías', v: A.length }, { l: 'Promedio', v: avg(A.map(a => a.pct)) + '%', c: rc(avg(A.map(a => a.pct))) }], table: { cols: [{ l: 'Fecha' }, { l: 'Sede' }, { l: 'Resultado', t: 'pct' }, { l: 'Auditor', t: 'txt' }], rows: sh.map(a => ({ cells: [a.fecha ? a.fecha.slice(0, 10) : '—', a.sede || '—', a.pct, a.auditor || '—'], ask: act('Detalle de la auditoría ' + (a.sede || a.id) + ' ' + (a.fecha || '').slice(0, 10), { ...q, ...RST, op: 'detalle', auditoria: a.id, fuente: src }) })) }, facts: sh.slice(0, 12).map(a => (a.fecha || '').slice(0, 10) + ' · ' + a.sede + ' · ' + a.pct + '%').join('\n') + (L.length > 12 ? '\n(+' + (L.length - 12) + ' más)' : '') };
   }
   function secDetalle(src, A, F, q){
     const a = q.auditoria ? A[0] : A.slice().sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)))[0]; if (!a) return null;
@@ -20773,7 +20878,7 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     const pend = L.filter(x => !done.has(norm(x))), last = {}; base.A.forEach(a => { const k = norm(a.sede); if (a.fecha && (!last[k] || a.fecha > last[k])) last[k] = a.fecha; });
     const per = [q.meses && q.meses.length ? q.meses.map(m => MES[m]).join(', ') : '', q.anio || ''].filter(Boolean).join(' ') || 'el periodo';
     return { src, title: 'Sedes sin auditar · ' + SRC_LBL[src], sub: 'En ' + per, kpis: [{ l: 'Sin auditar', v: pend.length, c: pend.length ? '#c0392b' : '#1e8e5a' }, { l: 'Auditadas', v: L.length - pend.length }, { l: 'Sedes', v: L.length }],
-      table: pend.length ? { cols: [{ l: 'Sede' }, { l: 'Última auditoría', t: 'txt' }], rows: pend.map(x => ({ cells: [x, last[norm(x)] ? last[norm(x)].slice(0, 10) : 'Nunca'], ask: act('Auditorías de ' + x, { ...q, op: 'auditorias', sedes: [x], meses: [], anio: null, fuente: src }) })) } : null,
+      table: pend.length ? { cols: [{ l: 'Sede' }, { l: 'Última auditoría', t: 'txt' }], rows: pend.map(x => ({ cells: [x, last[norm(x)] ? last[norm(x)].slice(0, 10) : 'Nunca'], ask: act('Auditorías de ' + x, { ...q, ...RST, op: 'auditorias', sedes: [x], meses: [], anio: null, fuente: src }) })) } : null,
       facts: pend.length ? 'Sin auditar en ' + per + ': ' + pend.join(', ') : 'Todas las sedes (' + L.length + ') tienen auditoría en ' + per };
   }
   function run(q){
@@ -20831,6 +20936,16 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
   }
   function chipsFor(q, secs){
     const L = [], hasSede = q.sedes && q.sedes.length;
+    const s0 = secs && secs.find(x => x.topKey);
+    if (q.top && s0) {
+      const k = s0.topKey, bs = { ...q, ...RST }, nn = (q.limite || 1) < 10 ? 10 : 20, g = q.agrupar;
+      if (g === 'item') L.push(['¿En qué sedes se repite?', { ...bs, agrupar: 'sede', itemx: k }], ['Ver observaciones del auditor', { ...bs, itemx: k, detalle: 1, agrupar: null }]);
+      else if (g === 'sede') L.push(['Hallazgos más repetidos allí', { ...bs, op: 'hallazgos', agrupar: 'item', sedes: [k] }], ['Resumen de esa sede', { ...bs, op: 'resumen', agrupar: null, sedes: [k] }]);
+      else if (g === 'categoria') L.push(['Hallazgos más repetidos allí', { ...bs, op: 'hallazgos', agrupar: 'item', categoria: k }], ['¿En qué sedes?', { ...bs, op: 'hallazgos', agrupar: 'sede', categoria: k }]);
+      else if (g === 'mes') { const p = String(k).split('-'); L.push(['Hallazgos de ese mes', { ...bs, op: 'hallazgos', agrupar: 'item', meses: [+p[1]], anio: +p[0] }], ['Resumen de ese mes', { ...bs, op: 'resumen', agrupar: null, meses: [+p[1]], anio: +p[0] }]); }
+      L.push(['Ver el top ' + nn, { ...q, limite: nn }]);
+      return L.slice(0, 4).map(([t, qq]) => [t, act(t, qq)]);
+    }
     if (q.op === 'resumen') { L.push(['Cumplimiento por mes', { ...q, op: 'cumplimiento', agrupar: 'mes' }], ['Hallazgos por categoría', { ...q, op: 'hallazgos', agrupar: 'categoria' }]); }
     if (q.op === 'cumplimiento') { L.push(['Hallazgos de este grupo', { ...q, op: 'hallazgos', agrupar: 'item' }], [q.agrupar === 'sede' ? 'Ver por mes' : 'Ver por sede', { ...q, agrupar: q.agrupar === 'sede' ? 'mes' : 'sede' }]); }
     if (q.op === 'hallazgos' && !q.detalle) { L.push(['Ver observaciones del auditor', { ...q, detalle: 1, agrupar: null }], ['Ver con fotos de evidencia', { ...q, detalle: 1, ev: 1, agrupar: null }]); }
@@ -20963,7 +21078,7 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
       let ci = null; if (q.pdf && q.op === 'resumen') { S.cons = S.cons || []; ci = S.cons.push({ q: { ...q }, txt: '', nm: consName(q) }) - 1; rp.insertAdjacentHTML('beforeend', '<div class="gd-au-fc"><span class="ic"><i class="far fa-file-pdf"></i></span><div><b>' + E(S.cons[ci].nm) + '</b><small>Consolidado total y detalle por sede</small></div><button type="button" data-cons="' + ci + '"><i class="fas fa-download"></i> Descargar</button></div>'); } rp.classList.add('in'); scroll(); flStart(rp);
       bd.innerHTML = '<div class="gd-ai-pr"><span class="gd-ai-dots"><i></i><i></i><i></i></span><span class="t">Redactando el resumen…</span></div>';
       let txt; const secC = svA.length ? secs.concat([{ title: 'Informes de la lista de verificación (servicio)', facts: svA.length + ' auditorías: ' + svA.slice(0, 12).map(a => a.sede + ' ' + String(a.fecha).slice(0, 10) + ' ' + a.pct + '%').join('; ') + '\nPromedio: ' + avg(svA.map(a => a.pct)) + '%' }]) : secs;
-      try { txt = await compose(text, secC, q); } catch (e) { txt = svA.length ? 'Listo, aquí tienes ' + (svA.length > 1 ? 'los ' + svA.length + ' informes' : 'el informe') + ' en PDF.' : localText(secs, q); }
+      try { const ld = secs.filter(x => x.leadTxt); if (q.top && !ld.length) { txt = 'No encontré ' + (q.metrica === 'cumplimiento' ? 'auditorías' : 'hallazgos') + ' con esos filtros' + (fl.length ? ' (' + fl.join(' · ') + ')' : '') + '.'; } else txt = ld.length ? ld.map(x => (ld.length > 1 ? '- ' + (x.src === 'pi' ? 'Paciente incógnito' : 'Servicio') + ': ' : '') + x.leadTxt).join('\n') : await compose(text, secC, q); } catch (e) { txt = svA.length ? 'Listo, aquí tienes ' + (svA.length > 1 ? 'los ' + svA.length + ' informes' : 'el informe') + ' en PDF.' : localText(secs, q); }
       bd.innerHTML = ''; S.msgs.push({ r: 'a', text: txt }); if (ci != null) S.cons[ci].txt = txt; if (di != null) S.dets[di].txt = txt;
       let ri = null; if (secs.length) { const ttl = infTitle(q, secs), nm = infName(q, secs); S.reps.push({ ask: text, secs, fl, txt, at: new Date(), inf, ttl, nm }); ri = S.reps.length - 1; el.dataset.rep = ri; }
       if (inf && secs.length) { const ttl = S.reps[ri].ttl, nm = S.reps[ri].nm; rp.insertAdjacentHTML('beforeend', '<div class="gd-au-fc"><span class="ic"><i class="far fa-file-pdf"></i></span><div><b>' + E(nm) + '</b><small>' + E(ttl) + '</small></div><button type="button" data-pdf="' + ri + '"><i class="fas fa-download"></i> Descargar</button></div>'); }
