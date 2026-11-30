@@ -5894,6 +5894,12 @@ mark{background:#FFF1B8;color:inherit;border-radius:3px;padding:0 1px}
 @media(min-width:760px){.gd-au .gd-au-k:has(>:nth-child(4)):not(:has(>:nth-child(7))){grid-template-columns:repeat(4,1fr)}}
 .gd-au #au-th{overscroll-behavior:contain}
 
+.gd-au-chip{gap:8px;height:42px;padding:0 20px 0 16px;border:0;border-radius:99px;background:#fff;color:#1b2a4a;font:600 14px/1 var(--q-f,inherit);letter-spacing:0;box-shadow:0 0 0 1px rgba(14,26,51,.07),0 1px 2px rgba(14,26,51,.08),0 6px 16px -8px rgba(14,26,51,.22)}
+.gd-au-chip .ic{width:auto;height:auto;background:none;border-radius:0;color:#1F47B8;font-size:14px}
+.gd-au-chip:hover{border:0;box-shadow:0 0 0 1px rgba(31,71,184,.18),0 2px 4px rgba(14,26,51,.08),0 10px 22px -10px rgba(31,71,184,.35)}
+.gd-au-chip:hover .ic{background:none;color:#1F47B8}
+.gd-au-chip.m{width:40px;height:40px;padding:0}
+
 /* ══ Documentos · móvil ══ */
 .gd-dr-hd{display:none}
 @media(max-width:700px){
@@ -21431,7 +21437,7 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
   // ── Botón flotante ────────────────────────────
   function fab(){
     let b = $('au-fab');
-    if (!b) { b = document.createElement('button'); b.id = 'au-fab'; b.type = 'button'; b.className = 'gd-au-chip'; b.title = 'Preguntar a la IA'; b.setAttribute('aria-label', 'Preguntar a la IA'); b.setAttribute('onclick', 'AAI.open()'); b.innerHTML = '<span class="ic"><i class="fas fa-wand-magic-sparkles"></i></span><span class="tx">Preguntar a la IA</span>'; }
+    if (!b) { b = document.createElement('button'); b.id = 'au-fab'; b.type = 'button'; b.className = 'gd-au-chip'; b.title = 'Preguntar a la IA'; b.setAttribute('aria-label', 'Preguntar a la IA'); b.setAttribute('onclick', 'AAI.open()'); b.innerHTML = '<span class="ic"><i class="fas fa-wand-magic-sparkles"></i></span><span class="tx">Preguntar</span>'; }
     const scr = document.querySelector('#screen-dashboard.active'), mod = scr && document.querySelector('#module-auditorias.active, #module-dashboard.active'), on = !!mod && !document.querySelector('.gd-ai-ov.on, #svc-overlay.open');
     const mob = window.innerWidth <= 1000, host = mob ? document.querySelector('.qs-side') : mod;
     if (on && host) {
