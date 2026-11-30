@@ -5648,8 +5648,8 @@ mark{background:#FFF1B8;color:inherit;border-radius:3px;padding:0 1px}
 .gd-ai-sg button:hover{box-shadow:0 10px 22px -16px rgba(31,71,184,.5)}
 .gd-ai-m.u p{box-shadow:0 8px 18px -12px rgba(31,71,184,.6)}
 .gd-ai-m.a{padding-left:0}
-.gd-ai-pr .t{background:linear-gradient(90deg,var(--muted) 0,var(--ink) 50%,var(--muted) 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gdSh 1.6s linear infinite}
-@keyframes gdSh{to{background-position:-200% 0}}
+.gd-ai-pr .t{color:var(--muted);animation:gdSh 1.4s ease-in-out infinite}
+@keyframes gdSh{0%,100%{opacity:.5}50%{opacity:1}}
 .gd-ai-bd p:last-child{margin-bottom:0}
 .gd-ai-bd b{color:var(--ink)}
 .gd-cite{box-shadow:inset 0 0 0 1px var(--brand-line)}
@@ -5666,8 +5666,15 @@ mark{background:#FFF1B8;color:inherit;border-radius:3px;padding:0 1px}
 .gd-ai-pt button:disabled{opacity:.4;cursor:default}
 .gd-ai-cp{margin:10px 16px 0;box-shadow:0 10px 26px -20px rgba(14,26,51,.45)}
 .gd-ai-ft{margin-bottom:max(14px,env(safe-area-inset-bottom))}
-.gd-ai-th{scroll-padding-bottom:20px;mask-image:linear-gradient(to bottom,transparent 0,#000 14px);-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14px)}
+.gd-ai-th{scroll-padding-bottom:20px}
 @media(prefers-reduced-motion:reduce){.gd-ai-pr .t,.gd-ai-lv.ld{animation:none}}
+
+.gd-ai-bd .rv{animation:gdRv .4s var(--ease) backwards}
+@keyframes gdRv{from{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:none}}
+.gd-ai-m{contain:layout style}
+.gd-ai-th{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(prefers-reduced-motion:reduce){.gd-ai-bd .rv{animation:none}}
+.gd-ai-cp textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ══ Asistente de auditorías ══ */
 .gd-au{width:min(600px,100vw)}
@@ -5882,6 +5889,10 @@ mark{background:#FFF1B8;color:inherit;border-radius:3px;padding:0 1px}
 @media (max-width:520px){.gd-au .gd-au-fc button.d span,.gd-au .gd-au-fc button.r span{display:none}.gd-au .gd-au-fc button.d,.gd-au .gd-au-fc button.r{padding:9px 11px}.gd-au .gd-au-fc.all button.d span{display:inline}}
 @media (prefers-reduced-motion:reduce){.gd-au .gd-au-fc .gd-au-ld{animation:none;width:100%;opacity:.4}}
 .gd-au .gd-au-fc small.mt{white-space:normal;line-height:1.35}
+
+.gd-au .gd-au-k:has(>:nth-child(4)):not(:has(>:nth-child(7))){grid-template-columns:repeat(2,1fr)}
+@media(min-width:760px){.gd-au .gd-au-k:has(>:nth-child(4)):not(:has(>:nth-child(7))){grid-template-columns:repeat(4,1fr)}}
+.gd-au #au-th{overscroll-behavior:contain}
 
 /* ══ Documentos · móvil ══ */
 .gd-dr-hd{display:none}
@@ -20035,13 +20046,13 @@ window.GDAI = (function(){
   function indexDoc(i, id, d, html){
     html = String(html || '').replace(/<img\b[^>]*>/gi, ' ').replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]+/gi, '');
     const meta = [d.codigo, d.titulo, d.tipoNombre, d.procesoNombre, d.subNombre].filter(Boolean).join(' ');
-    const mt = toks(meta), ch = chunksOf(blocks(html), 950).map(c => {
+    const bl = blocks(html), mt = toks(meta), ch = chunksOf(bl, 950).map(c => {
       const tf = new Map(), add = (arr, w) => arr.forEach(t => tf.set(t, (tf.get(t) || 0) + w));
       add(toks(c.text), 1); add(toks(c.sec), 2); add(mt, 1.5);
       let len = 0; tf.forEach(v => { len += v; });
       return { ...c, tf, len: Math.max(len, 1) };
     });
-    IX.docs.set(keyOf(i, id), { i, id, codigo: d.codigo, titulo: d.titulo, version: d.version, stamp: (d.actualizado || 0) + '|' + (d.version || 0), tipo: d.tipoNombre || '', proceso: d.procesoNombre || '', ch, text: blocks(html).map(b => b.t).join('\n'), mt: new Set(mt) });
+    IX.docs.set(keyOf(i, id), { i, id, codigo: d.codigo, titulo: d.titulo, version: d.version, stamp: (d.actualizado || 0) + '|' + (d.version || 0), tipo: d.tipoNombre || '', proceso: d.procesoNombre || '', ch, text: bl.map(b => b.t).join('\n'), mt: new Set(mt) });
   }
   function recount(){
     IX.df = new Map(); let n = 0, L = 0;
@@ -20070,7 +20081,7 @@ window.GDAI = (function(){
         while (Q.length) {
           const x = Q.shift(), k = keyOf(x.i, x.id);
           try { const sn = await db.ref(A.base(x.i) + '/content/' + x.id).once('value'); indexDoc(x.i, x.id, x.d, sn.val() || ''); } catch (e) { }
-          doneN++; if (doneN % 5 === 0) recount();
+          doneN++; if (doneN % 20 === 0) recount();
           const df = DEF.get(k); DEF.delete(k); df && df.res(); emit(); await tick();
         }
         if (--workers === 0) { recount(); emit(); doneN = totalN = 0; CONC = 3; emit(); }
@@ -20083,7 +20094,7 @@ window.GDAI = (function(){
     const act = activeDocs(), live = new Set(act.map(x => keyOf(x.i, x.id)));
     [...IX.docs.keys()].forEach(k => { if (!live.has(k)) IX.docs.delete(k); });
     const st = staleList(); if (!st.length) { recount(); return 0; }
-    if (o.urgent) CONC = 8;
+    if (o.urgent) CONC = 4;
     st.forEach(x => { const k = keyOf(x.i, x.id); if (!DEF.has(k)) { let res; const p = new Promise(r => { res = r; }); DEF.set(k, { p, res }); Q.push(x); totalN++; } });
     Q.sort((a, b) => prioOf(b, o) - prioOf(a, o));
     pump();
@@ -20155,7 +20166,7 @@ window.GDAI = (function(){
 
   // ══ Panel del asistente ═══════════════════════
   const S = { msgs: [], inst: '', doc: null, busy: false, prog: null };
-  let ov = null, typeRaf = 0;
+  let ov = null, typeRaf = 0, typeT = 0;
   const SUG = [
     ['fa-magnifying-glass', '¿Qué documento habla sobre el lavado de manos?'],
     ['fa-file-lines', 'Resume el documento más reciente de mi área'],
@@ -20170,7 +20181,7 @@ window.GDAI = (function(){
     ov.innerHTML = '<div class="gd-ai-sc"></div><aside class="gd-ai" role="dialog" aria-label="Asistente documental" aria-modal="true">' +
       '<header class="gd-ai-h"><span class="gd-ai-lg"><i class="fas fa-wand-magic-sparkles"></i></span><div><b>Asistente documental</b><small id="gd-ai-st">Pregunta sobre tus documentos activos</small></div><button class="gd-ib" data-x="new" title="Nueva conversación" aria-label="Nueva conversación"><i class="fas fa-rotate-right"></i></button><button class="gd-ib" data-x="close" title="Cerrar (Esc)" aria-label="Cerrar"><i class="fas fa-xmark"></i></button></header>' +
       '<div class="gd-ai-pbw"><i id="gd-ai-pb"></i></div><div class="gd-ai-sp" id="gd-ai-sp"></div><div class="gd-ai-th" id="gd-ai-th" aria-live="polite"></div>' +
-      '<form class="gd-ai-cp" id="gd-ai-cp"><textarea id="gd-ai-q" rows="1" maxlength="500" placeholder="Pregunta algo sobre los documentos…" aria-label="Tu pregunta"></textarea><button type="submit" class="gd-ai-sd" title="Enviar" aria-label="Enviar"><i class="fas fa-arrow-up"></i></button></form>' +
+      '<form class="gd-ai-cp" id="gd-ai-cp"><textarea id="gd-ai-q" rows="1" maxlength="500" placeholder="Pregunta sobre los documentos…" aria-label="Tu pregunta"></textarea><button type="submit" class="gd-ai-sd" title="Enviar" aria-label="Enviar"><i class="fas fa-arrow-up"></i></button></form>' +
       '<p class="gd-ai-ft">La IA responde solo con el texto de los documentos activos. Verifica en el documento antes de aplicar.</p></aside>';
     document.body.appendChild(ov);
     ov.addEventListener('click', e => {
@@ -20212,7 +20223,7 @@ window.GDAI = (function(){
     if (staleList().length) ensureIndex({ inst: S.inst, key: S.doc, wait: 0, urgent: true });
     if (o.resumen && o.i) summarize(o.i, o.id);
   }
-  function hide(){ if (!ov) return; ov.classList.remove('on'); document.documentElement.classList.remove('gd-ai-lock'); cancelAnimationFrame(typeRaf); }
+  function hide(){ if (!ov) return; ov.classList.remove('on'); document.documentElement.classList.remove('gd-ai-lock'); cancelAnimationFrame(typeRaf); clearTimeout(typeT); }
   function reset(){ S.msgs = []; S.busy = false; paintEmpty(); const q = $('gd-ai-q'); if (q) q.focus(); }
   function clearBack(){ const b = document.getElementById('gd-ai-back'); if (b) b.remove(); }
   function backPill(){
@@ -20234,10 +20245,11 @@ window.GDAI = (function(){
   const scroll = () => { const th = thread(); if (th) th.scrollTo({ top: th.scrollHeight, behavior: 'smooth' }); };
   const step = (el, t) => { const s = el.querySelector('.gd-ai-pr .t'); if (s) s.textContent = t; };
   function reveal(el, text, cites, done){
-    const bd = el.querySelector('.gd-ai-bd'), words = text.split(/(\s+)/), per = Math.max(2, Math.ceil(words.length / 70)); let n = 0;
-    el.querySelector('.gd-ai-pr').remove();
-    const tick = () => { n = Math.min(words.length, n + per); bd.innerHTML = md(words.slice(0, n).join(''), cites); if (n < words.length) { typeRaf = requestAnimationFrame(tick); const th = thread(); if (th && th.scrollHeight - th.scrollTop - th.clientHeight < 140) th.scrollTop = th.scrollHeight; } else done && done(); };
-    tick();
+    const bd = el.querySelector('.gd-ai-bd'); el.querySelector('.gd-ai-pr').remove();
+    bd.innerHTML = md(text, cites); const k = bd.querySelectorAll(':scope > p, :scope > ul > li, :scope > ol > li'), m = Math.min(k.length, 10);
+    k.forEach((c, n) => { c.classList.add('rv'); c.style.animationDelay = Math.min(n, 10) * 70 + 'ms'; });
+    const th = thread(); if (th && th.scrollHeight - th.scrollTop - th.clientHeight < 180) th.scrollTop = th.scrollHeight;
+    typeT = setTimeout(() => done && done(), m * 70 + 180);
   }
   function srcCards(el, cites, used, terms){
     const sr = el.querySelector('.gd-ai-sr'), nums = Object.keys(cites).map(Number), cited = nums.filter(n => used.has(n)), rest = nums.filter(n => !used.has(n));
@@ -20805,7 +20817,7 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
   }
 
   // ── Panel ─────────────────────────────────────
-  let ov = null, typeRaf = 0;
+  let ov = null, typeRaf = 0, typeT = 0;
   const SUG = [
     ['fa-chart-line', 'Cumplimiento por mes de este año', { op: 'cumplimiento', agrupar: 'mes', anio: new Date().getFullYear() }],
     ['fa-triangle-exclamation', 'Hallazgos no conformes por categoría', { op: 'hallazgos', agrupar: 'categoria', resultado: 'NC', fuente: 'sv' }],
@@ -20865,7 +20877,7 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     loadAll().then(paintStatus);
     if (o.q) ask(o.q);
   }
-  function hide(){ if (!ov) return; ov.classList.remove('on'); document.documentElement.classList.remove('gd-ai-lock'); cancelAnimationFrame(typeRaf); }
+  function hide(){ if (!ov) return; ov.classList.remove('on'); document.documentElement.classList.remove('gd-ai-lock'); cancelAnimationFrame(typeRaf); clearTimeout(typeT); }
   function reset(){ S.msgs = []; S.busy = false; S.last = null; S.acts = []; S.tabs = []; S.reps = []; S.bat = []; S.cons = []; S.dets = []; S.gal = []; paintEmpty(); const q = $('au-q'); if (q) q.focus(); }
   const th = () => $('au-th');
   const scroll = () => { const t = th(); if (t) t.scrollTo({ top: t.scrollHeight, behavior: 'smooth' }); };
@@ -20876,9 +20888,10 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     close(); return out.join('');
   }
   function reveal(bd, text, done){
-    const words = text.split(/(\s+)/), per = Math.max(2, Math.ceil(words.length / 60)); let n = 0;
-    const tick = () => { n = Math.min(words.length, n + per); bd.innerHTML = md(words.slice(0, n).join('')); if (n < words.length) { typeRaf = requestAnimationFrame(tick); const t = th(); if (t && t.scrollHeight - t.scrollTop - t.clientHeight < 140) t.scrollTop = t.scrollHeight; } else done && done(); };
-    tick();
+    bd.innerHTML = md(text); const k = bd.querySelectorAll(':scope > p, :scope > ul > li'), m = Math.min(k.length, 10);
+    k.forEach((c, n) => { c.classList.add('rv'); c.style.animationDelay = Math.min(n, 10) * 70 + 'ms'; });
+    const t = th(); if (t && t.scrollHeight - t.scrollTop - t.clientHeight < 180) t.scrollTop = t.scrollHeight;
+    clearTimeout(typeT); typeT = setTimeout(() => done && done(), m * 70 + 180);
   }
   function addUser(text){ const t = th(); if (!S.msgs.length) t.innerHTML = ''; S.msgs.push({ r: 'u', text }); t.insertAdjacentHTML('beforeend', '<div class="gd-ai-m u"><p>' + E(text) + '</p></div>'); }
   function addBot(){ const el = document.createElement('div'); el.className = 'gd-ai-m a'; el.innerHTML = '<div class="gd-ai-pr"><span class="gd-ai-dots"><i></i><i></i><i></i></span><span class="t">Entendiendo tu pregunta…</span></div><div class="gd-ai-bd"></div><div class="gd-au-rp"></div><div class="gd-au-cs"></div>'; th().appendChild(el); scroll(); return el; }
@@ -21416,10 +21429,14 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     const mob = window.innerWidth <= 1000, host = mob ? document.querySelector('.qs-side') : mod;
     if (on && host) {
       if (b.parentNode !== host) { b.classList.remove('in'); if (mob) host.insertBefore(b, document.getElementById('qs-install') || host.querySelector('.qs-sfoot')); else host.appendChild(b); void b.offsetWidth; }
-      b.classList.toggle('m', mob); requestAnimationFrame(() => b.classList.add('in'));
+      b.classList.toggle('m', mob); if (!b.classList.contains('in')) requestAnimationFrame(() => b.classList.add('in')); if (!D.pre) { D.pre = 1; setTimeout(() => { const go = () => loadAll(); window.requestIdleCallback ? requestIdleCallback(go, { timeout: 5000 }) : go(); }, 1500); }
     } else if (b.parentNode) { b.classList.remove('in'); if (!on && b.parentNode) { const p = b.parentNode; setTimeout(() => { if (!b.classList.contains('in') && b.parentNode === p) p.removeChild(b); }, 260); } }
   }
-  setInterval(fab, 700);
+  let fq = 0; const sched = () => { if (!fq) fq = requestAnimationFrame(() => { fq = 0; fab(); }); };
+  ['switchModule', 'showScreen'].forEach(n => { const f = window[n]; if (typeof f === 'function' && !f.__aai) { const w = function(){ const r = f.apply(this, arguments); setTimeout(sched, 60); setTimeout(sched, 450); return r; }; w.__aai = 1; window[n] = w; } });
+  window.addEventListener('resize', sched, { passive: true });
+  document.addEventListener('click', () => setTimeout(sched, 180), { capture: true, passive: true });
+  setInterval(() => { if (!document.hidden) sched(); }, 3000); sched();
   window.AAI = { detPdf, secDet, consPdf, entregar, listaReal, listaPdf, pdf, open, hide, ask, reset, data: D, run, localParse, friendly };
 })();
 
