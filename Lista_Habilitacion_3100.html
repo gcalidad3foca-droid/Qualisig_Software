@@ -2260,11 +2260,19 @@ function collectOMs() {
   return r;
 }
 const ncSinObs = () => RATED.filter(it => S.marks[it.id] === 'NC' && !(S.obs[it.id] || '').trim());
+const sinCalificar = () => RATED.filter(it => !S.marks[it.id]);
+function autoNA() {
+  const P = sinCalificar(); if (!P.length) return 0;
+  P.forEach(it => { S.marks[it.id] = 'NA'; });
+  P.forEach(it => { refreshRow(it.id); ancestors(it.id).forEach(refreshRow); });
+  touch(); queueSummary(); return P.length;
+}
 function openReport() {
   if (!metaOk()) return;
   const missing = ncSinObs();
   $('#repFecha').value = S.meta.fecha; $('#repMes').value = monthName(S.meta.fecha) || ''; $('#repLider').value = S.meta.auditor;
-  $('#repWarn').innerHTML = missing.length ? `<div class="req">${ico('alert')}${missing.length} criterio(s) No cumple sin observación. Complételos para poder generar el informe.</div>` : '';
+  const pend = sinCalificar().length;
+  $('#repWarn').innerHTML = (missing.length ? `<div class="req">${ico('alert')}${missing.length} criterio(s) No cumple sin observación. Complételos para poder generar el informe.</div>` : '') + (pend && !missing.length ? `<div class="req" style="background:var(--na-bg,#eef1f6);color:var(--na-ink,#4a5568)">${ico('alert')}${pend} criterio(s) sin calificar se marcarán como No aplica al generar el informe.</div>` : '');
   openDlg($('#dRep'));
 }
 
@@ -2274,6 +2282,7 @@ async function generateReport() {
   const missing = ncSinObs();
   if (missing.length) { $('#dRep').close(); toast(missing.length + ' criterio(s) No cumple sin observación.', 'err'); goTo(missing[0].ridx); return; }
   $('#dRep').close();
+  const nNA = autoNA(); if (nNA) toast(nNA + (nNA === 1 ? ' criterio sin calificar se marcó' : ' criterios sin calificar se marcaron') + ' como No aplica.', 'ok');
   try {
     loading(true, 'Generando informe completo…', 'Construyendo las páginas'); await nextFrame(); await sleep(60);
     const { jsPDF } = window.jspdf, doc = new jsPDF('p', 'mm', 'a4'), PW = 210, PH = 297, M = 15, CW = PW - M * 2;
