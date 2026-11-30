@@ -5899,6 +5899,12 @@ mark{background:#FFF1B8;color:inherit;border-radius:3px;padding:0 1px}
 .gd-au-chip:hover{border:0;box-shadow:0 0 0 1px rgba(31,71,184,.18),0 2px 4px rgba(14,26,51,.08),0 10px 22px -10px rgba(31,71,184,.35)}
 .gd-au-chip:hover .ic{background:none;color:#1F47B8}
 .gd-au-chip.m{width:40px;height:40px;padding:0}
+.gd-au .gd-ai-lg{width:auto;height:auto;background:none;border:0;box-shadow:none;border-radius:0;color:var(--blue,#1F47B8);font-size:24px;padding:0 2px}
+.gd-au .gd-ai-em::before{content:none;display:none}
+.gd-au .gd-ai-em{padding-top:0}
+.gd-au .gd-ai-lg{margin-right:6px;flex:none}
+.gd-au #au-st,.gd-au #au-sp{display:none!important}
+.gd-au .gd-ai-h>div{align-self:center}
 
 /* ══ Documentos · móvil ══ */
 .gd-dr-hd{display:none}
@@ -20841,7 +20847,7 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
     if (ov) return;
     ov = document.createElement('div'); ov.className = 'gd-ai-ov gd-au-ov';
     ov.innerHTML = '<div class="gd-ai-sc"></div><aside class="gd-ai gd-au" role="dialog" aria-label="Asistente de auditorías" aria-modal="true">' +
-      '<header class="gd-ai-h"><span class="gd-ai-lg"><i class="fas fa-wand-magic-sparkles"></i></span><div><b>Asistente de auditorías</b><small id="au-st">Cargando auditorías…</small></div><button class="gd-ib" data-pdf="all" title="Descargar informe PDF de la conversación" aria-label="Descargar PDF"><i class="far fa-file-pdf"></i></button><button class="gd-ib" data-x="new" title="Nueva conversación" aria-label="Nueva conversación"><i class="fas fa-rotate-right"></i></button><button class="gd-ib" data-x="close" title="Cerrar (Esc)" aria-label="Cerrar"><i class="fas fa-xmark"></i></button></header>' +
+      '<header class="gd-ai-h"><span class="gd-ai-lg"><i class="fas fa-wand-magic-sparkles"></i></span><div><b>Asistente de auditorías</b><small id="au-st">Cargando auditorías…</small></div><button class="gd-ib" data-x="new" title="Nueva conversación" aria-label="Nueva conversación"><i class="fas fa-rotate-right"></i></button><button class="gd-ib" data-x="close" title="Cerrar (Esc)" aria-label="Cerrar"><i class="fas fa-xmark"></i></button></header>' +
       '<div class="gd-ai-pbw" id="au-pbw"><i id="au-pb"></i></div><div class="gd-ai-sp" id="au-sp"></div><div class="gd-ai-th" id="au-th" aria-live="polite"></div>' +
       '<form class="gd-ai-cp" id="au-cp"><textarea id="au-q" rows="1" maxlength="400" placeholder="Pregunta sobre las auditorías…" aria-label="Tu pregunta"></textarea><button type="submit" class="gd-ai-sd" title="Enviar" aria-label="Enviar"><i class="fas fa-arrow-up"></i></button></form>' +
       '<p class="gd-ai-ft">Las cifras salen de los datos de Qualisig. La IA solo interpreta tu pregunta y comenta el resultado.</p></aside>';
