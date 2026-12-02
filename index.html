@@ -6059,6 +6059,37 @@ html{background:#EEF3FD}
 }
 
 </style>
+<style id="qs-navidad-css">/* ══ Capa navideña (se activa por usuario desde Configuración) ══ */
+#qs-nv{display:none}
+html.qs-navidad #qs-nv{display:block}
+#qs-nv-g{position:fixed;left:0;top:0;width:100%;height:26px;z-index:60;pointer-events:none;overflow:hidden;opacity:0;animation:nvIn 1.2s ease .3s forwards}
+#qs-nv-g svg{display:block;width:100%;height:26px}
+#qs-nv-g .w{fill:none;stroke:rgba(18,40,32,.55);stroke-width:1.2}
+#qs-nv-g .b{animation:nvTw 3.6s ease-in-out infinite}
+#qs-nv-g .b.p1{animation-delay:-1.2s}#qs-nv-g .b.p2{animation-delay:-2.4s}
+#qs-nv-g .c{fill:#2c3d36}
+@keyframes nvTw{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes nvIn{to{opacity:1}}
+#qs-nv-s{position:fixed;inset:0;width:100%;height:100%;z-index:55;pointer-events:none}
+/* línea festiva bajo la barra superior */
+html.qs-navidad .qs-nav::after,html.qs-navidad .dash-header::after,html.qs-navidad #screen-admin .qa-top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,#C0392B,#E9B949 33%,#2E8B57 66%,#C0392B);opacity:.55;pointer-events:none}
+html.qs-navidad .dash-header,html.qs-navidad #screen-admin .qa-top{position:relative}
+html.qs-navidad #screen-admin .qa-top{position:sticky}
+/* detalles cálidos */
+html.qs-navidad .qs-nav-ind{box-shadow:inset 0 0 0 1.5px rgba(192,57,43,.28),0 6px 16px -10px rgba(192,57,43,.45)!important}
+html.qs-navidad .qa-tb.on::after{background:linear-gradient(90deg,#C0392B,#E9B949)}
+html.qs-navidad .qa-u::before{background:#C0392B}
+html.qs-navidad ::selection{background:rgba(192,57,43,.18)}
+@media(max-width:700px){#qs-nv-g{height:24px}#qs-nv-g svg{height:24px}}
+html.qs-navidad #screen-admin .qa-top{padding-top:calc(24px + env(safe-area-inset-top,0px))}
+@media(prefers-reduced-motion:reduce){#qs-nv-g{animation:none;opacity:1}#qs-nv-g .b{animation:none}#qs-nv-s{display:none}}
+/* gorro en el inicio de sesión */
+.qs-lg-w{position:relative;display:inline-block}
+.qs-hat{display:none;position:absolute;left:-5px;top:-21px;width:48px;height:41px;transform:rotate(-14deg);transform-origin:70% 90%;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 38'%3E%3Cpath d='M6 29C8 15 17 5 31 4c-3 6-1 13 5 17 2 2 4 4 5 8z' fill='%23D64540'/%3E%3Cpath d='M6 29C9 17 17 8 29 5c-6 7-8 16-3 24z' fill='%23B8322D' opacity='.45'/%3E%3Crect x='3' y='26' width='39' height='9' rx='4.5' fill='%23fff'/%3E%3Crect x='3' y='26' width='39' height='9' rx='4.5' fill='none' stroke='%23DDE3EE'/%3E%3Ccircle cx='33' cy='5' r='5' fill='%23fff' stroke='%23DDE3EE'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 3px 3px rgba(14,26,51,.18));animation:nvHat .9s cubic-bezier(.22,1,.36,1) .5s both}
+html.qs-navidad #screen-login .qs-hat{display:block}
+@keyframes nvHat{from{opacity:0;transform:translateY(-8px) rotate(-30deg)}to{opacity:1;transform:rotate(-14deg)}}
+@media(prefers-reduced-motion:reduce){.qs-hat{animation:none}}
+</style>
 <style id="qa-polish">#screen-admin{--qa-card-r:20px;--qa-ctl-r:14px;--qa-gap:22px;--qa-ease:cubic-bezier(.22,1,.36,1);--qa-pad:28px;--qa-sh:0 1px 2px rgba(14,26,51,.04),0 14px 34px -22px rgba(14,26,51,.22)}
 #screen-admin .qa-top{padding:12px var(--qa-pad);gap:12px;border-bottom:1px solid var(--q-line,#E4E9F2);background:rgba(250,251,253,.86)}
 #screen-admin .qa-top .qa-tt b{font-size:17px;letter-spacing:-.015em}
@@ -6161,7 +6192,7 @@ html{background:#EEF3FD}
 <!-- ══ SCREEN: LOGIN ══════════════════════════ -->
 <div id="screen-login" class="screen active">
   <div class="login-card">
-    <div class="login-logo qs-login-logo"><img src="https://i.imgur.com/L8Fpofk.png" alt="Qualisig"></div>
+    <div class="login-logo qs-login-logo"><span class="qs-lg-w"><img src="https://i.imgur.com/L8Fpofk.png" alt="Qualisig"><i class="qs-hat" aria-hidden="true"></i></span></div>
 
     <h2 class="login-title" style="text-align:center !important; width:100%;">Bienvenido</h2>
     <p class="login-desc" style="text-align:center !important; width:100%;">Ingresa tus credenciales para acceder al módulo de auditorías</p>
@@ -17891,6 +17922,7 @@ html.qsp-admin #tab-config{display:flex!important}
     <div class="qa-tt"><b>Configuración</b><small>Usuarios, módulos y funciones</small></div>
     <div class="qa-sp"></div>
     <button class="qa-btn" id="qa-back" type="button" onclick="qaVolver()" hidden><i class="fas fa-arrow-left"></i><span>Volver a Qualisig</span></button>
+    <button class="qa-btn" id="qa-nvb" type="button" onclick="qaNavidadTodos()" title="Activar o quitar el tema navideño para todos"><i class="fas fa-snowflake"></i><span>Navidad</span></button>
     <button class="qa-btn" id="qa-bk" type="button" onclick="qaRespaldo(this)"><i class="fas fa-database"></i><span>Respaldo</span></button>
     <button class="qa-btn" type="button" onclick="qaGrupos()"><i class="fas fa-users-gear"></i><span>Grupos y roles</span></button>
     <button class="qa-btn pri" type="button" onclick="qaNuevo()"><i class="fas fa-user-plus"></i><span>Nuevo usuario</span></button>
@@ -18013,7 +18045,7 @@ function qaNorm(raw) {
   if (f.ind_config === false) off(/^ind\.(crear|activar|mant)$/);
   if (f.ind_alimentar === false) off(/^ind\.(alimentar|eliminarReg)$/);
   if (raw.permisos) Object.keys(raw.permisos).forEach(k => { const kk = k.replace(/_/g, '.'); if (kk in p) p[kk] = raw.permisos[k] !== false; else if (k in p) p[k] = raw.permisos[k] !== false; });
-  return { v:2, activo:raw.activo !== false, admin:!!raw.admin, permisos:p };
+  return { v:2, activo:raw.activo !== false, admin:!!raw.admin, navidad:!!raw.navidad, permisos:p };
 }
 /* Firebase no admite '.' en claves: se guardan con '_' */
 const qaDb = d => { const o = Object.assign({}, d), P = {}; Object.keys(d.permisos || {}).forEach(k => { P[k.replace(/\./g, '_')] = !!d.permisos[k]; }); o.permisos = P; return o; };
@@ -18026,6 +18058,9 @@ function qaCan(p, key) {
 
 /* ── Aplicar permisos al usuario que inicia sesión ── */
 const QA_RAW = {};
+/* El inicio de sesión es navideño del 1 de diciembre al 6 de enero, o si el último usuario de este equipo tenía el tema activo */
+function qsFestivo() { const d = new Date(), m = d.getMonth(), t = d.getDate(); if (m === 11 || (m === 0 && t <= 6)) return true; try { const c = JSON.parse(localStorage.getItem('qsp:last') || 'null'); return !!(c && c.raw && c.raw.navidad); } catch (e) { return false; } }
+setTimeout(() => { if (window.qsNavidad && !QA.me) window.qsNavidad(qsFestivo()); }, 0);
 function qaDenied() { /* sin aviso: la función simplemente no está disponible, igual que el cargo */ }
 function qaGet(name) { var m = /^(ISOA|DOCS|AAI)\./.exec(name); if (m) return window[m[1]] && window[m[1]][name.slice(m[0].length)]; return window[name]; }
 function qaSet(name, fn) { var m = /^(ISOA|DOCS|AAI)\./.exec(name); if (m) { if (window[m[1]]) window[m[1]][name.slice(m[0].length)] = fn; } else window[name] = fn; }
@@ -18054,6 +18089,7 @@ function qaApply(raw) {
   let st = document.getElementById('qsp-css'); if (!st) { st = document.createElement('style'); st.id = 'qsp-css'; document.head.appendChild(st); }
   st.textContent = css + '.qsp-off,html body .nav-tab.qsp-off,html body #main-nav-tabs .nav-tab.qsp-off,html body .qs-nav .nav-tab.qsp-off,html body .sub-tab.qsp-off{display:none!important}';
   h.classList.toggle('qsp-admin', !!(raw && raw.admin));
+  if (window.qsNavidad) window.qsNavidad(!!(raw && raw.navidad));
   const pc = document.getElementById('pf-cargo'); if (pc) { const adm = !!(raw && raw.admin); pc.disabled = !adm; pc.title = adm ? '' : 'El cargo lo asigna el administrador de Qualisig'; pc.style.opacity = adm ? '' : '.7'; }
   qaFixActive();
   qaReady();
@@ -18081,7 +18117,7 @@ function qaReady() { const h = document.documentElement; if (!h.classList.contai
 });
 
 auth.onAuthStateChanged(async user => {
-  if (!user) { QA.me = null; document.documentElement.classList.remove('qsp-admin'); qaReady(); return; }
+  if (!user) { QA.me = null; document.documentElement.classList.remove('qsp-admin'); if (window.qsNavidad) window.qsNavidad(qsFestivo()); qaReady(); return; }
   QA.me = user;
   QA.configOnly = QA_CONFIG_EMAILS.includes(String(user.email || '').toLowerCase());
   if (QA.configOnly) { qaReady(); showScreen('admin'); document.getElementById('qa-back').hidden = true; qaLoad(); return; }
@@ -18164,6 +18200,7 @@ function qaRenderEd() {
   else if (tab === 'cuenta') body = `<div class="qa-pane"><div class="qa-acc">
       <label class="qa-it"><span class="qa-itt"><b>Usuario activo</b><small>Si se apaga, no puede iniciar sesión</small></span><span class="qa-tgl"><input type="checkbox" data-root="activo"${d.activo ? ' checked' : ''}><span class="qa-tg"></span></span></label>
       <label class="qa-it"><span class="qa-itt"><b>Administrador</b><small>Puede abrir esta configuración y editar a los demás</small></span><span class="qa-tgl"><input type="checkbox" data-root="admin"${d.admin ? ' checked' : ''}><span class="qa-tg"></span></span></label></div>
+      <div class="qa-sec" style="padding-top:18px"><h4>Diseño</h4><div class="qa-acc"><label class="qa-it"><span class="qa-itt"><b>Tema navideño</b><small>Luces en la parte superior y nieve suave. Solo cambia el aspecto.</small></span><span class="qa-tgl"><input type="checkbox" data-root="navidad"${d.navidad ? ' checked' : ''}><span class="qa-tg"></span></span></label></div></div>
       ${u.email ? `<div class="qa-act"><div><b>Contraseña</b><small>Se envía un correo a ${qaEsc(u.email)} para crear una nueva.</small></div><button type="button" class="qa-btn" onclick="qaReset()"><i class="fas fa-key"></i>Enviar enlace</button></div>` : ''}
       ${yo ? '' : ''}</div>`;
   else body = `<div class="qa-pane">
@@ -18260,6 +18297,14 @@ async function qaGuardar() {
     showToast('Cambios guardados.', 'success');
   } catch (e) { showToast('No se pudo guardar: ' + (/PERMISSION/i.test(e.code || e.message) ? 'revise las reglas de Firebase.' : e.message), 'error'); }
   b.innerHTML = '<i class="fas fa-floppy-disk"></i>Guardar cambios'; qaRenderEd(); qaRenderList();
+}
+async function qaNavidadTodos() {
+  const L = qaUsers().filter(u => QA.acceso[u.uid]); if (!L.length) return;
+  const todos = L.every(u => u.p.navidad), on = !todos;
+  if (!await qsConfirm(on ? 'Activar tema navideño' : 'Quitar tema navideño', (on ? 'Se activará' : 'Se quitará') + ' para ' + L.length + ' usuario(s). Es solo un cambio de aspecto.', on ? 'Activar' : 'Quitar')) return;
+  const upd = {}; L.forEach(u => { upd['config/acceso/usuarios/' + u.uid + '/navidad'] = on; });
+  try { await db.ref().update(upd); QA.draft && QA.sel && QA.acceso[QA.sel] && (QA.draft.navidad = on); showToast(on ? 'Tema navideño activado' : 'Tema navideño desactivado', 'success'); qaRenderEd(); }
+  catch (e) { showToast('No se pudo cambiar: ' + e.message, 'error'); }
 }
 async function qaReset() {
   const u = qaUsers().find(x => x.uid === QA.sel); if (!u || !u.email) return;
@@ -21704,6 +21749,49 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
   const root = () => document.getElementById('gd-root'); let t = 0;
   const fix = () => { const b = document.querySelector('#gd-root .gd-seg button.on'); if (b && window.innerWidth <= 900) { const s = b.parentNode; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } };
   const iv = setInterval(() => { const r = root(); if (!r) return; clearInterval(iv); new MutationObserver(() => { clearTimeout(t); t = setTimeout(fix, 60); }).observe(r, { childList: true, subtree: true }); }, 700);
+})();
+
+</script>
+<script id="qs-navidad-js">
+/* Qualisig · capa navideña: guirnalda de luces + nieve muy suave. Solo si el usuario la tiene activada. */
+(function () {
+  var root = document.documentElement, host, G, cv, ctx, flakes = [], raf = 0, W = 0, H = 0, on = false, last = 0;
+  var COL = ['#D64540', '#E9B949', '#2E8B57', '#E9B949', '#D64540', '#3B82C4'];
+  function garland() {
+    var w = innerWidth, step = w < 700 ? 44 : 58, n = Math.ceil(w / step) + 1, hgt = w < 700 ? 24 : 26, sag = w < 700 ? 7 : 8, d = 'M-4,3', b = '';
+    for (var i = 0; i < n; i++) {
+      var x0 = i * step, x1 = x0 + step, y0 = 3, mid = y0 + sag;
+      d += ' Q' + (x0 + step / 2) + ',' + (mid * 1.9 - y0) + ' ' + x1 + ',' + y0;
+      var bx = x0 + step / 2, by = mid + 1.5, c = COL[i % COL.length];
+      b += '<g class="b p' + (i % 3) + '"><rect class="c" x="' + (bx - 2) + '" y="' + (by - 3) + '" width="4" height="4" rx="1"/><ellipse cx="' + bx + '" cy="' + (by + 5) + '" rx="3.4" ry="5" fill="' + c + '"/><ellipse cx="' + bx + '" cy="' + (by + 5) + '" rx="8" ry="9" fill="' + c + '" opacity=".16"/></g>';
+    }
+    G.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + hgt + '" preserveAspectRatio="none" aria-hidden="true"><path class="w" d="' + d + '"/>' + b + '</svg>';
+  }
+  function size() { W = innerWidth; H = innerHeight; var r = Math.min(devicePixelRatio || 1, 2); cv.width = W * r; cv.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); var n = Math.round(Math.min(34, Math.max(16, W / 42))); while (flakes.length < n) flakes.push(mk(true)); flakes.length = n; }
+  function mk(init) { var s = 1.2 + Math.random() * 2.6; return { x: Math.random() * W, y: init ? Math.random() * H : -10, r: s, v: 12 + s * 7, ph: Math.random() * 6.28, sw: 8 + Math.random() * 14, a: .35 + Math.random() * .4 }; }
+  function tick(t) {
+    raf = requestAnimationFrame(tick); var dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i]; f.y += f.v * dt; f.ph += dt * .8; var x = f.x + Math.sin(f.ph) * f.sw;
+      if (f.y > H + 10) { flakes[i] = mk(false); continue; }
+      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.283); ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, f.a + .35) + ')'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(110,140,195,' + (f.a * .75) + ')'; ctx.stroke();
+    }
+  }
+  function start() { if (!raf && !matchMedia('(prefers-reduced-motion: reduce)').matches) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+  function stop() { cancelAnimationFrame(raf); raf = 0; }
+  function build() {
+    if (host) return; host = document.createElement('div'); host.id = 'qs-nv'; host.setAttribute('aria-hidden', 'true');
+    G = document.createElement('div'); G.id = 'qs-nv-g'; cv = document.createElement('canvas'); cv.id = 'qs-nv-s'; ctx = cv.getContext('2d');
+    host.appendChild(G); host.appendChild(cv); document.body.appendChild(host);
+    var rt; addEventListener('resize', function () { if (!on) return; clearTimeout(rt); rt = setTimeout(function () { garland(); size(); }, 150); });
+    document.addEventListener('visibilitychange', function () { if (!on) return; document.hidden ? stop() : start(); });
+  }
+  window.qsNavidad = function (v) {
+    v = !!v; if (v === on) return; on = v; root.classList.toggle('qs-navidad', v);
+    if (v) { if (!document.body) { document.addEventListener('DOMContentLoaded', function () { on = false; window.qsNavidad(true); }); return; } build(); garland(); size(); start(); }
+    else stop();
+  };
 })();
 
 </script>
