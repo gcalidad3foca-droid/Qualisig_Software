@@ -6062,7 +6062,7 @@ html{background:#EEF3FD}
 <style id="qs-navidad-css">/* ══ Capa navideña (se activa por usuario desde Configuración) ══ */
 #qs-nv{display:none}
 html.qs-navidad #qs-nv{display:block}
-#qs-nv-g{position:fixed;left:0;top:0;width:100%;height:26px;z-index:60;pointer-events:none;overflow:hidden;opacity:0;animation:nvIn 1.2s ease .3s forwards}
+#qs-nv-g{position:fixed;left:0;top:0;width:100%;height:26px;z-index:100001;pointer-events:none;overflow:hidden;opacity:0;animation:nvIn 1.2s ease .3s forwards}
 #qs-nv-g svg{display:block;width:100%;height:26px}
 #qs-nv-g .w{fill:none;stroke:rgba(18,40,32,.55);stroke-width:1.2}
 #qs-nv-g .b{animation:nvTw 3.6s ease-in-out infinite}
@@ -6070,7 +6070,7 @@ html.qs-navidad #qs-nv{display:block}
 #qs-nv-g .c{fill:#2c3d36}
 @keyframes nvTw{0%,100%{opacity:1}50%{opacity:.45}}
 @keyframes nvIn{to{opacity:1}}
-#qs-nv-s{position:fixed;inset:0;width:100%;height:100%;z-index:55;pointer-events:none}
+#qs-nv-s{position:fixed;inset:0;width:100%;height:100%;z-index:100000;pointer-events:none}
 /* línea festiva bajo la barra superior */
 html.qs-navidad .qs-nav::after,html.qs-navidad .dash-header::after,html.qs-navidad #screen-admin .qa-top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,#C0392B,#E9B949 33%,#2E8B57 66%,#C0392B);opacity:.55;pointer-events:none}
 html.qs-navidad .dash-header,html.qs-navidad #screen-admin .qa-top{position:relative}
@@ -6086,9 +6086,18 @@ html.qs-navidad #screen-admin .qa-top{padding-top:calc(24px + env(safe-area-inse
 /* gorro en el inicio de sesión */
 .qs-lg-w{position:relative;display:inline-block}
 .qs-hat{display:none;position:absolute;left:-5px;top:-21px;width:48px;height:41px;transform:rotate(-14deg);transform-origin:70% 90%;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 38'%3E%3Cpath d='M6 29C8 15 17 5 31 4c-3 6-1 13 5 17 2 2 4 4 5 8z' fill='%23D64540'/%3E%3Cpath d='M6 29C9 17 17 8 29 5c-6 7-8 16-3 24z' fill='%23B8322D' opacity='.45'/%3E%3Crect x='3' y='26' width='39' height='9' rx='4.5' fill='%23fff'/%3E%3Crect x='3' y='26' width='39' height='9' rx='4.5' fill='none' stroke='%23DDE3EE'/%3E%3Ccircle cx='33' cy='5' r='5' fill='%23fff' stroke='%23DDE3EE'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 3px 3px rgba(14,26,51,.18));animation:nvHat .9s cubic-bezier(.22,1,.36,1) .5s both}
-html.qs-navidad #screen-login .qs-hat{display:block}
+html.qs-navidad .qs-hat{display:block}
 @keyframes nvHat{from{opacity:0;transform:translateY(-8px) rotate(-30deg)}to{opacity:1;transform:rotate(-14deg)}}
 @media(prefers-reduced-motion:reduce){.qs-hat{animation:none}}
+
+/* gorro en el logo de la barra lateral / barra superior / configuración */
+.qs-brand .qs-lg-w{display:block}
+.qs-brand .qs-hat{left:-3px;top:-15px;width:40px;height:34px}
+html.qs-col .qs-brand .qs-hat{opacity:0;animation:none}
+.qa-lg{display:inline-flex;align-items:center;margin-top:4px}.qa-lg img{height:30px;width:auto}
+.qa-lg .qs-hat{left:-3px;top:-13px;width:27px;height:23px}
+@media(max-width:900px){.qs-brand .qs-hat{left:-2px;top:-10px;width:26px;height:22px}}
+@media(max-width:1000px){.qa-lg{display:none}}
 </style>
 <style id="qa-polish">#screen-admin{--qa-card-r:20px;--qa-ctl-r:14px;--qa-gap:22px;--qa-ease:cubic-bezier(.22,1,.36,1);--qa-pad:28px;--qa-sh:0 1px 2px rgba(14,26,51,.04),0 14px 34px -22px rgba(14,26,51,.22)}
 #screen-admin .qa-top{padding:12px var(--qa-pad);gap:12px;border-bottom:1px solid var(--q-line,#E4E9F2);background:rgba(250,251,253,.86)}
@@ -6249,7 +6258,7 @@ html.qs-navidad #screen-login .qs-hat{display:block}
 <div id="screen-dashboard" class="screen">
 
   <aside class="qs-side" aria-label="Navegación">
-    <div class="qs-brand"><img class="qs-brand-full" src="https://i.imgur.com/L8Fpofk.png" alt="Qualisig"><img class="qs-brand-ico" src="https://i.imgur.com/ht6IpCi.png" alt="Qualisig"><span>Sistema de gestión de calidad</span></div>
+    <div class="qs-brand"><span class="qs-lg-w"><img class="qs-brand-full" src="https://i.imgur.com/L8Fpofk.png" alt="Qualisig"><i class="qs-hat" aria-hidden="true"></i></span><img class="qs-brand-ico" src="https://i.imgur.com/ht6IpCi.png" alt="Qualisig"><span>Sistema de gestión de calidad</span></div>
     <button class="qs-collapse" id="qs-collapse" type="button" onclick="qsSideToggle()" aria-label="Contraer menú" title="Contraer menú"><i class="fas fa-angles-left"></i></button>
     <nav class="nav-tabs qs-nav" id="main-nav-tabs">
       <span class="qs-nav-ind" aria-hidden="true"></span>
@@ -17918,7 +17927,7 @@ html.qsp-admin #tab-config{display:flex!important}
 
 <div id="screen-admin" class="screen" aria-label="Configuración de Qualisig">
   <header class="qa-top">
-    <img src="https://i.imgur.com/L8Fpofk.png" alt="Qualisig" class="qsl">
+    <span class="qs-lg-w qa-lg"><img src="https://i.imgur.com/L8Fpofk.png" alt="Qualisig" class="qsl"><i class="qs-hat" aria-hidden="true"></i></span>
     <div class="qa-tt"><b>Configuración</b><small>Usuarios, módulos y funciones</small></div>
     <div class="qa-sp"></div>
     <button class="qa-btn" id="qa-back" type="button" onclick="qaVolver()" hidden><i class="fas fa-arrow-left"></i><span>Volver a Qualisig</span></button>
