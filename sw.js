@@ -1,10 +1,10 @@
 /* Qualisig · service worker: permite instalar la app y abrirla rápido.
-   Las páginas se buscan primero en internet (siempre ves la última versión) y,
-   si no hay conexión, se usa la copia guardada. Firebase y la IA nunca se guardan. */
-const VERSION = 'qualisig-2026-12-02d';
+   La app se abre al instante desde la copia guardada y se actualiza en segundo plano
+   (la nueva versión se ve en la siguiente apertura). Firebase y la IA nunca se guardan. */
+const VERSION = 'qualisig-2026-12-03a';
 const SHELL = ['./', './index.html', './Lista_Habilitacion_3100.html', './Lista_Verificacion_FOCA.html', './Lista_Verificacion_VIU.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const STATIC = /(^|\.)(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|unpkg\.com)$/;
-const SKIP = /(firebaseio\.com|firebasedatabase\.app|identitytoolkit|securetoken|googleapis\.com\/(identitytoolkit|token)|workers\.dev|google-analytics|gstatic\.com\/firebasejs)/;
+const SKIP = /(firebaseio\.com|firebasedatabase\.app|identitytoolkit|securetoken|googleapis\.com\/(identitytoolkit|token)|workers\.dev|google-analytics)/;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.allSettled(SHELL.map(u => c.add(new Request(u, { cache: 'reload' }))))));
@@ -19,8 +19,15 @@ self.addEventListener('fetch', e => {
   const u = new URL(r.url); if (SKIP.test(u.href)) return;
   const page = r.mode === 'navigate' || (u.origin === location.origin && /(\.html?|\/)$/.test(u.pathname));
   if (page) {
-    e.respondWith(fetch(r).then(res => { keep(r, res.clone()); return res; })
-      .catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match('./index.html'))));
+    e.respondWith(caches.match(r, { ignoreSearch: true }).then(m => {
+      const net = fetch(r).then(res => { keep(r, res.clone()); return res; }).catch(() => m || caches.match('./index.html'));
+      if (m) { e.waitUntil(net.catch(() => {})); return m; }
+      return net;
+    }));
+    return;
+  }
+  if (/^\/firebasejs\//.test(u.pathname) && u.hostname === 'www.gstatic.com') {
+    e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => { keep(r, res.clone()); return res; })));
     return;
   }
   if (u.origin === location.origin || STATIC.test(u.hostname)) {
