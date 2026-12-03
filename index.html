@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin><link rel="preconnect" href="https://i.imgur.com" crossorigin>
+<link rel="preload" as="image" href="https://i.imgur.com/L8Fpofk.png" fetchpriority="high">
 <style id="qsp-wait-css">html.qsp-wait #screen-dashboard>*{visibility:hidden!important}html.qsp-wait #screen-dashboard{position:relative}html.qsp-wait #screen-dashboard::after{content:"";position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid rgba(53,99,233,.18);border-top-color:#3563E9;border-radius:50%;animation:qspSpin .8s linear infinite;visibility:visible}@keyframes qspSpin{to{transform:rotate(360deg)}}</style>
 <script>document.documentElement.classList.add('qsp-wait');setTimeout(function(){document.documentElement.classList.remove('qsp-wait')},9000);</script>
 
@@ -13,23 +15,21 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Qualisig">
 <script>try{var c=localStorage.getItem("qs_side");if(c==="1"||(c===null&&innerWidth<=1240&&innerWidth>1000))document.documentElement.classList.add("qs-col")}catch(e){}</script>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"></noscript>
 <title>Qualisig Software</title>
 <link rel="icon" type="image/png" sizes="32x32" href="https://i.imgur.com/ht6IpCi.png">
 <link rel="icon" type="image/png" sizes="64x64" href="https://i.imgur.com/ht6IpCi.png">
 <link rel="icon" type="image/png" sizes="128x128" href="https://i.imgur.com/ht6IpCi.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.28/dist/jspdf.plugin.autotable.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.0/dist/docx-preview.min.js"></script>
-<script>
-  if(typeof ChartDataLabels !== 'undefined') Chart.register(ChartDataLabels);
-</script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.28/dist/jspdf.plugin.autotable.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.0/dist/docx-preview.min.js"></script>
+<script>document.addEventListener('DOMContentLoaded',function(){try{if(typeof ChartDataLabels!=='undefined'&&window.Chart)Chart.register(ChartDataLabels)}catch(e){}});</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"></noscript>
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -6062,7 +6062,7 @@ html{background:#EEF3FD}
 <style id="qs-navidad-css">/* ══ Capa navideña (se activa por usuario desde Configuración) ══ */
 #qs-nv{display:none}
 html.qs-navidad #qs-nv{display:block}
-#qs-nv-g{position:fixed;left:0;top:0;width:100%;height:26px;z-index:100001;pointer-events:none;overflow:hidden;opacity:0;animation:nvIn 1.2s ease .3s forwards}
+#qs-nv-g{position:fixed;left:0;top:0;width:100%;height:26px;z-index:100001;pointer-events:none;overflow:hidden;opacity:0;animation:nvIn .6s ease forwards}
 #qs-nv-g svg{display:block;width:100%;height:26px}
 #qs-nv-g .w{fill:none;stroke:rgba(18,40,32,.55);stroke-width:1.2}
 #qs-nv-g .b{animation:nvTw 3.6s ease-in-out infinite}
@@ -6197,6 +6197,52 @@ html.qs-col .qs-brand .qs-hat{opacity:0;animation:none}
 <body>
 <div id="qs-splash" aria-hidden="true"></div>
 <script>(function(){var h=0;try{for(var i=0;i<localStorage.length;i++)if(/^firebase:authUser:/.test(localStorage.key(i))){h=1;break}}catch(e){}window.QS_SESS=h;if(!h){var s=document.getElementById("qs-splash");if(s)s.parentNode.removeChild(s)}})();</script>
+<script id="qs-navidad-js">
+/* Qualisig · capa navideña: guirnalda de luces + nieve muy suave. Solo si el usuario la tiene activada. */
+(function () {
+  var root = document.documentElement, host, G, cv, ctx, flakes = [], raf = 0, W = 0, H = 0, on = false, last = 0;
+  var COL = ['#D64540', '#E9B949', '#2E8B57', '#E9B949', '#D64540', '#3B82C4'];
+  function garland() {
+    var w = innerWidth, step = w < 700 ? 44 : 58, n = Math.ceil(w / step) + 1, hgt = w < 700 ? 24 : 26, sag = w < 700 ? 7 : 8, d = 'M-4,3', b = '';
+    for (var i = 0; i < n; i++) {
+      var x0 = i * step, x1 = x0 + step, y0 = 3, mid = y0 + sag;
+      d += ' Q' + (x0 + step / 2) + ',' + (mid * 1.9 - y0) + ' ' + x1 + ',' + y0;
+      var bx = x0 + step / 2, by = mid + 1.5, c = COL[i % COL.length];
+      b += '<g class="b p' + (i % 3) + '"><rect class="c" x="' + (bx - 2) + '" y="' + (by - 3) + '" width="4" height="4" rx="1"/><ellipse cx="' + bx + '" cy="' + (by + 5) + '" rx="3.4" ry="5" fill="' + c + '"/><ellipse cx="' + bx + '" cy="' + (by + 5) + '" rx="8" ry="9" fill="' + c + '" opacity=".16"/></g>';
+    }
+    G.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + hgt + '" preserveAspectRatio="none" aria-hidden="true"><path class="w" d="' + d + '"/>' + b + '</svg>';
+  }
+  function size() { W = innerWidth; H = innerHeight; var r = Math.min(devicePixelRatio || 1, 2); cv.width = W * r; cv.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); var n = Math.round(Math.min(34, Math.max(16, W / 42))); while (flakes.length < n) flakes.push(mk(true)); flakes.length = n; }
+  function mk(init) { var s = 1.2 + Math.random() * 2.6; return { x: Math.random() * W, y: init ? Math.random() * H : -10, r: s, v: 12 + s * 7, ph: Math.random() * 6.28, sw: 8 + Math.random() * 14, a: .35 + Math.random() * .4 }; }
+  function tick(t) {
+    raf = requestAnimationFrame(tick); var dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i]; f.y += f.v * dt; f.ph += dt * .8; var x = f.x + Math.sin(f.ph) * f.sw;
+      if (f.y > H + 10) { flakes[i] = mk(false); continue; }
+      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.283); ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, f.a + .35) + ')'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(110,140,195,' + (f.a * .75) + ')'; ctx.stroke();
+    }
+  }
+  function start() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+  function startSoft() { var go = function () { if (on) start(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 900 }); else setTimeout(go, 400); }
+  function stop() { cancelAnimationFrame(raf); raf = 0; }
+  function build() {
+    if (host) return; host = document.createElement('div'); host.id = 'qs-nv'; host.setAttribute('aria-hidden', 'true');
+    G = document.createElement('div'); G.id = 'qs-nv-g'; cv = document.createElement('canvas'); cv.id = 'qs-nv-s'; ctx = cv.getContext('2d');
+    host.appendChild(G); host.appendChild(cv); document.body.appendChild(host);
+    var rt; addEventListener('resize', function () { if (!on) return; clearTimeout(rt); rt = setTimeout(function () { garland(); size(); }, 150); });
+    document.addEventListener('visibilitychange', function () { if (!on) return; document.hidden ? stop() : start(); });
+  }
+  window.qsNavidad = function (v) {
+    v = !!v; if (v === on) return; on = v; root.classList.toggle('qs-navidad', v);
+    if (v) { if (!document.body) { document.addEventListener('DOMContentLoaded', function () { on = false; window.qsNavidad(true); }); return; } build(); garland(); size(); startSoft(); }
+    else stop();
+  };
+  /* arranque inmediato: diciembre / hasta el 6 de enero, o si el último usuario de este equipo lo tenía activo */
+  try { var d = new Date(), m = d.getMonth(), t = d.getDate(), c = JSON.parse(localStorage.getItem('qsp:last') || 'null'); if (m === 11 || (m === 0 && t <= 6) || (c && c.raw && c.raw.navidad)) window.qsNavidad(true); } catch (e) {}
+})();
+
+</script>
 
 <!-- ══ SCREEN: LOGIN ══════════════════════════ -->
 <div id="screen-login" class="screen active">
@@ -21758,49 +21804,6 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
   const root = () => document.getElementById('gd-root'); let t = 0;
   const fix = () => { const b = document.querySelector('#gd-root .gd-seg button.on'); if (b && window.innerWidth <= 900) { const s = b.parentNode; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } };
   const iv = setInterval(() => { const r = root(); if (!r) return; clearInterval(iv); new MutationObserver(() => { clearTimeout(t); t = setTimeout(fix, 60); }).observe(r, { childList: true, subtree: true }); }, 700);
-})();
-
-</script>
-<script id="qs-navidad-js">
-/* Qualisig · capa navideña: guirnalda de luces + nieve muy suave. Solo si el usuario la tiene activada. */
-(function () {
-  var root = document.documentElement, host, G, cv, ctx, flakes = [], raf = 0, W = 0, H = 0, on = false, last = 0;
-  var COL = ['#D64540', '#E9B949', '#2E8B57', '#E9B949', '#D64540', '#3B82C4'];
-  function garland() {
-    var w = innerWidth, step = w < 700 ? 44 : 58, n = Math.ceil(w / step) + 1, hgt = w < 700 ? 24 : 26, sag = w < 700 ? 7 : 8, d = 'M-4,3', b = '';
-    for (var i = 0; i < n; i++) {
-      var x0 = i * step, x1 = x0 + step, y0 = 3, mid = y0 + sag;
-      d += ' Q' + (x0 + step / 2) + ',' + (mid * 1.9 - y0) + ' ' + x1 + ',' + y0;
-      var bx = x0 + step / 2, by = mid + 1.5, c = COL[i % COL.length];
-      b += '<g class="b p' + (i % 3) + '"><rect class="c" x="' + (bx - 2) + '" y="' + (by - 3) + '" width="4" height="4" rx="1"/><ellipse cx="' + bx + '" cy="' + (by + 5) + '" rx="3.4" ry="5" fill="' + c + '"/><ellipse cx="' + bx + '" cy="' + (by + 5) + '" rx="8" ry="9" fill="' + c + '" opacity=".16"/></g>';
-    }
-    G.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + hgt + '" preserveAspectRatio="none" aria-hidden="true"><path class="w" d="' + d + '"/>' + b + '</svg>';
-  }
-  function size() { W = innerWidth; H = innerHeight; var r = Math.min(devicePixelRatio || 1, 2); cv.width = W * r; cv.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); var n = Math.round(Math.min(34, Math.max(16, W / 42))); while (flakes.length < n) flakes.push(mk(true)); flakes.length = n; }
-  function mk(init) { var s = 1.2 + Math.random() * 2.6; return { x: Math.random() * W, y: init ? Math.random() * H : -10, r: s, v: 12 + s * 7, ph: Math.random() * 6.28, sw: 8 + Math.random() * 14, a: .35 + Math.random() * .4 }; }
-  function tick(t) {
-    raf = requestAnimationFrame(tick); var dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
-    ctx.clearRect(0, 0, W, H);
-    for (var i = 0; i < flakes.length; i++) {
-      var f = flakes[i]; f.y += f.v * dt; f.ph += dt * .8; var x = f.x + Math.sin(f.ph) * f.sw;
-      if (f.y > H + 10) { flakes[i] = mk(false); continue; }
-      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.283); ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, f.a + .35) + ')'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(110,140,195,' + (f.a * .75) + ')'; ctx.stroke();
-    }
-  }
-  function start() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
-  function stop() { cancelAnimationFrame(raf); raf = 0; }
-  function build() {
-    if (host) return; host = document.createElement('div'); host.id = 'qs-nv'; host.setAttribute('aria-hidden', 'true');
-    G = document.createElement('div'); G.id = 'qs-nv-g'; cv = document.createElement('canvas'); cv.id = 'qs-nv-s'; ctx = cv.getContext('2d');
-    host.appendChild(G); host.appendChild(cv); document.body.appendChild(host);
-    var rt; addEventListener('resize', function () { if (!on) return; clearTimeout(rt); rt = setTimeout(function () { garland(); size(); }, 150); });
-    document.addEventListener('visibilitychange', function () { if (!on) return; document.hidden ? stop() : start(); });
-  }
-  window.qsNavidad = function (v) {
-    v = !!v; if (v === on) return; on = v; root.classList.toggle('qs-navidad', v);
-    if (v) { if (!document.body) { document.addEventListener('DOMContentLoaded', function () { on = false; window.qsNavidad(true); }); return; } build(); garland(); size(); start(); }
-    else stop();
-  };
 })();
 
 </script>
