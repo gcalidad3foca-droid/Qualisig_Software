@@ -1,7 +1,7 @@
 /* Qualisig · service worker: permite instalar la app y abrirla rápido.
    La app se abre al instante desde la copia guardada y se actualiza en segundo plano
    (la nueva versión se ve en la siguiente apertura). Firebase y la IA nunca se guardan. */
-const VERSION = 'qualisig-2026-12-03g';
+const VERSION = 'qualisig-2026-12-05a';
 const SHELL = ['./', './index.html', './Lista_Habilitacion_3100.html', './Lista_Verificacion_FOCA.html', './Lista_Verificacion_VIU.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const STATIC = /(^|\.)(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|unpkg\.com)$/;
 const SKIP = /(firebaseio\.com|firebasedatabase\.app|identitytoolkit|securetoken|googleapis\.com\/(identitytoolkit|token)|workers\.dev|google-analytics)/;
@@ -17,10 +17,11 @@ const keep = (req, res) => { if (res && res.ok && res.type !== 'opaque') caches.
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = new URL(r.url); if (SKIP.test(u.href)) return;
+  if (r.destination === 'iframe') return;
   const page = r.mode === 'navigate' || (u.origin === location.origin && /(\.html?|\/)$/.test(u.pathname));
   if (page) {
     e.respondWith(caches.match(r, { ignoreSearch: true }).then(m => {
-      const net = fetch(r).then(res => { keep(r, res.clone()); return res; }).catch(() => m || caches.match('./index.html'));
+      const net = fetch(r).then(res => { keep(r, res.clone()); return res; }).catch(() => m || (r.destination === 'document' ? caches.match('./index.html') : Response.error()));
       if (m) { e.waitUntil(net.catch(() => {})); return m; }
       return net;
     }));
