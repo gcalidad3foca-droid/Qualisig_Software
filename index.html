@@ -6617,9 +6617,9 @@ html.qs-dark [style^="color:#9A4B00"],html.qs-dark [style*=";color:#9A4B00"],htm
 html.qs-dark [style*="background:#DDF3E4"],html.qs-dark [style*="background: #DDF3E4"]{background-color:#1e4029!important}
 html.qs-dark [style^="color:#14663F"],html.qs-dark [style*=";color:#14663F"],html.qs-dark [style*="; color:#14663F"],html.qs-dark [style^="color: #14663F"],html.qs-dark [style*=";color: #14663F"],html.qs-dark [style*="; color: #14663F"]{color:#ade6cb!important}
 html.qs-dark [stroke="#e8edf3"]{stroke:#2e3c4d}
+html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
 html.qs-dark [fill="#F3D2B3"]{fill:#513b26}
 html.qs-dark [fill="#3A2515"]{fill:#5e422c}
-html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
 /* ══ Modo oscuro (lo activa el administrador por usuario) ══ */
 html.qs-dark{color-scheme:dark;
   --blue:#4F7AF0;--blue2:#3F68DC;--accent:#5B85F2;--gray50:#121826;--gray100:#1A2231;--gray200:#263044;--gray400:#8D99B3;--gray600:#B3BED3;--gray800:#E6ECF8;
@@ -20943,18 +20943,22 @@ window.GDS = (function(){
     const X = v => (o.ox + v) * k, Y = v => (o.oy + v - o.y0) * k;
     const box = (x, y, w, h, col) => { const t = Math.max(y, o.y0), b = Math.min(y + h, o.y1); if (b - t <= 0 || w <= 0) return; doc.setFillColor(col[0], col[1], col[2]); doc.rect(X(x), Y(t), w * k, (b - t) * k, 'F'); };
     const fam = f => { f = String(f || '').toLowerCase().split(',')[0]; return /courier|mono|consolas/.test(f) ? 'courier' : /times|georgia|serif|garamond|cambria|palatino/.test(f) && !/sans/.test(f) ? 'times' : 'helvetica'; };
-    const els = [root, ...root.querySelectorAll('*')], marks = [];
+    const els = [root, ...root.querySelectorAll('*')], marks = [], EDG = [];
     for (const e of els) {
       const st = cs(e); if (st.display === 'none' || st.visibility === 'hidden') continue;
       const tag = e.tagName; if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(tag)) continue;
       const r = e.getBoundingClientRect(), x = r.left - base.left, y = r.top - base.top;
       if (r.width && r.height) {
         const bg = rgba(st.backgroundColor); if (bg && e !== root) box(x, y, r.width, r.height, bg);
-        const bw = [st.borderTopWidth, st.borderRightWidth, st.borderBottomWidth, st.borderLeftWidth].map(q => { const v = parseFloat(q) || 0; return v > 0 ? Math.max(v, 1.25) : 0; });
+        const bw = [st.borderTopWidth, st.borderRightWidth, st.borderBottomWidth, st.borderLeftWidth].map(q => { const v = parseFloat(q) || 0; return v > 0 ? Math.max(v, 1) : 0; });
         const bc = [st.borderTopColor, st.borderRightColor, st.borderBottomColor, st.borderLeftColor].map(rgba), bs = [st.borderTopStyle, st.borderRightStyle, st.borderBottomStyle, st.borderLeftStyle];
         const ok = i => bw[i] > 0 && bc[i] && bs[i] !== 'none' && bs[i] !== 'hidden';
-        if (ok(0)) box(x, y, r.width, bw[0], bc[0]); if (ok(2)) box(x, y + r.height - bw[2], r.width, bw[2], bc[2]);
-        if (ok(3)) box(x, y, bw[3], r.height, bc[3]); if (ok(1)) box(x + r.width - bw[1], y, bw[1], r.height, bc[1]);
+        const coll = (tag === 'TD' || tag === 'TH') && cs(e.closest('table') || e).borderCollapse === 'collapse';
+        // bordes colapsados: una línea compartida entre celdas se pinta una sola vez
+        const edge = (hz, px, py, w, h, col) => { const pos = hz ? py : px, a0 = hz ? px : py, a1 = a0 + (hz ? w : h); for (const q of EDG) if (q.hz === hz && Math.abs(q.pos - pos) < 2.2 && Math.min(a1, q.a1) - Math.max(a0, q.a0) > .6 * (a1 - a0)) return; EDG.push({ hz, pos, a0, a1 }); box(px, py, w, h, col); };
+        const B = coll ? edge : (hz, px, py, w, h, col) => box(px, py, w, h, col);
+        if (ok(0)) B(true, x, y, r.width, bw[0], bc[0]); if (ok(2)) B(true, x, y + r.height - bw[2], r.width, bw[2], bc[2]);
+        if (ok(3)) B(false, x, y, bw[3], r.height, bc[3]); if (ok(1)) B(false, x + r.width - bw[1], y, bw[1], r.height, bc[1]);
         if (tag === 'IMG' && y + r.height / 2 >= o.y0 && y + r.height / 2 <= o.y1) {
           const d = await imgData(e, r, cache);
           if (d) { try { doc.addImage(d, 'PNG', X(x), Y(y), r.width * k, r.height * k, undefined, 'FAST'); } catch (er) {} }
