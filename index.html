@@ -5680,6 +5680,13 @@ mark{background:#FFF1B8;color:inherit;border-radius:3px;padding:0 1px}
 .gd-ai-cp textarea{transition:height .16s cubic-bezier(.22,1,.36,1);min-height:40px;overflow-y:hidden;scrollbar-width:thin}
 .gd-ai-cp{transition:border-color .15s,box-shadow .15s,border-radius .2s}
 
+/* respuestas largas y modo documento */
+.gd-ai-bd h4{margin:14px 0 6px;font:700 13px/1.3 var(--fnt);letter-spacing:.02em;text-transform:uppercase;color:var(--blue)}
+.gd-ai-bd h4:first-child{margin-top:0}
+.gd-ai-bd ol{padding-left:22px}.gd-ai-bd li::marker{color:var(--blue);font-weight:700}
+.gd-ai-sg.dc{grid-template-columns:1fr 1fr}.gd-ai-sg.dc button{padding:11px 12px;font-size:13px;align-items:flex-start}
+@media(max-width:520px){.gd-ai-sg.dc{grid-template-columns:1fr}}
+
 /* ══ Asistente de auditorías ══ */
 .gd-au{width:min(600px,100vw)}
 .gd-au-sep{width:1px;background:var(--line);margin:3px 2px;flex:none}
@@ -6617,9 +6624,9 @@ html.qs-dark [style^="color:#9A4B00"],html.qs-dark [style*=";color:#9A4B00"],htm
 html.qs-dark [style*="background:#DDF3E4"],html.qs-dark [style*="background: #DDF3E4"]{background-color:#1e4029!important}
 html.qs-dark [style^="color:#14663F"],html.qs-dark [style*=";color:#14663F"],html.qs-dark [style*="; color:#14663F"],html.qs-dark [style^="color: #14663F"],html.qs-dark [style*=";color: #14663F"],html.qs-dark [style*="; color: #14663F"]{color:#ade6cb!important}
 html.qs-dark [stroke="#e8edf3"]{stroke:#2e3c4d}
+html.qs-dark [fill="#3A2515"]{fill:#5e422c}
 html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
 html.qs-dark [fill="#F3D2B3"]{fill:#513b26}
-html.qs-dark [fill="#3A2515"]{fill:#5e422c}
 /* ══ Modo oscuro (lo activa el administrador por usuario) ══ */
 html.qs-dark{color-scheme:dark;
   --blue:#4F7AF0;--blue2:#3F68DC;--accent:#5B85F2;--gray50:#121826;--gray100:#1A2231;--gray200:#263044;--gray400:#8D99B3;--gray600:#B3BED3;--gray800:#E6ECF8;
@@ -20117,7 +20124,7 @@ window.GDS = (function(){
         target: $('gd-ed'), language: 'es', language_url: A.TINY_ES, menubar: false, toolbar: false, statusbar: false, promotion: false, branding: false,
         plugins: 'advlist autolink lists link image charmap anchor searchreplace visualblocks visualchars code table wordcount pagebreak nonbreaking insertdatetime autoresize',
         min_height: 560, autoresize_bottom_margin: 40, browser_spellcheck: true, contextmenu: 'link image table', resize: false, object_resizing: 'img,table',
-        content_style: 'html{background:#fff}' + docCss(st.pg, '', mx), paste_data_images: true, automatic_uploads: true, images_upload_handler: up,
+        content_style: 'html{background:#fff}' + docCss(st.pg, '', mx), paste_data_images: true, automatic_uploads: true, paste_preprocess: (pl, args) => { const im = st.pasteImgs; if (!im || !im.length) return; let n = 0; args.content = String(args.content).replace(/<img\b[^>]*>/gi, t => { const m = t.match(/\bsrc\s*=\s*(["'])(.*?)\1/i); if (!m || /^data:/i.test(m[2]) || /^https?:/i.test(m[2])) return t; const u = im[n++]; return u ? t.replace(m[0], 'src="' + u + '"').replace(/\s(width|height)\s*=\s*(["'])[^"']*\2/gi, '') : t; }); st.pasteImgs = null; }, images_upload_handler: up,
         table_default_attributes: { border: '1' }, table_default_styles: { width: '100%', 'border-collapse': 'collapse' }, table_resize_bars: true,
         extended_valid_elements: 'span[class|contenteditable|data-*|style|id],p[class|data-*|style|id|align],a[class|data-*|href|target|id|name|style],div[class|data-*|style|id]',
         setup: ed => {
@@ -20126,6 +20133,7 @@ window.GDS = (function(){
           ed.on('NodeChange keyup', () => { ctxCheck(); syncRibbon(); });
           ed.on('mouseup keyup', e => { if (st.hlOn && !ed.selection.isCollapsed() && (e.type === 'mouseup' || e.shiftKey || e.key === 'Shift')) { ed.execCommand('HiliteColor', false, colOf('back')); mark(); } });
           ed.on('click', e => { const a = e.target && e.target.closest && e.target.closest('a[data-qsdoc]'); if (!a) return; e.preventDefault(); if (!canEdit() || e.ctrlKey || e.metaKey) openRef(a.getAttribute('data-qsdoc')); else if (!st.refHint) { st.refHint = 1; toast('Ctrl + clic para abrir el documento referenciado.', 'info'); } });
+          ed.on('paste', e => { try { const r = e.clipboardData && e.clipboardData.getData('text/rtf'); st.pasteImgs = r && r.indexOf('pict') > 0 ? rtfImages(r) : null; } catch (x) { st.pasteImgs = null; } }, true);
           ed.on('mousedown', () => { if (st.rcol && st.rbOpen) { st.rbOpen = false; paintRibbon(); } });
         }
       });
@@ -20152,6 +20160,19 @@ window.GDS = (function(){
   }
 
   // ── Imágenes ───────────────────────────────────
+  // Word pega las imágenes como file:///… (el navegador no puede leerlas): se recuperan desde el RTF del portapapeles
+  function rtfImages(rtf){
+    const out = []; let i = 0;
+    while ((i = rtf.indexOf('{\\pict', i)) >= 0) {
+      let d = 0, j = i; for (; j < rtf.length; j++) { const c = rtf[j]; if (c === '{') d++; else if (c === '}') { d--; if (!d) break; } else if (c === '\\') j++; }
+      const g = rtf.slice(i, j + 1); i = j + 1;
+      const m = g.match(/\\(pngblip|jpegblip)/); if (!m) continue;
+      const hex = g.replace(/\{\\\*[^{}]*\}/g, '').replace(/\\[a-zA-Z]+-?\d* ?/g, '').replace(/[^0-9a-fA-F]/g, ''); if (hex.length < 60) continue;
+      let bin = ''; for (let k = 0; k + 1 < hex.length; k += 2) bin += String.fromCharCode(parseInt(hex.substr(k, 2), 16));
+      out.push('data:image/' + (m[1] === 'pngblip' ? 'png' : 'jpeg') + ';base64,' + btoa(bin));
+    }
+    return out;
+  }
   function compressFile(file, max){
     max = max || 1400;
     return new Promise((res, rej) => {
@@ -21269,7 +21290,18 @@ window.GDS = (function(){
     } catch (e) { console.error(e); toast('No se pudo generar el Word: ' + e.message, 'error'); }
   }
 
-  return { openRef, openDoc, openTpl, tplFor, isOpen, soft, close, addComment, resolve, dtab, quick, showDrawer };
+  // texto vivo del editor (con cambios sin guardar) para el asistente de IA, y resalte de un pasaje en el editor
+  const liveHtml = (i, id) => (st && st.mode === 'doc' && st.i === i && st.id === id && st.ed) ? st.ed.getContent() : null;
+  function flash(i, id, hl){
+    if (!st || st.i !== i || st.id !== id || !st.ed) return false;
+    try {
+      const key = String(hl || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 48); if (!key) return true;
+      const body = st.ed.getBody(), el = [...body.querySelectorAll('p,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,div')].filter(x => !x.querySelector('p,li,td,th,div,h1,h2,h3,h4')).find(x => x.textContent.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').includes(key));
+      if (el) { const o = el.style.backgroundColor, t = el.style.transition; el.style.transition = 'background-color .4s'; el.style.backgroundColor = '#FFF3B0'; el.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => { el.style.backgroundColor = o; setTimeout(() => { el.style.transition = t; }, 450); }, 4500); }
+    } catch (e) {}
+    return true;
+  }
+  return { liveHtml, flash, openRef, openDoc, openTpl, tplFor, isOpen, soft, close, addComment, resolve, dtab, quick, showDrawer };
 })();
 
 // ══════════════════════════════════════════════
@@ -21320,7 +21352,7 @@ window.GDAI = (function(){
   }
 
   // ── Índice (se construye una vez por sesión y se actualiza por documento) ──
-  const IX = { docs: new Map(), loading: null, N: 0, df: new Map(), avg: 1 };
+  const IX = { docs: new Map(), loading: null, N: 0, df: new Map(), avg: 1, pin: new Set() };
   const keyOf = (i, id) => i + '/' + id;
   const activeDocs = () => { const L = []; IK.forEach(i => Object.entries(A.docs(i) || {}).forEach(([id, d]) => { if (d && d.estado === 'publicado') L.push({ i, id, d }); })); return L; };
   const verOf = d => d.version ? String(d.version).padStart(3, '0') : '—';
@@ -21372,7 +21404,7 @@ window.GDAI = (function(){
   // o: { qt, inst, key, wait (cuántos documentos prioritarios esperar; por defecto todos), urgent }
   async function ensureIndex(o){
     o = o || {};
-    const act = activeDocs(), live = new Set(act.map(x => keyOf(x.i, x.id)));
+    const act = activeDocs(), live = new Set(act.map(x => keyOf(x.i, x.id))); IX.pin.forEach(k => live.add(k));
     [...IX.docs.keys()].forEach(k => { if (!live.has(k)) IX.docs.delete(k); });
     const st = staleList(); if (!st.length) { recount(); return 0; }
     if (o.urgent) CONC = 4;
@@ -21432,6 +21464,7 @@ window.GDAI = (function(){
     const out = []; let list = null;
     const close = () => { if (list) { out.push('</' + list + '>'); list = null; } };
     esc.split('\n').forEach(l => {
+      const hd = l.match(/^\s*#{1,4}\s+(.*)$/); if (hd) { close(); out.push('<h4>' + cite(hd[1]) + '</h4>'); return; }
       const b = l.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)$/), ord = /^\s*\d+[.)]\s/.test(l);
       if (b) { const k = ord ? 'ol' : 'ul'; if (list !== k) { close(); out.push('<' + k + '>'); list = k; } out.push('<li>' + cite(b[1]) + '</li>'); }
       else if (!l.trim()) { close(); }
@@ -21446,13 +21479,23 @@ window.GDAI = (function(){
   };
 
   // ══ Panel del asistente ═══════════════════════
-  const S = { msgs: [], inst: '', doc: null, busy: false, prog: null };
+  const S = { msgs: [], inst: '', doc: null, busy: false, prog: null, sug: [] };
   let ov = null, typeRaf = 0, typeT = 0;
   const SUG = [
     ['fa-magnifying-glass', '¿Qué documento habla sobre el lavado de manos?'],
     ['fa-file-lines', 'Resume el documento más reciente de mi área'],
     ['fa-user-check', '¿Quién aprueba los documentos y cada cuánto se revisan?'],
     ['fa-triangle-exclamation', '¿Qué dice el sistema sobre eventos adversos?']
+  ];
+  const SUGD = [
+    ['fa-align-left', 'Resumen completo', 'Hazme un resumen completo y desglosado de este documento: para qué sirve, a quién aplica, qué establece y cómo lo hace.'],
+    ['fa-bullseye', 'Objetivo y alcance', '¿Cuál es el objetivo de este documento y cuál es su alcance? ¿A qué áreas, procesos o personas aplica?'],
+    ['fa-list-ol', 'Cómo se hace, paso a paso', 'Explícame paso a paso cómo se realiza lo que describe este documento, en orden y con quién hace cada paso.'],
+    ['fa-user-check', 'Responsables y funciones', '¿Quiénes son los responsables que menciona el documento y qué debe hacer cada uno?'],
+    ['fa-file-signature', 'Registros, formatos y documentos', '¿Qué registros, formatos, indicadores o documentos relacionados menciona o exige este documento?'],
+    ['fa-clock', 'Plazos y frecuencias', '¿Qué plazos, frecuencias, tiempos o condiciones establece el documento?'],
+    ['fa-triangle-exclamation', 'Puntos críticos y vacíos', '¿Cuáles son los puntos críticos o de mayor riesgo del documento y qué aspectos parecen no estar definidos o quedar ambiguos?'],
+    ['fa-graduation-cap', 'Explícamelo fácil', 'Explícame este documento con palabras sencillas, como si fuera la primera vez que lo leo, y dame un ejemplo práctico de su aplicación.']
   ];
   const docLabel = k => { const dx = IX.docs.get(k); const d = (A.docs(k.split('/')[0]) || {})[k.split('/')[1]]; return dx ? dx.codigo + ' · ' + dx.titulo : d ? d.codigo + ' · ' + d.titulo : k; };
 
@@ -21468,12 +21511,12 @@ window.GDAI = (function(){
     ov.addEventListener('click', e => {
       if (e.target.classList.contains('gd-ai-sc')) return hide();
       const x = e.target.closest('[data-x]'); if (x) { if (x.dataset.x === 'close') hide(); if (x.dataset.x === 'new') reset(); return; }
-      const sg = e.target.closest('[data-sg]'); if (sg) { ask(SUG[+sg.dataset.sg][1]); return; }
+      const sg = e.target.closest('[data-sg]'); if (sg) { const x = S.sug[+sg.dataset.sg]; if (x) ask(x[2], x[1]); return; }
       const ct = e.target.closest('.gd-cite'); if (ct) { const m = ct.closest('.gd-ai-m'); const card = m && m.querySelector('.gd-src[data-n="' + ct.dataset.n + '"]'); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); card.classList.remove('pulse'); void card.offsetWidth; card.classList.add('pulse'); } return; }
       const ra = e.target.closest('[data-reask]'); if (ra && !ra.disabled) { const t = ra.dataset.reask; ra.closest('.gd-ai-pt').remove(); ask(t); return; }
       const op = e.target.closest('[data-open]'); if (op) { openSource(op.dataset.open, op.dataset.hl); return; }
       const cp = e.target.closest('[data-copy]'); if (cp) { const m = S.msgs[+cp.dataset.copy]; if (m && navigator.clipboard) navigator.clipboard.writeText(m.text).then(() => toast('Respuesta copiada', 'success')); return; }
-      const sc = e.target.closest('[data-scope]'); if (sc) { const v = sc.dataset.scope; if (v === 'doc-off') S.doc = null; else { S.doc = null; S.inst = v === 'all' ? '' : v; } paintScope(); return; }
+      const sc = e.target.closest('[data-scope]'); if (sc) { const v = sc.dataset.scope; if (v === 'doc-off') S.doc = null; else { S.doc = null; S.inst = v === 'all' ? '' : v; } S.msgs = []; paintScope(); paintEmpty(); return; }
       const ex = e.target.closest('.gd-src-b'); if (ex) { ex.closest('.gd-src').classList.toggle('open'); return; }
     });
     const q = $('gd-ai-q');
@@ -21489,25 +21532,31 @@ window.GDAI = (function(){
     const sp = $('gd-ai-sp'); if (!sp) return;
     if (S.doc) { sp.innerHTML = '<span class="gd-ai-chip on doc"><i class="fas fa-file-lines"></i>' + E(clip(docLabel(S.doc), 44)) + '<button data-scope="doc-off" aria-label="Quitar filtro de documento"><i class="fas fa-xmark"></i></button></span>'; }
     else sp.innerHTML = '<button class="gd-ai-chip' + (!S.inst ? ' on' : '') + '" data-scope="all">Todas</button>' + IK.map(i => '<button class="gd-ai-chip' + (S.inst === i ? ' on' : '') + '" data-scope="' + i + '">' + E(INSTS[i].c) + '</button>').join('');
+    const q0 = $('gd-ai-q'); if (q0) q0.placeholder = S.doc ? 'Pregunta lo que quieras entender de este documento…' : 'Pregunta sobre los documentos…';
+    const ft = ov && ov.querySelector('.gd-ai-ft'); if (ft) ft.textContent = S.doc ? 'Respondo con el contenido de este documento (incluye tus cambios sin guardar). Verifica en el texto antes de aplicar.' : 'La IA responde solo con el texto de los documentos activos. Verifica en el documento antes de aplicar.';
     const n = IX.docs.size, st = $('gd-ai-st'), pb = $('gd-ai-pb'), tot = n + (S.prog ? S.prog[1] - S.prog[0] : 0);
+    if (S.doc) { st.innerHTML = '<i class="gd-ai-lv ok"></i>Documento abierto · respondo con su contenido'; if (pb) pb.parentNode.classList.remove('on'); return; }
     st.innerHTML = '<i class="gd-ai-lv' + (S.prog ? ' ld' : n ? ' ok' : '') + '"></i>' + (S.prog ? 'Leyendo documentos · ' + S.prog[0] + ' de ' + S.prog[1] : n ? n + ' documento' + (n === 1 ? '' : 's') + ' activo' + (n === 1 ? '' : 's') + ' listo' + (n === 1 ? '' : 's') : 'Pregunta sobre tus documentos activos');
     if (pb) { pb.style.transform = 'scaleX(' + (S.prog ? Math.max(.04, S.prog[0] / S.prog[1]) : 0) + ')'; pb.parentNode.classList.toggle('on', !!S.prog); }
   }
   function paintEmpty(){
-    $('gd-ai-th').innerHTML = '<div class="gd-ai-em"><h3>¿Qué quieres saber?</h3><p>Busco en el texto de los documentos activos y te muestro de dónde sale cada respuesta.</p><div class="gd-ai-sg">' + SUG.map((s, n) => '<button data-sg="' + n + '"><i class="fas ' + s[0] + '"></i><span>' + E(s[1]) + '</span></button>').join('') + '</div></div>';
+    S.sug = S.doc ? SUGD : SUG.map(x => [x[0], x[1], x[1]]);
+    const t = S.doc ? '¿Qué quieres entender de este documento?' : '¿Qué quieres saber?', p = S.doc ? 'Lo leo completo y te respondo de forma ordenada: resumen, objetivo, cómo se hace, si habla de un tema y dónde. Elige una opción o escribe tu pregunta.' : 'Busco en el texto de los documentos activos y te muestro de dónde sale cada respuesta.';
+    $('gd-ai-th').innerHTML = '<div class="gd-ai-em"><h3>' + t + '</h3><p>' + p + '</p><div class="gd-ai-sg' + (S.doc ? ' dc' : '') + '">' + S.sug.map((x, n) => '<button data-sg="' + n + '"><i class="fas ' + x[0] + '"></i><span>' + E(x[1]) + '</span></button>').join('') + '</div></div>';
   }
   function show(o){
     shell(); o = o || {};
-    if (o.i && o.id) { S.doc = keyOf(o.i, o.id); S.inst = ''; }
+    if (o.i && o.id) { const nk = keyOf(o.i, o.id); if (S.doc !== nk) S.msgs = []; S.doc = nk; S.inst = ''; IX.pin.add(nk); }
+    else if (o.inst === undefined) { if (S.doc) S.msgs = []; S.doc = null; }
     else if (o.inst !== undefined) { S.inst = o.inst; S.doc = null; }
     clearBack(); ov.classList.add('on'); document.documentElement.classList.add('gd-ai-lock'); paintScope();
-    if (!S.msgs.length || o.fresh) { if (o.fresh) S.msgs = []; paintEmpty(); }
+    if (!S.msgs.length || o.fresh) { if (o.fresh) S.msgs = []; paintEmpty(); } else if (!thread().children.length) paintEmpty();
     setTimeout(() => { const q = $('gd-ai-q'); if (q && !o.resumen) q.focus(); }, 60);
     if (staleList().length) ensureIndex({ inst: S.inst, key: S.doc, wait: 0, urgent: true });
-    if (o.resumen && o.i) summarize(o.i, o.id);
+    if (o.resumen && o.i && !S.msgs.length) summarize(o.i, o.id);
   }
   function hide(){ if (!ov) return; ov.classList.remove('on'); document.documentElement.classList.remove('gd-ai-lock'); cancelAnimationFrame(typeRaf); clearTimeout(typeT); }
-  function reset(){ S.msgs = []; S.busy = false; paintEmpty(); const q = $('gd-ai-q'); if (q) q.focus(); }
+  function reset(){ S.msgs = []; S.busy = false; paintScope(); paintEmpty(); const q = $('gd-ai-q'); if (q) q.focus(); }
   function clearBack(){ const b = document.getElementById('gd-ai-back'); if (b) b.remove(); }
   function backPill(){
     clearBack(); const b = document.createElement('button'); b.id = 'gd-ai-back'; b.className = 'gd-ai-back'; b.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> Volver al asistente'; b.onclick = () => show(); document.body.appendChild(b);
@@ -21559,10 +21608,11 @@ window.GDAI = (function(){
   }
   const ctxMsgs = () => { const L = S.msgs.filter(m => !m.err).slice(-7, -1), out = []; L.forEach(m => out.push({ role: m.r === 'u' ? 'user' : 'assistant', content: clip(m.text, 700) })); return out; };
 
-  async function ask(q){
+  async function ask(q, label){
     if (S.busy) return; q = String(q || '').trim(); if (!q) return;
-    shell(); S.busy = true; addUser(q); const el = addBot(), idx = S.msgs.length;
+    shell(); S.busy = true; addUser(label || q); const el = addBot(), idx = S.msgs.length;
     try {
+      if (S.doc) { const [di, dd] = S.doc.split('/'); await askDoc(el, q, idx, di, dd); return; }
       let part = null;
       if (staleList().length) {
         step(el, 'Preparando los documentos…'); S.cur = el; el._wait = true;
@@ -21575,15 +21625,17 @@ window.GDAI = (function(){
       const prev = [...S.msgs].reverse().find((m, n) => m.r === 'u' && n > 0), short = toks(q, true).length < 3;
       const query = short && prev ? prev.text + ' ' + q : q;
       step(el, 'Buscando en ' + IX.docs.size + ' documento' + (IX.docs.size === 1 ? '' : 's') + '…');
-      const { hits, terms } = search(query, { inst: S.inst, key: S.doc });
+      const { hits, terms } = search(query, { inst: S.inst, key: S.doc, max: 9 });
       if (!hits.length) { finish(el, 'No encontré nada sobre eso en los documentos activos' + (S.inst ? ' de ' + (INSTS[S.inst] || {}).c : '') + '. Prueba con otras palabras o con el código del documento.', {}, idx); return; }
+      { const by = new Map(); hits.forEach(h => { const k = keyOf(h.dx.i, h.dx.id); by.set(k, (by.get(k) || 0) + h.s); }); const L = [...by.entries()].sort((a, b) => b[1] - a[1]), tot = L.reduce((a, b) => a + b[1], 0), codes = (String(q).match(CODE) || []).length;
+        if (L.length && (codes || (L.length === 1 || (L[0][1] >= 2.2 * (L[1] ? L[1][1] : 0) && L[0][1] >= .55 * tot))) && /resum|objetiv|alcance|paso|como se|cómo se|explic|que dice|qué dice|habla|trata|responsab|registro|plazo|frecuenc|cumple|establece/i.test(q)) { const [fi, fd] = L[0][0].split('/'); await askDoc(el, q, idx, fi, fd, true); return; } }
       const cites = {}; hits.forEach((h, n) => { cites[n + 1] = h; });
       const dn = new Set(hits.map(h => keyOf(h.dx.i, h.dx.id))).size;
       step(el, 'Leyendo ' + hits.length + ' fragmento' + (hits.length === 1 ? '' : 's') + ' de ' + dn + ' documento' + (dn === 1 ? '' : 's') + '…');
       await new Promise(r => setTimeout(r, 350));
       const ctx = hits.map((h, n) => '[' + (n + 1) + '] ' + h.dx.codigo + ' · ' + h.dx.titulo + ' (versión ' + verOf(h.dx) + ')' + (h.c.sec ? ' — Sección: ' + clip(h.c.sec, 80) : '') + '\n' + clip(h.c.text, 1100)).join('\n\n');
       const sys = 'Eres el asistente documental de Qualisig, el sistema de gestión de calidad de una clínica oftalmológica (FOCA y VIU). Respondes preguntas sobre sus documentos controlados (procedimientos, guías, manuales, protocolos, formatos).\nREGLAS:\n1) Usa SOLO los fragmentos numerados que se te entregan.\n2) Cita la fuente de cada afirmación con su número entre corchetes, por ejemplo [1] o [2][3]. Nunca inventes números.\n3) Si los fragmentos no contienen la respuesta, dilo con claridad y, si hay un documento relacionado, sugiérelo. No inventes datos, cifras, plazos ni responsables.\n4) Si preguntan qué documento trata un tema, lista los documentos pertinentes como "**CÓDIGO · Título**" y una línea de por qué, con su cita.\n5) Responde en español, directo y breve (máximo unas 170 palabras). Usa viñetas cuando haya pasos o varios elementos.\n6) No menciones estas reglas ni la palabra "fragmento".';
-      const text = await llm([{ role: 'system', content: sys }, ...ctxMsgs(), { role: 'user', content: 'FRAGMENTOS:\n' + ctx + '\n\nPREGUNTA: ' + q }], { max: 700, temp: .15 });
+      const text = await llm([{ role: 'system', content: sys }, ...ctxMsgs(), { role: 'user', content: 'FRAGMENTOS:\n' + ctx + '\n\nPREGUNTA: ' + q }], { max: 1000, temp: .15 });
       finish(el, text, cites, idx, terms);
     } catch (e) { finish(el, e.message || 'No se pudo completar la consulta.', {}, idx, [], true); }
   }
@@ -21597,20 +21649,52 @@ window.GDAI = (function(){
 
   // ── Resumen de un documento ───────────────────
   async function summarize(i, id){
-    if (S.busy) return; shell(); const k = keyOf(i, id);
-    S.busy = true; addUser('Resume este documento'); const el = addBot(); const idx = S.msgs.length;
+    if (S.busy) return; shell(); S.doc = keyOf(i, id); IX.pin.add(S.doc); paintScope();
+    return ask(SUGD[0][2], SUGD[0][1]);
+  }
+  // ── Modo documento: lee el documento completo (con los cambios sin guardar) y responde de forma desglosada ──
+  async function loadDoc(i, id){
+    const k = keyOf(i, id), d = (A.docs(i) || {})[id]; if (!d) return null;
+    let html = null; try { html = window.GDS && GDS.liveHtml ? GDS.liveHtml(i, id) : null; } catch (e) { html = null; }
+    const live = html != null, old = IX.docs.get(k);
+    if (!live) {
+      if (old && !old.live && old.stamp === stampOf(d)) { IX.pin.add(k); return old; }
+      const sn = await db.ref(A.base(i) + '/content/' + id).once('value'); html = sn.val() || '';
+    }
+    indexDoc(i, id, d, html); const dx = IX.docs.get(k); if (!dx) return null;
+    dx.live = live; if (live) dx.stamp = 'live|' + Date.now(); dx.estado = d.estado; dx.d = d; IX.pin.add(k); recount(); return dx;
+  }
+  const ESTL = { elaboracion: 'En elaboración', revision: 'En revisión', aprobacion: 'En aprobación', publicado: 'Activo (publicado)', obsoleto: 'Obsoleto' };
+  const SYSD = 'Eres el asistente documental de Qualisig, el sistema de gestión de calidad de la Fundación Oftalmológica del Caribe (FOCA) y VIU. Eres un experto en gestión documental, calidad en salud, habilitación e ISO 9001, y ayudas a las personas a ENTENDER un documento controlado que ya leíste completo.\n' +
+    'REGLAS DE VERDAD\n1) Todo lo que afirmes sobre el documento debe salir del TEXTO NUMERADO entregado. Cita cada afirmación con el número del fragmento entre corchetes: [3] o [2][5]. Nunca inventes números, datos, cifras, plazos, cargos ni pasos.\n2) Si algo no está en el documento, dilo de frente: "El documento no lo menciona" (y, si ayuda, indica qué sección sería el lugar natural para agregarlo). No rellenes con suposiciones.\n3) Puedes añadir al final, bajo "**Observación**", una nota breve de criterio profesional (p. ej., ambigüedad, falta de responsable o de frecuencia). Debe quedar claro que es una observación tuya y no del documento.\n' +
+    'CÓMO RESPONDER SEGÚN LA PREGUNTA\n- Resumen: **Para qué sirve**, **A quién aplica**, **Qué establece** (3-7 viñetas), **Cómo lo hace** (pasos o mecanismo), **Responsables y registros**. Omite una sección solo si el documento no la trae.\n- Objetivo/alcance: cita lo que el documento declara y, si no lo declara explícitamente, dilo y deduce con cautela indicando que es deducción.\n- "¿Habla de X?" / "¿Se hace X?" / "¿Cumple X?": empieza con **Sí**, **No** o **Parcialmente** en negrita; luego explica dónde y cómo lo trata con citas; si es parcial, qué falta.\n- "¿Cómo se hace?": lista numerada de pasos en el orden del documento, con quién actúa en cada uno.\n- Responsables, plazos, frecuencias, registros, indicadores, definiciones, riesgos: viñetas claras, una idea por viñeta, con la cita.\n- Pedidos de explicación sencilla: lenguaje llano, frases cortas y un ejemplo práctico (márcalo como ejemplo).\n' +
+    'ESTILO: español claro y profesional, directo; negritas para lo importante; viñetas "- " y listas "1. "; sin tablas ni encabezados con #; sin repetir la pregunta; entre 120 y 380 palabras salvo que pidan más detalle. Cuando haya varias partes en la pregunta, respóndelas todas en el orden pedido.';
+  function docContext(dx, q, budget){
+    const total = dx.ch.reduce((a, c) => a + c.text.length + 12, 0), terms = [...new Set(toks(q, true))];
+    let pick = dx.ch.map((c, n) => n), note = '';
+    if (total > budget) {
+      const sc = dx.ch.map((c, n) => { let s = n === 0 ? 3 : 0; terms.forEach(t => { if (c.tf.has(t)) s += 1 + Math.min(c.tf.get(t), 4) * .3; }); return [n, s]; }).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+      const chosen = []; let used = 0; for (const [n] of sc) { const L = Math.min(dx.ch[n].text.length, 1000) + 12; if (used + L > budget) continue; chosen.push(n); used += L; }
+      pick = chosen.sort((a, b) => a - b); note = 'El documento es extenso: se entregan los fragmentos más relacionados con la pregunta (' + pick.length + ' de ' + dx.ch.length + ') junto con el esquema completo.';
+    }
+    const cites = {}, parts = [];
+    pick.forEach((n, k) => { const c = dx.ch[n]; cites[k + 1] = { dx, c, n, s: 1 }; parts.push('[' + (k + 1) + ']' + (c.sec ? ' (Sección: ' + clip(c.sec, 90) + ')' : '') + '\n' + clip(c.text, 1000)); });
+    const secs = []; dx.ch.forEach(c => { if (c.sec && !secs.includes(c.sec)) secs.push(c.sec); });
+    return { cites, text: parts.join('\n\n'), outline: secs.slice(0, 40).map((x, n) => (n + 1) + '. ' + clip(x, 90)).join('\n'), note };
+  }
+  async function askDoc(el, q, idx, i, id, focus){
     try {
-      step(el, 'Leyendo el documento…');
-      let dx = IX.docs.get(k);
-      if (!dx) { const d = (A.docs(i) || {})[id], s = await db.ref(A.base(i) + '/content/' + id).once('value'); if (d) { indexDoc(i, id, d, s.val() || ''); dx = IX.docs.get(k); } }
-      if (!dx || !dx.text.trim()) { finish(el, 'Este documento todavía no tiene contenido para resumir.', {}, idx); return; }
-      let body = dx.text; if (body.length > 11000) { const per = Math.max(260, Math.floor(11000 / dx.ch.length)); body = dx.ch.map(c => clip(c.text.replace(/\n/g, ' '), per)).join('\n'); }
-      step(el, 'Redactando el resumen…');
-      const sys = 'Resumes documentos de un sistema de gestión de calidad de una clínica para personal que no los ha leído. Usa SOLO el texto entregado. Responde en español con esta estructura exacta:\n**Para qué sirve** (1-2 frases)\n**A quién aplica** (1 frase; omite si no se indica)\n**Puntos clave** (3 a 6 viñetas con "- ")\n**Responsables y registros** (viñetas; omite si no aparecen)\nNo inventes nada. Máximo 220 palabras.';
-      const text = await llm([{ role: 'system', content: sys }, { role: 'user', content: dx.codigo + ' · ' + dx.titulo + ' (versión ' + verOf(dx) + ')\n\n' + body }], { max: 800, temp: .2 });
-      const cites = { 1: { dx, c: { sec: '', text: dx.ch[0] ? dx.ch[0].text : '' }, n: 0, s: 1 } };
-      finishDoc(el, text, dx, idx);
-    } catch (e) { finish(el, e.message || 'No se pudo resumir.', {}, idx, [], true); }
+      step(el, 'Leyendo el documento completo…');
+      const dx = await loadDoc(i, id);
+      if (!dx || !dx.ch.length || !dx.text.trim()) { finish(el, 'Este documento todavía no tiene contenido para analizar. Escribe algo en el editor y vuelve a preguntar.', {}, idx); return; }
+      const d = dx.d || {}, prev = [...S.msgs].reverse().find((m, n) => m.r === 'u' && n > 0), short = toks(q, true).length < 3, qq = short && prev ? prev.text + ' ' + q : q;
+      const { cites, text, outline, note } = docContext(dx, qq, 15000);
+      step(el, 'Analizando ' + dx.codigo + '…');
+      const resp = ['elaborador', 'revisor', 'aprobador'].map(r => d[r] && d[r].nombre ? { elaborador: 'Elabora', revisor: 'Revisa', aprobador: 'Aprueba' }[r] + ': ' + d[r].nombre + (d[r].cargo ? ' (' + d[r].cargo + ')' : '') : '').filter(Boolean).join(' · ');
+      const meta = dx.codigo + ' · ' + dx.titulo + '\nTipo: ' + (dx.tipo || '—') + ' | Proceso: ' + (dx.proceso || '—') + ' | Versión: ' + verOf(dx) + ' | Estado: ' + (ESTL[dx.estado] || dx.estado || '—') + (resp ? '\nFirmas (datos de la ficha, no del texto): ' + resp : '') + (dx.live ? '\nNota: se está leyendo la versión del editor, que puede tener cambios sin guardar.' : '');
+      const out = await llm([{ role: 'system', content: SYSD }, ...ctxMsgs(), { role: 'user', content: 'DOCUMENTO\n' + meta + '\n\nESQUEMA DEL DOCUMENTO\n' + (outline || '(sin secciones)') + (note ? '\n(' + note + ')' : '') + '\n\nTEXTO NUMERADO\n' + text + '\n\nPREGUNTA: ' + q }], { max: 1500, temp: .15, models: ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant'] });
+      finish(el, out, cites, idx, [...new Set(toks(qq, true))]);
+    } catch (e) { finish(el, e.message || 'No se pudo analizar el documento.', {}, idx, [], true); }
   }
   function finishDoc(el, text, dx, idx){
     S.msgs.push({ r: 'a', text }); S.busy = false;
@@ -21623,6 +21707,7 @@ window.GDAI = (function(){
   // ── Abrir una fuente y resaltar el pasaje ─────
   function openSource(k, hl){
     const [i, id] = k.split('/'); hide();
+    try { if (window.GDS && GDS.flash && GDS.flash(i, id, hl)) return; } catch (e) { }
     window.DOCS.open(i, id);
     if (document.querySelector('.gd-st')) backPill();
     let tries = 0;
