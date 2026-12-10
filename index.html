@@ -6617,9 +6617,9 @@ html.qs-dark [style^="color:#9A4B00"],html.qs-dark [style*=";color:#9A4B00"],htm
 html.qs-dark [style*="background:#DDF3E4"],html.qs-dark [style*="background: #DDF3E4"]{background-color:#1e4029!important}
 html.qs-dark [style^="color:#14663F"],html.qs-dark [style*=";color:#14663F"],html.qs-dark [style*="; color:#14663F"],html.qs-dark [style^="color: #14663F"],html.qs-dark [style*=";color: #14663F"],html.qs-dark [style*="; color: #14663F"]{color:#ade6cb!important}
 html.qs-dark [stroke="#e8edf3"]{stroke:#2e3c4d}
-html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
-html.qs-dark [fill="#3A2515"]{fill:#5e422c}
 html.qs-dark [fill="#F3D2B3"]{fill:#513b26}
+html.qs-dark [fill="#3A2515"]{fill:#5e422c}
+html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
 /* ══ Modo oscuro (lo activa el administrador por usuario) ══ */
 html.qs-dark{color-scheme:dark;
   --blue:#4F7AF0;--blue2:#3F68DC;--accent:#5B85F2;--gray50:#121826;--gray100:#1A2231;--gray200:#263044;--gray400:#8D99B3;--gray600:#B3BED3;--gray800:#E6ECF8;
@@ -20871,8 +20871,7 @@ window.GDS = (function(){
   let pdfBusy = null;
   async function pdfLibs(){
     if (!(window.jspdf && window.jspdf.jsPDF)) await loadScript(JSPDF);
-    if (!window.html2canvas) await loadScript(H2C);
-    if (!(window.jspdf && window.html2canvas)) throw new Error('No se pudieron cargar las librerías del PDF');
+    if (!(window.jspdf && window.jspdf.jsPDF)) throw new Error('No se pudieron cargar las librerías del PDF');
   }
   const kb = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   function pdfUi(S){
@@ -20895,10 +20894,118 @@ window.GDS = (function(){
     requestAnimationFrame(() => el.classList.add('on'));
     return ui;
   }
+
+  // ── Pintor vectorial: dibuja texto, bordes, fondos e imágenes del DOM directamente en el PDF (sin rasterizar) ──
+  const WIN = /[^\x20-\x7E\xA0-\xFF–—‘’‚“”„•…€™†‡ŒœŠšŸŽžƒˆ˜‰‹›]/g;
+  const rgba = c => { const m = String(c || '').match(/rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/); if (!m) return null; let a = m[4] === undefined ? 1 : (m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4]); if (a <= 0) return null; const f = v => Math.round(255 - (255 - +v) * a); return [f(m[1]), f(m[2]), f(m[3])]; };
+  async function imgData(im, r, cache){
+    const key = im.currentSrc || im.src; if (cache.has(key)) return cache.get(key);
+    const w = Math.max(8, Math.min(2400, Math.round(Math.max(r.width * 3, 8)))), nw = im.naturalWidth || r.width, nh = im.naturalHeight || r.height, h = Math.max(8, Math.round(w * (nh / nw || r.height / r.width)));
+    const draw = el => { const c = document.createElement('canvas'); c.width = Math.min(nw > 8 ? Math.max(w, Math.min(nw, 2400)) : w, 2400); c.height = Math.max(8, Math.round(c.width * (nh / nw || 1))); const x = c.getContext('2d'); x.drawImage(el, 0, 0, c.width, c.height); return c.toDataURL('image/png'); };
+    let out = null;
+    try { out = draw(im); } catch (e) {
+      try { const b = await (await fetch(key, { mode: 'cors' })).blob(), u = URL.createObjectURL(b), i2 = await new Promise((ok, no) => { const q = new Image(); q.onload = () => ok(q); q.onerror = no; q.src = u; }); out = draw(i2); URL.revokeObjectURL(u); } catch (e2) { out = null; }
+    }
+    cache.set(key, out); return out;
+  }
+  const cfam = f => { f = String(f || '').toLowerCase().split(',')[0]; return /courier|mono|consolas/.test(f) ? 'Cousine' : /times|georgia|serif|garamond|cambria|palatino/.test(f) && !/sans/.test(f) ? 'Tinos' : /arial|helvetica|verdana|tahoma|inter|geist|roboto/.test(f) ? 'Arimo' : 'Carlito'; };
+  const rfam = f => String(f || '').split(',')[0].replace(/["']/g, '').trim() || 'Calibri';
+  const FSLUG = { normal: '400Regular', bold: '700Bold', italic: '400Regular_Italic', bolditalic: '700Bold_Italic' }, FPKG = { Carlito: 'carlito@0.4.1', Arimo: 'arimo@0.4.3', Tinos: 'tinos@0.4.2', Cousine: 'cousine@0.4.3' }, FCACHE = new Map();
+  // fuentes reales instaladas en el equipo (Chrome/Edge: queryLocalFonts, pide permiso una vez)
+  let LOCAL = null;
+  const localFonts = () => LOCAL || (LOCAL = (async () => { try { return window.queryLocalFonts ? await window.queryLocalFonts() : []; } catch (e) { return []; } })());
+  const LSTY = { normal: /^(regular|normal|book|roman)$/i, bold: /^bold$/i, italic: /^(italic|oblique)$/i, bolditalic: /^(bold italic|bold oblique)$/i };
+  const b64 = b => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+  const fontB64 = async (cf, st) => {
+    const key = cf + '|' + st; if (!FCACHE.has(key)) FCACHE.set(key, (async () => {
+      try {
+        const L = await localFonts(), f = L.find(x => x.family.toLowerCase() === cf.toLowerCase() && LSTY[st].test(x.style));
+        if (f) { const b = new Uint8Array(await (await f.blob()).arrayBuffer()); if (b.length > 5000 && !(b[0] === 0x74 && b[1] === 0x74 && b[2] === 0x63 && b[3] === 0x66)) return b64(b); }
+      } catch (e) {}
+      try {
+        const m = cfam(cf), u = 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/' + FPKG[m] + '/' + FSLUG[st] + '/' + m + '_' + FSLUG[st] + '.ttf';
+        const b = new Uint8Array(await (await fetch(u)).arrayBuffer()); if (b.length < 5000) return null; return b64(b);
+      } catch (e) { return null; }
+    })());
+    return FCACHE.get(key);
+  };
+  // registra en el PDF las tipografías reales que usa el documento (Calibri→Carlito, Arial→Arimo, Times→Tinos, Courier→Cousine: mismas medidas)
+  async function pdfFonts(doc, roots){
+    const need = new Set();
+    for (const r of roots) { const w = r.ownerDocument.defaultView, tw = r.ownerDocument.createTreeWalker(r, 4); let n; while ((n = tw.nextNode())) { if (!n.textContent.trim() || !n.parentElement) continue; const s2 = w.getComputedStyle(n.parentElement), b = (parseInt(s2.fontWeight, 10) || (s2.fontWeight === 'bold' ? 700 : 400)) >= 600, it = /italic|oblique/.test(s2.fontStyle); need.add(rfam(s2.fontFamily) + '|' + (b && it ? 'bolditalic' : b ? 'bold' : it ? 'italic' : 'normal')); } }
+    const ok = new Set();
+    await Promise.all([...need].map(async k => { const [cf, st] = k.split('|'), b = await fontB64(cf, st); if (!b) return; const fn = cf + '-' + st + '.ttf'; doc.addFileToVFS(fn, b); doc.addFont(fn, cf, st, 'Identity-H'); ok.add(k); }));
+    return ok;
+  }
+  async function vpaint(doc, root, o){
+    // o: { y0, y1 (px relativos a root), ox, oy (px de destino en la hoja), cache }
+    const k = PDFK, FOK = o.fonts || new Set(), base = root.getBoundingClientRect(), win = root.ownerDocument.defaultView, cs = e => win.getComputedStyle(e), cache = o.cache;
+    const X = v => (o.ox + v) * k, Y = v => (o.oy + v - o.y0) * k;
+    const box = (x, y, w, h, col) => { const t = Math.max(y, o.y0), b = Math.min(y + h, o.y1); if (b - t <= 0 || w <= 0) return; doc.setFillColor(col[0], col[1], col[2]); doc.rect(X(x), Y(t), w * k, (b - t) * k, 'F'); };
+    const fam = f => { f = String(f || '').toLowerCase().split(',')[0]; return /courier|mono|consolas/.test(f) ? 'courier' : /times|georgia|serif|garamond|cambria|palatino/.test(f) && !/sans/.test(f) ? 'times' : 'helvetica'; };
+    const els = [root, ...root.querySelectorAll('*')], marks = [];
+    for (const e of els) {
+      const st = cs(e); if (st.display === 'none' || st.visibility === 'hidden') continue;
+      const tag = e.tagName; if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(tag)) continue;
+      const r = e.getBoundingClientRect(), x = r.left - base.left, y = r.top - base.top;
+      if (r.width && r.height) {
+        const bg = rgba(st.backgroundColor); if (bg && e !== root) box(x, y, r.width, r.height, bg);
+        const bw = [st.borderTopWidth, st.borderRightWidth, st.borderBottomWidth, st.borderLeftWidth].map(q => { const v = parseFloat(q) || 0; return v > 0 ? Math.max(v, 1.25) : 0; });
+        const bc = [st.borderTopColor, st.borderRightColor, st.borderBottomColor, st.borderLeftColor].map(rgba), bs = [st.borderTopStyle, st.borderRightStyle, st.borderBottomStyle, st.borderLeftStyle];
+        const ok = i => bw[i] > 0 && bc[i] && bs[i] !== 'none' && bs[i] !== 'hidden';
+        if (ok(0)) box(x, y, r.width, bw[0], bc[0]); if (ok(2)) box(x, y + r.height - bw[2], r.width, bw[2], bc[2]);
+        if (ok(3)) box(x, y, bw[3], r.height, bc[3]); if (ok(1)) box(x + r.width - bw[1], y, bw[1], r.height, bc[1]);
+        if (tag === 'IMG' && y + r.height / 2 >= o.y0 && y + r.height / 2 <= o.y1) {
+          const d = await imgData(e, r, cache);
+          if (d) { try { doc.addImage(d, 'PNG', X(x), Y(y), r.width * k, r.height * k, undefined, 'FAST'); } catch (er) {} }
+        }
+        if (tag === 'LI' && st.display === 'list-item' && st.listStyleType !== 'none') {
+          const rg = e.ownerDocument.createRange(); let tn = null; const tw = e.ownerDocument.createTreeWalker(e, 4); while ((tn = tw.nextNode())) if (tn.textContent.trim()) break;
+          if (tn) { rg.selectNodeContents(tn); const q = rg.getClientRects()[0]; if (q) marks.push({ e, st, q, x: q.left - base.left, y: q.top - base.top, h: q.height }); }
+        }
+      }
+    }
+    const txt = (s, st, rc, off) => {};
+    const tw = root.ownerDocument.createTreeWalker(root, 4); const rg = root.ownerDocument.createRange(); let n; const scache = new Map();
+    const styleOf = el => { let v = scache.get(el); if (!v) { const s2 = cs(el); const bold = (parseInt(s2.fontWeight, 10) || (s2.fontWeight === 'bold' ? 700 : 400)) >= 600, it = /italic|oblique/.test(s2.fontStyle); v = { s: s2, face: fam(s2.fontFamily), cf: rfam(s2.fontFamily), style: bold && it ? 'bolditalic' : bold ? 'bold' : it ? 'italic' : 'normal', size: parseFloat(s2.fontSize) * k, col: rgba(s2.color) || [0, 0, 0], deco: s2.textDecorationLine || '', tt: s2.textTransform }; scache.set(el, v); } return v; };
+    const drawTok = (t, rc, v) => {
+      const ty = rc.top - base.top; if (ty + rc.height / 2 < o.y0 || ty + rc.height / 2 > o.y1) return;
+      let s = t; if (v.tt === 'uppercase') s = s.toUpperCase(); else if (v.tt === 'lowercase') s = s.toLowerCase(); else if (v.tt === 'capitalize') s = s.replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
+      s = s.replace(/ /g, ' ').replace(WIN, '?'); if (!s) return;
+      doc.setFont(v.face, v.style); doc.setFontSize(v.size); doc.setTextColor(v.col[0], v.col[1], v.col[2]);
+      const target = rc.width * k; let have = doc.getTextWidth(s); if (have > target * 1.02) { doc.setFontSize(v.size * Math.max(.86, target / have)); have = doc.getTextWidth(s); }
+      const cs2 = s.length > 1 ? Math.max(-1.5, Math.min(1.5, (target - have) / (s.length - 1))) : 0;
+      const bx = rc.left - base.left, by = ty + rc.height * .81;
+      doc.text(s, X(bx), Y(by), cs2 && Math.abs(cs2) > .01 ? { charSpace: cs2 } : undefined);
+      if (/underline|line-through/.test(v.deco)) { doc.setDrawColor(v.col[0], v.col[1], v.col[2]); doc.setLineWidth(Math.max(.4, v.size / 16)); const ly = /underline/.test(v.deco) ? Y(by + v.size / k * .12) : Y(by - v.size / k * .3); doc.line(X(bx), ly, X(bx) + target, ly); }
+    };
+    while ((n = tw.nextNode())) {
+      const el = n.parentElement; if (!el || /^(SCRIPT|STYLE|NOSCRIPT|OPTION)$/.test(el.tagName)) continue;
+      const v = styleOf(el); if (v.s.display === 'none' || v.s.visibility === 'hidden') continue;
+      const str = n.textContent, re = /\S+/g; let m;
+      while ((m = re.exec(str))) {
+        rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+        const rs = [...rg.getClientRects()].filter(q => q.width > 0 && q.height > 0);
+        if (rs.length === 1) drawTok(m[0], rs[0], v);
+        else if (rs.length > 1) { for (let c = 0; c < m[0].length; c++) { rg.setStart(n, m.index + c); rg.setEnd(n, m.index + c + 1); const q = rg.getClientRects()[0]; if (q && q.width) drawTok(m[0][c], q, v); } }
+      }
+    }
+    // viñetas y numeración
+    for (const mk of marks) {
+      const v = styleOf(mk.e), ty = mk.y; if (ty + mk.h / 2 < o.y0 || ty + mk.h / 2 > o.y1) continue;
+      doc.setTextColor(v.col[0], v.col[1], v.col[2]); doc.setFillColor(v.col[0], v.col[1], v.col[2]);
+      const lt = mk.st.listStyleType, par = mk.e.parentElement;
+      if (par && par.tagName === 'OL' || /decimal|alpha|roman/.test(lt)) {
+        const sibs = [...par.children].filter(c => c.tagName === 'LI'), idx = (parseInt(par.getAttribute('start'), 10) || 1) + sibs.indexOf(mk.e); let label = String(idx);
+        if (/alpha/.test(lt)) label = String.fromCharCode(96 + ((idx - 1) % 26) + 1); else if (/roman/.test(lt)) label = ['','i','ii','iii','iv','v','vi','vii','viii','ix','x'][idx] || String(idx);
+        doc.setFont(FOK.has(v.cf + '|' + v.style) ? v.cf : v.face, v.style); doc.setFontSize(v.size); doc.text(label + '.', X(mk.x - 6) - doc.getTextWidth(label + '.'), Y(ty + mk.h * .81));
+      } else { const r2 = v.size / k * .17, cx = mk.x - 11, cy = ty + mk.h * .55; if (lt === 'square') doc.rect(X(cx - r2), Y(cy - r2), r2 * 2 * k, r2 * 2 * k, 'F'); else doc.circle(X(cx), Y(cy), r2 * k, lt === 'circle' ? 'S' : 'F'); }
+    }
+  }
   const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
   async function pdfRun(S){
     if (pdfBusy) return toast('Ya se está generando un PDF. Espera un momento.', 'info');
-    pdfBusy = true; const ui = pdfUi(S); let fr = null;
+    pdfBusy = true; const ui = pdfUi(S); let fr = null; localFonts();
     try {
       ui.set(4, 'Cargando herramientas…'); await pdfLibs(); if (ui.aborted) return;
       const { jsPDF } = window.jspdf, s = SIZES[S.pg.size] || SIZES.letter; let pw = s[0], ph = s[1]; if (S.pg.orient === 'landscape') [pw, ph] = [ph, pw];
@@ -20931,18 +21038,14 @@ window.GDS = (function(){
         const end = k >= 0 ? C[k].y : lim; cuts.push([start, end]);
         const nx = T.filter(t => t >= end - 1).sort((a, b) => a - b)[0]; start = nx !== undefined && nx < end + 60 ? nx : end;
       }
-      const N = cuts.length, SC = N > 24 ? 2 : (N > 12 || (innerWidth < 700 && N > 5)) ? 2.5 : 3;
-      const shot = async (el, o) => { const c = await window.html2canvas(el, Object.assign({ scale: SC, backgroundColor: '#fff', useCORS: true, logging: false, windowWidth: cw, scrollX: 0, scrollY: 0 }, o)); return c; };
-      ui.set(12, 'Dibujando encabezado y firmas…');
-      const hc = await shot(hEl, { x: 0, y: 0, width: cw, height: hh }), fc = await shot(fEl, { x: 0, y: 0, width: cw, height: fh });
-      const hd = hc.toDataURL('image/png'), fd = fc.toDataURL('image/png');
+      const N = cuts.length, cache = new Map();
       const doc = new jsPDF({ unit: 'pt', format: [pw * PDFK, ph * PDFK], orientation: pw > ph ? 'l' : 'p', compress: true });
       doc.setProperties({ title: S.title, subject: S.subject || '', author: S.author || 'Qualisig', creator: 'Qualisig' });
+      ui.set(9, 'Cargando tipografías…'); const fonts = await pdfFonts(doc, [hEl, bEl, fEl]); if (ui.aborted) return;
       for (let n = 0; n < N; n++) {
         if (ui.aborted) return;
-        ui.set(12 + 80 * n / N, 'Página ' + (n + 1) + ' de ' + N); await nextFrame();
-        const [a, b] = cuts[n], sh = Math.max(1, b - a);
-        const bc = await shot(bEl, { x: 0, y: a, width: cw, height: sh });
+        ui.set(10 + 84 * n / N, 'Página ' + (n + 1) + ' de ' + N); await nextFrame();
+        const [a, b] = cuts[n];
         if (n) doc.addPage([pw * PDFK, ph * PDFK], pw > ph ? 'l' : 'p');
         if (S.wm) {
           try {
@@ -20951,9 +21054,9 @@ window.GDS = (function(){
             doc.setFontSize(fs); doc.text(S.wm, pw * PDFK / 2, ph * PDFK / 2, { align: 'center', angle: 32 }); doc.restoreGraphicsState();
           } catch (e) {}
         }
-        doc.addImage(hd, 'PNG', mx * PDFK, my * PDFK, cw * PDFK, hh * PDFK, 'gdp-h', 'FAST');
-        doc.addImage(bc.toDataURL('image/jpeg', .95), 'JPEG', mx * PDFK, (my + hh) * PDFK, cw * PDFK, sh * PDFK, undefined, 'FAST');
-        doc.addImage(fd, 'PNG', mx * PDFK, (ph - my - fh) * PDFK, cw * PDFK, fh * PDFK, 'gdp-f', 'FAST');
+        await vpaint(doc, hEl, { y0: 0, y1: hh + 1, ox: mx, oy: my, cache, fonts });
+        await vpaint(doc, bEl, { y0: a, y1: Math.max(b, a + 1) + .5, ox: mx, oy: my + hh, cache, fonts });
+        await vpaint(doc, fEl, { y0: 0, y1: fh + 1, ox: mx, oy: ph - my - fh, cache, fonts });
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120, 130, 150);
         doc.text(S.code + '  ·  Página ' + (n + 1) + ' de ' + N, pw * PDFK / 2, (ph - my * .42) * PDFK, { align: 'center' });
       }
@@ -20969,7 +21072,7 @@ window.GDS = (function(){
   function pdf(k){
     if (st.dirty && canEdit()) save(false);
     const p = parts(), d = eff();
-    pdfPrint(k); // vectorial: texto nítido y seleccionable
+    pdfRun({ html: p.html, head: p.head, foot: p.foot, pg: { ...st.pg }, wm: wmText(), copy: k, fname: fname(), title: st.d.codigo + ' ' + st.d.titulo, subject: st.d.tipoNombre, code: st.d.codigo + (d.version ? ' · v' + pad3(d.version) : ''), fallback: () => pdfPrint(k) });
   }
   // PDF desde el listado: no necesita abrir el editor
   async function quick(i, id, v, k){
@@ -20985,7 +21088,7 @@ window.GDS = (function(){
       } else html = (await db.ref(b + '/content/' + id).once('value')).val() || '';
       if (!html.replace(/<[^>]*>|&nbsp;|\s/g, '').length) return toast('El documento aún no tiene contenido', 'info');
       const wk = d.estado === 'obsoleto' ? 'obsoleta' : pg.wm;
-      pdfPrint(copy, { html, head: A.frameHead(d, i), foot: A.frameFoot(d), pg, wm: wk && wk !== 'none' ? WML[wk] : '', copy, fname: d.codigo.replace(/\//g, '-') + ' ' + d.titulo.replace(/[\\/:*?"<>|]/g, '') });
+      await pdfRun({ html, head: A.frameHead(d, i), foot: A.frameFoot(d), pg, wm: wk && wk !== 'none' ? WML[wk] : '', copy, fname: d.codigo.replace(/\//g, '-') + ' ' + d.titulo.replace(/[\\/:*?"<>|]/g, ''), title: d.codigo + ' ' + d.titulo, subject: d.tipoNombre, code: d.codigo + (d.version ? ' · v' + pad3(d.version) : '') });
     } catch (e) { console.error(e); toast('No se pudo preparar el PDF: ' + e.message, 'error'); }
   }
   function showDrawer(tab){ if (!st || st.mode === 'tpl') return; st.drawer = tab || 'ficha'; st.dtab = tab || 'ficha'; paintDrawer(); paintTop(); }
