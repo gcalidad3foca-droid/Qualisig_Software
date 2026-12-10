@@ -6534,9 +6534,9 @@ html.qs-dark [style^="color:#9A4B00"],html.qs-dark [style*=";color:#9A4B00"],htm
 html.qs-dark [style*="background:#DDF3E4"],html.qs-dark [style*="background: #DDF3E4"]{background-color:#1e4029!important}
 html.qs-dark [style^="color:#14663F"],html.qs-dark [style*=";color:#14663F"],html.qs-dark [style*="; color:#14663F"],html.qs-dark [style^="color: #14663F"],html.qs-dark [style*=";color: #14663F"],html.qs-dark [style*="; color: #14663F"]{color:#ade6cb!important}
 html.qs-dark [stroke="#e8edf3"]{stroke:#2e3c4d}
+html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
 html.qs-dark [fill="#F3D2B3"]{fill:#513b26}
 html.qs-dark [fill="#3A2515"]{fill:#5e422c}
-html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
 /* ══ Modo oscuro (lo activa el administrador por usuario) ══ */
 html.qs-dark{color-scheme:dark;
   --blue:#4F7AF0;--blue2:#3F68DC;--accent:#5B85F2;--gray50:#121826;--gray100:#1A2231;--gray200:#263044;--gray400:#8D99B3;--gray600:#B3BED3;--gray800:#E6ECF8;
@@ -6706,7 +6706,7 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
   window.qsTrineoSonido = function (v) { try { localStorage.setItem('qs:nv:mute', v ? '0' : '1'); } catch (e) {} return !!v; };
   function slBlocked() {
     var rt = document.documentElement; if (rt.classList.contains('hab-lock') || document.hidden) return true;
-    var lg = document.getElementById('screen-login'); if (lg && lg.offsetWidth > 0 && lg.offsetHeight > 0) return true;
+    var lg = document.getElementById('screen-login'); if (lg && lg.classList.contains('active')) return true; if (!document.querySelector('.screen.active')) return true;
     var m = document.querySelector('.modal-overlay.open'); return !!(m && m.offsetWidth > 0);
   }
   function sparkle() {
@@ -6717,7 +6717,7 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
   }
   function fly() {
     if (!on || slRun) return; if (slBlocked()) return false;
-    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return false;
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return null;
     if (!SL) { SL = document.createElement('div'); SL.id = 'qs-nv-sl'; SL.setAttribute('aria-hidden', 'true'); SL.innerHTML = sleighSvg(); document.body.appendChild(SL); }
     var w = innerWidth, sw = w < 700 ? 150 : 230, ks = [], N = 16, dur = Math.round((w + sw * 2) / (w < 700 ? 38 : 46) * 1000), a = w < 700 ? 10 : 16;
     SL.style.width = sw + 'px'; SL.style.display = 'block';
@@ -6730,7 +6730,12 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
   }
   function slPlan(first) {
     clearTimeout(slT); if (!on) return;
-    slT = setTimeout(function () { var ok = fly(); slPlan(false); if (ok === false) return; }, first ? 7000 : 70000 + Math.random() * 60000);
+    var arm = 0, again = function () { slT = setTimeout(function () { if (!on) return;
+      if (slBlocked()) { arm = 0; return again(); }                      /* aún en inicio de sesión / carga / lista abierta: reintenta pronto */
+      if (!arm) { arm = 1; slT = setTimeout(again, 4000); return; }      /* recién visible la pantalla general: espera un momento */
+      var r = fly(); if (r === false) return again(); slPlan(false);
+    }, 3000); };
+    if (first) again(); else slT = setTimeout(function () { slPlan(true); }, 70000 + Math.random() * 60000);
   }
   window.qsTrineo = function () { slRun = 0; return fly(); };
   window.qsNavidad = function (v) {
