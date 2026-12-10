@@ -21446,15 +21446,18 @@ window.GDAI = (function(){
 
   // ── Cliente de IA (el mismo proxy y modelos de «Mejorar con IA») ──
   async function llm(messages, o){
-    o = o || {}; const models = o.models || ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant'];
+    o = o || {}; const models = o.models || (typeof _GROQ_MODELOS !== 'undefined' ? _GROQ_MODELOS : ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant']);
     if (typeof GROQ_PROXY_URL === 'undefined' || !GROQ_PROXY_URL) throw new Error('Falta configurar la IA de Qualisig.');
-    let last = '';
+    const errs = [];
     for (const m of models) {
-      const r = await _indLlamarGroqConModelo(m, messages, o.max || 900, o.timeout || 45000, o.temp == null ? .2 : o.temp);
-      if (r.ok) { const ch = r.data && r.data.choices && r.data.choices[0], t = _indLimpiarSalidaIA(ch && ch.message && ch.message.content); if (t) return t; last = 'La IA no devolvió texto.'; }
-      else { last = (r.data && r.data.error && (r.data.error.message || r.data.error)) || ('Error ' + r.status); if (r.status === 400 || r.status === 401 || r.status === 403) break; }
+      let r = await _indLlamarGroqConModelo(m, messages, o.max || 900, o.timeout || 60000, o.temp == null ? .2 : o.temp);
+      if (r.status === 429 && !o.noWait) { await new Promise(x => setTimeout(x, Math.min(7000, Math.max(1500, (r.retryAfter || 3) * 1000)))); r = await _indLlamarGroqConModelo(m, messages, o.max || 900, o.timeout || 60000, o.temp == null ? .2 : o.temp); }
+      if (r.ok) { const ch = r.data && r.data.choices && r.data.choices[0], t = _indLimpiarSalidaIA(ch && ch.message && ch.message.content); if (t) return t; errs.push({ s: 200, m: 'La IA no devolvió texto.' }); }
+      else errs.push({ s: r.status, m: String((r.data && r.data.error && (r.data.error.message || r.data.error)) || ('Error ' + r.status)) });
     }
-    throw new Error(/rate|limit|429|capacity|ocupad/i.test(String(last)) ? 'El servicio de IA está ocupado. Intenta de nuevo en unos segundos.' : String(last).slice(0, 160));
+    const big = errs.find(e => e.s === 413 || /too large|reduce your message|context|tokens per (minute|request)/i.test(e.m)), rate = errs.find(e => e.s === 429 || /rate|limit|capacity|ocupad|overload/i.test(e.m));
+    const er = new Error(big ? 'El documento es demasiado extenso para esta consulta. Intenta una pregunta más específica.' : rate ? 'El servicio de IA está ocupado. Intenta de nuevo en unos segundos.' : (errs.find(e => !/does not exist|no access|not found/i.test(e.m)) || errs[0] || { m: 'No se pudo consultar la IA.' }).m.slice(0, 160));
+    er.big = !!big; throw er;
   }
 
   // ── Markdown mínimo y citas ───────────────────
@@ -21671,14 +21674,15 @@ window.GDAI = (function(){
     'ESTILO: español claro y profesional, directo; negritas para lo importante; viñetas "- " y listas "1. "; sin tablas ni encabezados con #; sin repetir la pregunta; entre 120 y 380 palabras salvo que pidan más detalle. Cuando haya varias partes en la pregunta, respóndelas todas en el orden pedido.';
   function docContext(dx, q, budget){
     const total = dx.ch.reduce((a, c) => a + c.text.length + 12, 0), terms = [...new Set(toks(q, true))];
-    let pick = dx.ch.map((c, n) => n), note = '';
+    let pick = dx.ch.map((c, n) => n), note = '', cap = 1000;
     if (total > budget) {
       const sc = dx.ch.map((c, n) => { let s = n === 0 ? 3 : 0; terms.forEach(t => { if (c.tf.has(t)) s += 1 + Math.min(c.tf.get(t), 4) * .3; }); return [n, s]; }).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-      const chosen = []; let used = 0; for (const [n] of sc) { const L = Math.min(dx.ch[n].text.length, 1000) + 12; if (used + L > budget) continue; chosen.push(n); used += L; }
-      pick = chosen.sort((a, b) => a - b); note = 'El documento es extenso: se entregan los fragmentos más relacionados con la pregunta (' + pick.length + ' de ' + dx.ch.length + ') junto con el esquema completo.';
+      if (!sc.some(x => x[1] > 3.1)) { const cap0 = 450, m = Math.max(4, Math.floor(budget / (cap0 + 12))), step0 = dx.ch.length / m; cap = cap0; pick = [...new Set(Array.from({ length: Math.min(m, dx.ch.length) }, (_, k) => Math.min(dx.ch.length - 1, Math.round(k * step0))))]; note = 'El documento es muy extenso: se entregan extractos distribuidos a lo largo de todo el documento (' + pick.length + ' de ' + dx.ch.length + ' secciones) y el esquema completo. Indica en la respuesta que es un resumen sobre extractos.'; }
+      else { const chosen = []; let used = 0; for (const [n] of sc) { const L = Math.min(dx.ch[n].text.length, 1000) + 12; if (used + L > budget) continue; chosen.push(n); used += L; }
+      pick = chosen.sort((a, b) => a - b); note = 'El documento es extenso: se entregan los fragmentos más relacionados con la pregunta (' + pick.length + ' de ' + dx.ch.length + ') junto con el esquema completo.'; }
     }
     const cites = {}, parts = [];
-    pick.forEach((n, k) => { const c = dx.ch[n]; cites[k + 1] = { dx, c, n, s: 1 }; parts.push('[' + (k + 1) + ']' + (c.sec ? ' (Sección: ' + clip(c.sec, 90) + ')' : '') + '\n' + clip(c.text, 1000)); });
+    pick.forEach((n, k) => { const c = dx.ch[n]; cites[k + 1] = { dx, c, n, s: 1 }; parts.push('[' + (k + 1) + ']' + (c.sec ? ' (Sección: ' + clip(c.sec, 90) + ')' : '') + '\n' + clip(c.text, cap)); });
     const secs = []; dx.ch.forEach(c => { if (c.sec && !secs.includes(c.sec)) secs.push(c.sec); });
     return { cites, text: parts.join('\n\n'), outline: secs.slice(0, 40).map((x, n) => (n + 1) + '. ' + clip(x, 90)).join('\n'), note };
   }
@@ -21692,8 +21696,11 @@ window.GDAI = (function(){
       step(el, 'Analizando ' + dx.codigo + '…');
       const resp = ['elaborador', 'revisor', 'aprobador'].map(r => d[r] && d[r].nombre ? { elaborador: 'Elabora', revisor: 'Revisa', aprobador: 'Aprueba' }[r] + ': ' + d[r].nombre + (d[r].cargo ? ' (' + d[r].cargo + ')' : '') : '').filter(Boolean).join(' · ');
       const meta = dx.codigo + ' · ' + dx.titulo + '\nTipo: ' + (dx.tipo || '—') + ' | Proceso: ' + (dx.proceso || '—') + ' | Versión: ' + verOf(dx) + ' | Estado: ' + (ESTL[dx.estado] || dx.estado || '—') + (resp ? '\nFirmas (datos de la ficha, no del texto): ' + resp : '') + (dx.live ? '\nNota: se está leyendo la versión del editor, que puede tener cambios sin guardar.' : '');
-      const out = await llm([{ role: 'system', content: SYSD }, ...ctxMsgs(), { role: 'user', content: 'DOCUMENTO\n' + meta + '\n\nESQUEMA DEL DOCUMENTO\n' + (outline || '(sin secciones)') + (note ? '\n(' + note + ')' : '') + '\n\nTEXTO NUMERADO\n' + text + '\n\nPREGUNTA: ' + q }], { max: 1500, temp: .15, models: ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant'] });
-      finish(el, out, cites, idx, [...new Set(toks(qq, true))]);
+      const build = (cx) => [{ role: 'system', content: SYSD }, ...ctxMsgs(), { role: 'user', content: 'DOCUMENTO\n' + meta + '\n\nESQUEMA DEL DOCUMENTO\n' + (cx.outline || '(sin secciones)') + (cx.note ? '\n(' + cx.note + ')' : '') + '\n\nTEXTO NUMERADO\n' + cx.text + '\n\nPREGUNTA: ' + q }];
+      let cx = { cites, text, outline, note }, out;
+      try { out = await llm(build(cx), { max: 1500, temp: .15 }); }
+      catch (e) { if (!e.big && !/ocupado/.test(e.message)) throw e; const c2 = docContext(dx, qq, 6500); cx = c2; step(el, 'Documento extenso: ajustando la lectura…'); out = await llm(build(c2), { max: 1100, temp: .15, noWait: false }); }
+      finish(el, out, cx.cites, idx, [...new Set(toks(qq, true))]);
     } catch (e) { finish(el, e.message || 'No se pudo analizar el documento.', {}, idx, [], true); }
   }
   function finishDoc(el, text, dx, idx){
