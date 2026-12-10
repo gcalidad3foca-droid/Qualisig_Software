@@ -6373,7 +6373,6 @@ html.qs-navidad.qs-col .dash-user-chip::after{right:-8px;left:auto;top:-15px;wid
 @keyframes nvSp{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.95}100%{opacity:0;transform:translate(-26px,16px) scale(1)}}
 html.hab-lock #qs-nv-sl,html.hab-lock .qs-sp{display:none!important}
 html.qs-dark #qs-nv-sl{filter:drop-shadow(0 0 8px rgba(233,185,73,.18)) brightness(1.08)}
-@media(prefers-reduced-motion:reduce){#qs-nv-sl,.qs-sp{display:none!important}}
 </style>
 <style id="qa-polish">#screen-admin{--qa-card-r:20px;--qa-ctl-r:14px;--qa-gap:22px;--qa-ease:cubic-bezier(.22,1,.36,1);--qa-pad:28px;--qa-sh:0 1px 2px rgba(14,26,51,.04),0 14px 34px -22px rgba(14,26,51,.22)}
 #screen-admin .qa-top{padding:12px var(--qa-pad);gap:12px;border-bottom:1px solid var(--q-line,#E4E9F2);background:rgba(250,251,253,.86)}
@@ -6534,9 +6533,9 @@ html.qs-dark [style^="color:#9A4B00"],html.qs-dark [style*=";color:#9A4B00"],htm
 html.qs-dark [style*="background:#DDF3E4"],html.qs-dark [style*="background: #DDF3E4"]{background-color:#1e4029!important}
 html.qs-dark [style^="color:#14663F"],html.qs-dark [style*=";color:#14663F"],html.qs-dark [style*="; color:#14663F"],html.qs-dark [style^="color: #14663F"],html.qs-dark [style*=";color: #14663F"],html.qs-dark [style*="; color: #14663F"]{color:#ade6cb!important}
 html.qs-dark [stroke="#e8edf3"]{stroke:#2e3c4d}
-html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
-html.qs-dark [fill="#F3D2B3"]{fill:#513b26}
 html.qs-dark [fill="#3A2515"]{fill:#5e422c}
+html.qs-dark [fill="#F3D2B3"]{fill:#513b26}
+html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
 /* ══ Modo oscuro (lo activa el administrador por usuario) ══ */
 html.qs-dark{color-scheme:dark;
   --blue:#4F7AF0;--blue2:#3F68DC;--accent:#5B85F2;--gray50:#121826;--gray100:#1A2231;--gray200:#263044;--gray400:#8D99B3;--gray600:#B3BED3;--gray800:#E6ECF8;
@@ -6707,7 +6706,7 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
   function slBlocked() {
     var rt = document.documentElement; if (rt.classList.contains('hab-lock') || document.hidden) return true;
     var lg = document.getElementById('screen-login'); if (lg && lg.classList.contains('active')) return true; if (!document.querySelector('.screen.active')) return true;
-    var m = document.querySelector('.modal-overlay.open'); return !!(m && m.offsetWidth > 0);
+    var ms = document.querySelectorAll('.modal-overlay.open'); for (var i = 0; i < ms.length; i++) { var m = ms[i], cs = getComputedStyle(m); if (m.offsetWidth > 100 && m.offsetHeight > 100 && cs.visibility !== 'hidden' && +cs.opacity > .05) return true; } return false;
   }
   function sparkle() {
     if (!SL || slBlocked()) return; var r = SL.getBoundingClientRect(); if (r.right < 0 || r.left > innerWidth) return;
@@ -6717,7 +6716,6 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
   }
   function fly() {
     if (!on || slRun) return; if (slBlocked()) return false;
-    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return null;
     if (!SL) { SL = document.createElement('div'); SL.id = 'qs-nv-sl'; SL.setAttribute('aria-hidden', 'true'); SL.innerHTML = sleighSvg(); document.body.appendChild(SL); }
     var w = innerWidth, sw = w < 700 ? 150 : 230, ks = [], N = 16, dur = Math.round((w + sw * 2) / (w < 700 ? 38 : 46) * 1000), a = w < 700 ? 10 : 16;
     SL.style.width = sw + 'px'; SL.style.display = 'block';
@@ -6737,6 +6735,7 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
     }, 3000); };
     if (first) again(); else slT = setTimeout(function () { slPlan(true); }, 70000 + Math.random() * 60000);
   }
+  window.qsTrineoDiag = function () { var rt = document.documentElement, lg = document.getElementById('screen-login'); return { navidad: on, habLock: rt.classList.contains('hab-lock'), oculto: document.hidden, login: !!(lg && lg.classList.contains('active')), pantalla: (document.querySelector('.screen.active') || {}).id || null, dialogos: document.querySelectorAll('.modal-overlay.open').length, bloqueado: slBlocked(), enVuelo: !!slRun }; };
   window.qsTrineo = function () { slRun = 0; return fly(); };
   window.qsNavidad = function (v) {
     v = !!v; if (v === on) return; on = v; root.classList.toggle('qs-navidad', v);
