@@ -6616,10 +6616,11 @@ html.qs-dark [style*="background:#FFE9C9"],html.qs-dark [style*="background: #FF
 html.qs-dark [style^="color:#9A4B00"],html.qs-dark [style*=";color:#9A4B00"],html.qs-dark [style*="; color:#9A4B00"],html.qs-dark [style^="color: #9A4B00"],html.qs-dark [style*=";color: #9A4B00"],html.qs-dark [style*="; color: #9A4B00"]{color:#f2bf8e!important}
 html.qs-dark [style*="background:#DDF3E4"],html.qs-dark [style*="background: #DDF3E4"]{background-color:#1e4029!important}
 html.qs-dark [style^="color:#14663F"],html.qs-dark [style*=";color:#14663F"],html.qs-dark [style*="; color:#14663F"],html.qs-dark [style^="color: #14663F"],html.qs-dark [style*=";color: #14663F"],html.qs-dark [style*="; color: #14663F"]{color:#ade6cb!important}
+html.qs-dark [style^="color:#0E1A33"],html.qs-dark [style*=";color:#0E1A33"],html.qs-dark [style*="; color:#0E1A33"],html.qs-dark [style^="color: #0E1A33"],html.qs-dark [style*=";color: #0E1A33"],html.qs-dark [style*="; color: #0E1A33"]{color:#cbd6ec!important}
 html.qs-dark [stroke="#e8edf3"]{stroke:#2e3c4d}
 html.qs-dark [fill="#3A2515"]{fill:#5e422c}
-html.qs-dark [fill="#F3D2B3"]{fill:#513b26}
 html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
+html.qs-dark [fill="#F3D2B3"]{fill:#513b26}
 /* ══ Modo oscuro (lo activa el administrador por usuario) ══ */
 html.qs-dark{color-scheme:dark;
   --blue:#4F7AF0;--blue2:#3F68DC;--accent:#5B85F2;--gray50:#121826;--gray100:#1A2231;--gray200:#263044;--gray400:#8D99B3;--gray600:#B3BED3;--gray800:#E6ECF8;
@@ -20856,11 +20857,12 @@ window.GDS = (function(){
   }
   const wmText = () => { const k = wmKey(); return k && k !== 'none' ? WML[k] : ''; };
   const fname = () => st.d.codigo.replace(/\//g, '-') + ' ' + st.d.titulo.replace(/[\\/:*?"<>|]/g, '');
-  function pdfPrint(k){
-    if (st.dirty && canEdit()) save(false);
-    const p = parts(), d = st.d, w = window.open('', '_blank'); if (!w) return toast('Permite las ventanas emergentes para generar el PDF', 'error');
-    const css = docCss(st.pg, '.bd');
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + E(fname()) + '</title><style>@page{size:' + p.page + ';margin:' + Math.min(p.mm, 18) + 'mm ' + p.mm + 'mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}' + HDCSS + css + '.bd{overflow-wrap:anywhere}table.pg{width:100%;border-collapse:collapse}table.pg>thead{display:table-header-group}table.pg>tfoot{display:table-footer-group}table.pg>*>tr>td{border:0;padding:0}' + (wmText() ? '.wm{position:fixed;inset:0;display:grid;place-items:center;z-index:-1}.wm span{font:800 84pt Arial;color:rgba(14,26,51,.07);transform:rotate(-32deg);white-space:nowrap}' : '') + '.hint{position:fixed;top:10px;right:10px;background:#0E1A33;color:#fff;font:600 13px Arial;padding:10px 16px;border-radius:12px}@media print{.hint{display:none}}</style></head><body><div class="hint">En «Destino» elige «Guardar como PDF»</div>' + (wmText() ? '<div class="wm"><span>' + wmText() + '</span></div>' : '') +
+  function pdfPrint(k, o){
+    if (!o && st.dirty && canEdit()) save(false);
+    const p = o ? { html: o.html, head: o.head, foot: o.foot, mm: Math.round(dims(o.pg).mx * .2646), page: (SIZES[o.pg.size] || SIZES.letter)[3] + ' ' + o.pg.orient } : parts(), PG = o ? o.pg : st.pg, WM = o ? o.wm : WM, FN = o ? o.fname : fname(), w = (o && o.w) || window.open('', '_blank'); if (!w) return toast('Permite las ventanas emergentes para generar el PDF', 'error');
+    if (o && o.w) w.document.open();
+    const css = docCss(PG, '.bd');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + E(FN) + '</title><style>@page{size:' + p.page + ';margin:' + Math.min(p.mm, 18) + 'mm ' + p.mm + 'mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}' + HDCSS + css + '.bd{overflow-wrap:anywhere}table.pg{width:100%;border-collapse:collapse}table.pg>thead{display:table-header-group}table.pg>tfoot{display:table-footer-group}table.pg>*>tr>td{border:0;padding:0}' + (WM ? '.wm{position:fixed;inset:0;display:grid;place-items:center;z-index:-1}.wm span{font:800 84pt Arial;color:rgba(14,26,51,.07);transform:rotate(-32deg);white-space:nowrap}' : '') + '.hint{position:fixed;top:10px;right:10px;background:#0E1A33;color:#fff;font:600 13px Arial;padding:10px 16px;border-radius:12px}@media print{.hint{display:none}}</style></head><body><div class="hint">En «Destino» elige «Guardar como PDF»</div>' + (WM ? '<div class="wm"><span>' + WM + '</span></div>' : '') +
       '<table class="pg"><thead><tr><td>' + badge(k) + p.head + '<div style="height:10px"></div></td></tr></thead><tbody><tr><td><div class="bd">' + p.html + '</div></td></tr></tbody><tfoot><tr><td><div style="height:10px"></div>' + p.foot + '</td></tr></tfoot></table><script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>');
     w.document.close();
   }
@@ -20968,12 +20970,14 @@ window.GDS = (function(){
   function pdf(k){
     if (st.dirty && canEdit()) save(false);
     const p = parts(), d = eff();
-    pdfRun({ html: p.html, head: p.head, foot: p.foot, pg: { ...st.pg }, wm: wmText(), copy: k, fname: fname(), title: st.d.codigo + ' ' + st.d.titulo, subject: st.d.tipoNombre, code: st.d.codigo + (d.version ? ' · v' + pad3(d.version) : ''), fallback: () => pdfPrint(k) });
+    pdfPrint(k); // vectorial: texto nítido y seleccionable
   }
   // PDF desde el listado: no necesita abrir el editor
   async function quick(i, id, v, k){
     const d0 = A.docs(i)[id]; if (!d0) return toast('Documento no encontrado', 'error');
     const copy = k || (d0.estado === 'publicado' ? 'c' : 'nc');
+    const W = window.open('', '_blank'); if (!W) return toast('Permite las ventanas emergentes para generar el PDF', 'error');
+    W.document.write('<body style="font:600 15px Arial;color:#0E1A33;display:grid;place-items:center;height:100vh;margin:0">Preparando PDF…</body>');
     toast('Preparando PDF de ' + d0.codigo + '…', 'info');
     try {
       const b = A.base(i); let d = { ...d0 }, pg = { ...DEFPG, ...(d0.page || {}) }, html;
@@ -20982,10 +20986,10 @@ window.GDS = (function(){
         if (!sn) throw new Error('No se encontró la versión activa');
         html = sn.html || ''; d = { ...d0, fechaPub: sn.fechaPub || sn.fecha, firmas: sn.firmas || {}, estado: 'publicado' }; if (sn.page) pg = { ...pg, ...sn.page };
       } else html = (await db.ref(b + '/content/' + id).once('value')).val() || '';
-      if (!html.replace(/<[^>]*>|&nbsp;|\s/g, '').length) return toast('El documento aún no tiene contenido', 'info');
+      if (!html.replace(/<[^>]*>|&nbsp;|\s/g, '').length) { W.close(); return toast('El documento aún no tiene contenido', 'info'); }
       const wk = d.estado === 'obsoleto' ? 'obsoleta' : pg.wm;
-      await pdfRun({ html, head: A.frameHead(d, i), foot: A.frameFoot(d), pg, wm: wk && wk !== 'none' ? WML[wk] : '', copy, fname: d.codigo.replace(/\//g, '-') + ' ' + d.titulo.replace(/[\\/:*?"<>|]/g, ''), title: d.codigo + ' ' + d.titulo, subject: d.tipoNombre, code: d.codigo + (d.version ? ' · v' + pad3(d.version) : '') });
-    } catch (e) { console.error(e); toast('No se pudo preparar el PDF: ' + e.message, 'error'); }
+      pdfPrint(copy, { w: W, html, head: A.frameHead(d, i), foot: A.frameFoot(d), pg, wm: wk && wk !== 'none' ? WML[wk] : '', copy, fname: d.codigo.replace(/\//g, '-') + ' ' + d.titulo.replace(/[\\/:*?"<>|]/g, '') });
+    } catch (e) { console.error(e); try { W.close(); } catch (x) {} toast('No se pudo preparar el PDF: ' + e.message, 'error'); }
   }
   function showDrawer(tab){ if (!st || st.mode === 'tpl') return; st.drawer = tab || 'ficha'; st.dtab = tab || 'ficha'; paintDrawer(); paintTop(); }
   // ── Word real (.docx) ──────────────────────────
