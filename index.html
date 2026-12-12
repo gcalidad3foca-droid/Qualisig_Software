@@ -6977,9 +6977,9 @@ html.qs-dark [style^="color:#9A4B00"],html.qs-dark [style*=";color:#9A4B00"],htm
 html.qs-dark [style*="background:#DDF3E4"],html.qs-dark [style*="background: #DDF3E4"]{background-color:#1e4029!important}
 html.qs-dark [style^="color:#14663F"],html.qs-dark [style*=";color:#14663F"],html.qs-dark [style*="; color:#14663F"],html.qs-dark [style^="color: #14663F"],html.qs-dark [style*=";color: #14663F"],html.qs-dark [style*="; color: #14663F"]{color:#ade6cb!important}
 html.qs-dark [stroke="#e8edf3"]{stroke:#2e3c4d}
+html.qs-dark [fill="#3A2515"]{fill:#5e422c}
 html.qs-dark [fill="#2A1A10"]{fill:#5e3f2c}
 html.qs-dark [fill="#F3D2B3"]{fill:#513b26}
-html.qs-dark [fill="#3A2515"]{fill:#5e422c}
 /* ══ Modo oscuro (lo activa el administrador por usuario) ══ */
 html.qs-dark{color-scheme:dark;
   --blue:#4F7AF0;--blue2:#3F68DC;--accent:#5B85F2;--gray50:#121826;--gray100:#1A2231;--gray200:#263044;--gray400:#8D99B3;--gray600:#B3BED3;--gray800:#E6ECF8;
@@ -7273,7 +7273,7 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
       <button class="nav-tab" data-tip="Equipo" id="tab-equipo" onclick="switchModule('equipo')"><i class="fas fa-users"></i><span>Equipo</span></button>
       <button class="nav-tab" data-tip="Indicadores" id="tab-indicadores" onclick="switchModule('indicadores')"><i class="fas fa-bullseye"></i><span>Indicadores</span></button>
       <button class="nav-tab" data-tip="ISO 9001" id="tab-autoeval" onclick="switchModule('autoeval')"><i class="fas qs-iso-i" aria-hidden="true"></i><span>ISO 9001</span></button>
-      <button class="nav-tab" data-tip="Gestión Documental" id="tab-documental" onclick="switchModule('documental')"><i class="fas fa-file-lines"></i><span>Gestión Documental</span><b class="qs-nb"></b></button>
+      <button class="nav-tab" data-tip="Documentos" id="tab-documental" onclick="switchModule('documental')"><i class="fas fa-file-lines"></i><span>Documentos</span><b class="qs-nb"></b></button>
     </nav>
     <button class="qs-install" id="qs-install" type="button" onclick="qsInstall()" data-tip="Instalar app" title="Instalar Qualisig como aplicación"><i class="fas fa-download"></i><span>Instalar app</span></button>
     <div class="qs-sfoot">
@@ -19029,7 +19029,7 @@ const QA_TREE = [
       ['iso.plan','Gestionar el plan de acción','Cambiar estado y eliminar tareas',['ISOA.setEstado','ISOA.delTask'],0],
       ['iso.exportar','Exportar PDF y Excel','Descargar la autoevaluación',['ISOA.expPdf','ISOA.expXlsx'],1],
       ['iso.reiniciar','Reiniciar la evaluación','Borrar todas las respuestas',['ISOA.resetAll'],1] ]} ]},
-  { k:'documental', t:'Gestión Documental', i:'fa-file-lines', d:'Control de información documentada', tab:'tab-documental', groups:[
+  { k:'documental', t:'Documentos', i:'fa-file-lines', d:'Control de información documentada', tab:'tab-documental', groups:[
     { t:'Acciones', i:'fa-list-check', items:[
       ['doc.crear','Crear documentos','Iniciar un documento nuevo en elaboración',['DOCS.nuevo','DOCS.crear'],0],
       ['doc.exportar','Exportar listado maestro','Descargar el listado en Excel',['DOCS.excel'],1],
@@ -19810,7 +19810,7 @@ window.DOCS = (function(){
     const tabs = [['panel', 'Panel'], ['mis', 'Mis tareas', t], ['gestion', 'En gestión'], ['activos', 'Activos'], ['todos', 'Listado maestro', L.length]];
     const admOk = isAdmin() || noAdmins();
     root.innerHTML =
-      '<div class="gd-top"><div><small>' + (view === 'nuevo' ? 'Nuevo' : '') + '</small><h1>' + ({ panel:'Control de documentos', mis:'Mis tareas', gestion:'Documentos en gestión', activos:'Documentos activos', todos:'Gestión Documental', admin:'Administración', nuevo:'Nuevo documento' }[view]) + '</h1>' +
+      '<div class="gd-top"><div><small>' + (view === 'nuevo' ? 'Nuevo' : '') + '</small><h1>' + ({ panel:'Control de documentos', mis:'Mis tareas', gestion:'Documentos en gestión', activos:'Documentos activos', todos:'Documentos', admin:'Administración', nuevo:'Nuevo documento' }[view]) + '</h1>' +
       '<p>' + ({ panel:'Elabora, revisa, aprueba y activa los documentos del sistema de gestión de la calidad.', mis:'Documentos que esperan una acción tuya.', gestion:'Seguimiento de lo que está en elaboración, revisión o aprobación.', activos:'Versión activa de cada documento.', todos:'Todos los documentos de FOCA y VIU, en cualquier estado.', admin:'Catálogo de tipos y procesos, consecutivos, plantillas y permisos.', nuevo:'Completa la ficha en una sola hoja. El código se asigna al crear.' }[view]) + '</p></div>' +
       (view === 'nuevo' ? '' : '<div class="gd-acts">') + (view === 'nuevo' ? '' : (admOk ? '<button class="gd-ib" title="Administración" onclick="DOCS.go(\'admin\')"><i class="fas fa-sliders"></i></button>' : '') + '<button class="gd-btn" onclick="DOCS.ask()"><i class="fas fa-wand-magic-sparkles"></i> Preguntar</button><button class="gd-btn pri" onclick="DOCS.nuevo()"><i class="fas fa-plus"></i> Nuevo documento</button></div>') + '</div>' +
       (view === 'nuevo' ? '' : view === 'admin' ? '<button class="gd-btn sm" style="margin-bottom:18px" onclick="DOCS.go(\'panel\')"><i class="fas fa-arrow-left"></i> Volver al panel</button>' :
