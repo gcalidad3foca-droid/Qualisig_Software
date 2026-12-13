@@ -12219,7 +12219,7 @@ document.addEventListener('click', e => {
 
 const IND_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const IND_MESES_CORTOS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-const IND_CARGO_DIRECTORA = 'Directora de Calidad';
+let IND_CARGO_DIRECTORA = 'Directora de Calidad';
 
 // Bimestres fijos del año calendario
 // Logos institucionales (FOCA y VIU) embebidos directamente como base64 fijo
@@ -12253,7 +12253,7 @@ let _indHistRenderToken = 0;
 // ── Permisos ──
 function _indEsDirectora() {
   const perf = _allPerfiles[(currentUser||{}).uid] || {};
-  return perf.cargo === IND_CARGO_DIRECTORA;
+  return (perf.cargo === IND_CARGO_DIRECTORA) || !!(window.QCF && QCF.hasCap('indDireccion'));
 }
 function _indMiUid() { return currentUser ? currentUser.uid : null; }
 
@@ -12589,9 +12589,9 @@ function _indInformeKey(uid, year, bimId) { return uid + '_' + year + '_' + bimI
 // ══════════════════════════════════════════════════════════════
 function indSemaforoClass(pct, ind) {
   if (pct == null) return 'gris';
-  const min = ind.metaMin != null ? ind.metaMin : 95;
-  const nom = ind.metaNom != null ? ind.metaNom : 97;
-  const max = ind.metaMax != null ? ind.metaMax : 100;
+  const min = ind.metaMin != null ? ind.metaMin : (window.QCF ? QCF.get('indicadores.semMin') : 95);
+  const nom = ind.metaNom != null ? ind.metaNom : (window.QCF ? QCF.get('indicadores.semNom') : 97);
+  const max = ind.metaMax != null ? ind.metaMax : (window.QCF ? QCF.get('indicadores.semMax') : 100);
   if (pct >= max) return 'azul';
   if (pct >= nom) return 'verde';
   if (pct >= min) return 'amarillo';
@@ -13638,7 +13638,7 @@ function indCalcularBimestre(ind, year, bim) {
     return { mesesData, cumpleBimestre, pctFinal:null };
   }
 
-  const min = ind.metaMin != null ? ind.metaMin : 95;
+  const min = ind.metaMin != null ? ind.metaMin : (window.QCF ? QCF.get('indicadores.semMin') : 95);
   const cumpleBimestre = pct != null && pct >= min;
   const pctFinal = pct;
 
@@ -20177,7 +20177,7 @@ window.DOCS = (function(){
     db.ref('gdoc/instituciones').on('value', s => {
       const m = s.val() || {};
       Object.keys(INSTS).forEach(k => { if (!INSTS[k].oficial) delete INSTS[k]; });
-      Object.keys(m).forEach(k => { if (INSTS[k]) return; const x = m[k] || {}, c = String(x.c || k).replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().slice(0, 8) || k.toUpperCase(); INSTS[k] = { c, nombre: String(x.nombre || c), logo: x.logo || phLogo(c) }; });
+      Object.keys(m).forEach(k => { if (INSTS[k]) return; if (m[k] && m[k].archivada) return; const x = m[k] || {}, c = String(x.c || k).replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().slice(0, 8) || k.toUpperCase(); INSTS[k] = { c, nombre: String(x.nombre || c), logo: x.logo || phLogo(c) }; });
       IK.length = 0; Object.keys(INSTS).forEach(k => IK.push(k)); IK.forEach(attach);
       if (!INSTS[admInst]) admInst = 'foca'; if (!INSTS[inst]) inst = 'foca'; if (F.inst && !INSTS[F.inst]) F.inst = '';
       schedule();
@@ -24285,6 +24285,689 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
   const root = () => document.getElementById('gd-root'); let t = 0;
   const fix = () => { const b = document.querySelector('#gd-root .gd-seg button.on'); if (b && window.innerWidth <= 900) { const s = b.parentNode; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } };
   const iv = setInterval(() => { const r = root(); if (!r) return; clearInterval(iv); new MutationObserver(() => { clearTimeout(t); t = setTimeout(fix, 60); }).observe(r, { childList: true, subtree: true }); }, 700);
+})();
+
+</script>
+<style id="qcf-css">/* ═══ Configuración v2 (QCF) ═══ */
+.qcf-scope{--c-card:#fff;--c-ink:#0E1A33;--c-ink2:#38455F;--c-mut:#68758E;--c-line:#E4E9F2;--c-line2:#EDF0F6;--c-wash:#F7F9FC;--c-brand:#1F47B8;--c-bfill:#1F47B8;--c-bfill2:#193A98;--c-soft:#EBF0FD;--c-bline:#CFDBFA;--c-ok:#15803D;--c-okbg:#E8F6EC;--c-warn:#A15C07;--c-warnbg:#FFF4E0;--c-warnln:#F3DDB0;--c-bad:#B91C1C;--c-badbg:#FDECEC;--c-sh:0 1px 2px rgba(14,26,51,.04),0 14px 34px -24px rgba(14,26,51,.22);font-family:'Geist',system-ui,sans-serif;color:var(--c-ink)}
+html.qs-dark .qcf-scope{--c-card:#151a24;--c-ink:#E8EDF8;--c-ink2:#B5C0D6;--c-mut:#8895AE;--c-line:#232C3D;--c-line2:#1C2433;--c-wash:#101622;--c-brand:#8EA8FF;--c-bfill:#3563E9;--c-bfill2:#2B52C8;--c-soft:#18233F;--c-bline:#2A3C68;--c-ok:#6FD196;--c-okbg:#12281C;--c-warn:#F0C27A;--c-warnbg:#2A2113;--c-warnln:#4A3A1C;--c-bad:#FF9A9A;--c-badbg:#2C1719;--c-sh:0 1px 2px rgba(0,0,0,.3)}
+#screen-admin.qcf-on>.qa-wrap{display:none}
+#qcf .qa-wrap.qcf-host{display:grid!important;padding:0!important;margin:0}
+#screen-admin.qcf-on .qa-top .qa-btn:not(#qa-back):not([onclick*="doLogout"]){display:none!important}
+#screen-admin.qcf-on .qa-top{position:sticky}
+#qcf{display:grid;grid-template-columns:272px minmax(0,1fr);gap:0;min-height:calc(100vh - 66px);align-items:start}
+.qcf-nav{position:sticky;top:66px;height:calc(100vh - 66px);overflow:auto;padding:18px 14px 28px 22px;border-right:1px solid var(--c-line);scrollbar-width:thin}
+html.qs-dark .qcf-nav{background:#0f131b}
+.qcf-sr{position:relative;margin-bottom:14px}
+.qcf-sr input{width:100%;height:40px;border:1px solid var(--c-line);background:var(--c-card);color:var(--c-ink);border-radius:12px;padding:0 44px 0 38px;font:inherit;font-size:13.5px;outline:0;transition:border-color .15s,box-shadow .15s}
+.qcf-sr input:focus{border-color:var(--c-brand);box-shadow:0 0 0 3px var(--c-soft)}
+.qcf-sr>i{position:absolute;left:13px;top:12px;font-size:13px;color:var(--c-mut)}
+.qcf-sr kbd{position:absolute;right:10px;top:10px;font:600 11px/1 'Geist',system-ui;color:var(--c-mut);border:1px solid var(--c-line);border-radius:6px;padding:4px 6px;background:var(--c-wash)}
+.qcf-g{margin:18px 0 6px;padding:0 10px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--c-mut)}
+.qcf-n{position:relative;display:flex;align-items:center;gap:11px;width:100%;border:0;background:transparent;color:var(--c-ink2);font:inherit;font-size:13.5px;font-weight:600;padding:9px 10px;border-radius:10px;cursor:pointer;text-align:left;transition:background .15s,color .15s}
+.qcf-n i{width:18px;text-align:center;font-size:13.5px;color:var(--c-mut);transition:color .15s}
+.qcf-n:hover{background:var(--c-line2);color:var(--c-ink)}
+.qcf-n.on{background:var(--c-soft);color:var(--c-brand)}.qcf-n.on i{color:var(--c-brand)}
+.qcf-n.on::before{content:"";position:absolute;left:-12px;top:20%;bottom:20%;width:3px;border-radius:0 3px 3px 0;background:var(--c-brand)}
+.qcf-n b{margin-left:auto;font-size:11px;font-weight:700;min-width:20px;text-align:center;padding:2px 6px;border-radius:99px;background:var(--c-warnbg);color:var(--c-warn)}
+.qcf-n:focus-visible,.qcf-btn:focus-visible,.qcf-lk:focus-visible{outline:2px solid var(--c-brand);outline-offset:2px}
+.qcf-main{min-width:0;padding:28px 34px 120px;max-width:1120px}
+.qcf-crumb{font-size:12px;font-weight:600;color:var(--c-mut);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.qcf-back{display:none;border:0;background:none;color:var(--c-brand);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:0 0 12px;align-items:center;gap:8px}
+.qcf-hd{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.qcf-hd>div:first-child{flex:1;min-width:240px}
+.qcf-hd h2{margin:0;font-size:24px;letter-spacing:-.025em;font-weight:700;line-height:1.15}
+.qcf-hd p{margin:6px 0 0;color:var(--c-mut);font-size:13.5px;line-height:1.5;max-width:64ch}
+.qcf-act{display:flex;gap:8px;flex-wrap:wrap}
+.qcf-btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 15px;border-radius:11px;border:1px solid var(--c-line);background:var(--c-card);color:var(--c-ink);font:inherit;font-size:13px;font-weight:650;cursor:pointer;transition:background .15s,border-color .15s,transform .12s;white-space:nowrap}
+.qcf-btn:hover{background:var(--c-wash);border-color:var(--c-bline)}
+.qcf-btn:active{transform:translateY(1px)}
+.qcf-btn.pri{background:var(--c-bfill);border-color:var(--c-bfill);color:#fff}.qcf-btn.pri:hover{background:var(--c-bfill2)}
+.qcf-btn.dng{color:var(--c-bad)}.qcf-btn.dng:hover{background:var(--c-badbg);border-color:var(--c-bad)}
+.qcf-btn.sm{height:32px;padding:0 11px;font-size:12.5px;border-radius:9px}
+.qcf-btn[disabled]{opacity:.5;cursor:not-allowed}
+.qcf-lk{border:0;background:none;color:var(--c-brand);font:inherit;font-size:12.5px;font-weight:650;cursor:pointer;padding:2px 0}
+.qcf-lk:hover{text-decoration:underline}
+.qcf-card{background:var(--c-card);border:1px solid var(--c-line);border-radius:16px;box-shadow:var(--c-sh);margin-bottom:18px;overflow:hidden}
+.qcf-card>header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--c-line2)}
+.qcf-card>header h3{margin:0;font-size:14.5px;font-weight:700;letter-spacing:-.01em}
+.qcf-card>header small{color:var(--c-mut);font-size:12.5px;font-weight:500}
+.qcf-card>header .sp{flex:1}
+.qcf-bd{padding:6px 20px 8px}.qcf-bd.pad{padding:18px 20px}
+.qcf-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:10px 28px;align-items:center;padding:15px 0;border-bottom:1px solid var(--c-line2)}
+.qcf-row:last-child{border-bottom:0}
+.qcf-row.hit{animation:qcfHit 1.6s ease}
+@keyframes qcfHit{0%,60%{background:var(--c-soft);box-shadow:0 0 0 8px var(--c-soft)}100%{background:transparent;box-shadow:none}}
+.qcf-lb{font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qcf-ds{font-size:12.5px;color:var(--c-mut);margin-top:3px;line-height:1.45}
+.qcf-in,.qcf-sel,.qcf-ta{width:100%;border:1px solid var(--c-line);background:var(--c-card);color:var(--c-ink);border-radius:10px;font:inherit;font-size:13.5px;padding:0 12px;height:38px;outline:0;transition:border-color .15s,box-shadow .15s}
+.qcf-ta{height:auto;min-height:120px;padding:10px 12px;resize:vertical;line-height:1.55}
+.qcf-in:focus,.qcf-sel:focus,.qcf-ta:focus{border-color:var(--c-brand);box-shadow:0 0 0 3px var(--c-soft)}
+.qcf-in.num{max-width:120px}
+.qcf-un{display:flex;align-items:center;gap:8px}.qcf-un span{font-size:12.5px;color:var(--c-mut);font-weight:600}
+.qcf-col{display:flex;align-items:center;gap:10px}.qcf-col input[type=color]{width:42px;height:38px;border:1px solid var(--c-line);border-radius:10px;background:var(--c-card);padding:3px;cursor:pointer}
+.qcf-ch{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;letter-spacing:.02em;padding:2px 8px;border-radius:99px;background:var(--c-line2);color:var(--c-mut);white-space:nowrap}
+.qcf-ch.ok{background:var(--c-okbg);color:var(--c-ok)}.qcf-ch.warn{background:var(--c-warnbg);color:var(--c-warn)}.qcf-ch.bad{background:var(--c-badbg);color:var(--c-bad)}.qcf-ch.br{background:var(--c-soft);color:var(--c-brand)}
+.qcf-tg{position:relative;display:inline-block;width:40px;height:23px;flex:none}
+.qcf-tg input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;z-index:1}
+.qcf-tg span{position:absolute;inset:0;border-radius:99px;background:#C5CDDC;transition:background .18s}
+.qcf-tg span::after{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s cubic-bezier(.22,1,.36,1)}
+html.qs-dark .qcf-tg span{background:#3a4458}
+.qcf-tg input:checked+span{background:var(--c-bfill)}.qcf-tg input:checked+span::after{transform:translateX(17px)}
+.qcf-tg input:focus-visible+span{outline:2px solid var(--c-brand);outline-offset:2px}
+.qcf-tg input:disabled{cursor:not-allowed}.qcf-tg input:disabled+span{opacity:.5}
+.qcf-seg{display:inline-flex;border:1px solid var(--c-line);border-radius:11px;padding:3px;background:var(--c-wash);gap:2px;flex-wrap:wrap;margin-bottom:16px}
+.qcf-seg button{border:0;background:none;font:inherit;font-size:12.5px;font-weight:650;color:var(--c-mut);padding:7px 13px;border-radius:8px;cursor:pointer}
+.qcf-seg button.on{background:var(--c-card);color:var(--c-ink);box-shadow:0 1px 3px rgba(14,26,51,.12)}
+html.qs-dark .qcf-seg button.on{background:#232C3D}
+.qcf-bar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);z-index:60;display:flex;align-items:center;gap:12px;background:#0E1A33;color:#fff;border-radius:16px;padding:10px 12px 10px 18px;box-shadow:0 18px 50px -12px rgba(5,12,30,.6);max-width:calc(100vw - 24px);transition:transform .32s cubic-bezier(.22,1,.36,1)}
+html.qs-dark .qcf-bar{background:#232C3D;border:1px solid #33405a}
+.qcf-bar.on{transform:translate(-50%,0)}
+.qcf-bar b{font-size:13px;font-weight:650;white-space:nowrap}
+.qcf-bar input{height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:12.5px;padding:0 10px;width:190px;outline:0}
+.qcf-bar input::placeholder{color:rgba(255,255,255,.55)}
+.qcf-bar .qcf-btn{background:transparent;border-color:rgba(255,255,255,.22);color:#fff;height:34px}.qcf-bar .qcf-btn:hover{background:rgba(255,255,255,.1)}
+.qcf-bar .qcf-btn.pri{background:#4C7DFF;border-color:#4C7DFF}.qcf-bar .qcf-btn.pri:hover{background:#6690FF}
+.qcf-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.qcf-tbl th{position:sticky;top:0;background:var(--c-wash);text-align:left;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--c-mut);padding:10px 14px;border-bottom:1px solid var(--c-line);white-space:nowrap;z-index:2}
+.qcf-tbl td{padding:12px 14px;border-bottom:1px solid var(--c-line2);vertical-align:middle}
+.qcf-tbl tr:last-child td{border-bottom:0}
+.qcf-tbl tbody tr:hover td{background:var(--c-wash)}
+.qcf-tw{overflow:auto;max-width:100%}
+.qcf-who{display:flex;align-items:center;gap:11px;min-width:0}
+.qcf-av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#3563E9,#1F47B8);color:#fff;font-size:12px;font-weight:700;overflow:hidden}
+.qcf-av img{width:100%;height:100%;object-fit:cover}.qcf-av.lg{width:44px;height:44px;font-size:14px}.qcf-av.sm{width:26px;height:26px;font-size:10px}
+.qcf-who b{display:block;font-size:13.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qcf-who small{display:block;font-size:12px;color:var(--c-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qcf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.qcf-tile{background:var(--c-card);border:1px solid var(--c-line);border-radius:16px;padding:18px;box-shadow:var(--c-sh);display:flex;flex-direction:column;gap:12px;min-width:0}
+.qcf-tile h4{margin:0;font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qcf-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.qcf-kpi{background:var(--c-card);border:1px solid var(--c-line);border-radius:14px;padding:14px 16px;box-shadow:var(--c-sh)}
+.qcf-kpi b{display:block;font-size:26px;letter-spacing:-.03em;font-weight:700;line-height:1.1}.qcf-kpi span{font-size:12px;color:var(--c-mut);font-weight:600}
+.qcf-empty{display:grid;place-items:center;text-align:center;gap:6px;padding:38px 20px;color:var(--c-mut);font-size:13.5px}
+.qcf-empty i{font-size:26px;opacity:.5;margin-bottom:6px}.qcf-empty b{color:var(--c-ink);font-size:14.5px}
+.qcf-al{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:14px;border:1px solid var(--c-warnln);background:var(--c-warnbg);margin-bottom:18px}
+.qcf-al>i{margin-top:3px;color:var(--c-warn)}.qcf-al b{display:block;font-size:13.5px;color:var(--c-warn)}.qcf-al span{font-size:12.5px;color:var(--c-ink2)}
+.qcf-al .qcf-act{margin-left:auto}
+.qcf-al.inf{background:var(--c-soft);border-color:var(--c-bline)}.qcf-al.inf>i,.qcf-al.inf b{color:var(--c-brand)}
+.qcf-tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--c-line)}
+.qcf-tl li{position:relative;padding:0 0 14px 16px;font-size:13px}.qcf-tl li::before{content:"";position:absolute;left:-21px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--c-card);border:2px solid var(--c-brand)}
+.qcf-tl small{display:block;color:var(--c-mut);font-size:12px;margin-top:2px}
+.qcf-lg{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 16px;padding:13px 20px;border-bottom:1px solid var(--c-line2);font-size:13px}
+.qcf-lg:last-child{border-bottom:0}.qcf-lg time{color:var(--c-mut);font-size:12px;font-variant-numeric:tabular-nums}
+.qcf-lg .df{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px}
+.qcf-lg code{font:500 11.5px/1.4 ui-monospace,Menlo,monospace;background:var(--c-wash);border:1px solid var(--c-line2);border-radius:6px;padding:2px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+.qcf-mx td.k{position:sticky;left:0;background:var(--c-card);z-index:1;min-width:260px;max-width:300px}
+.qcf-mx tbody tr:hover td.k{background:var(--c-wash)}
+.qcf-mx th.r,.qcf-mx td.r{text-align:center;min-width:112px}
+.qcf-mx tr.m td{background:var(--c-wash);font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--c-ink2);cursor:pointer}
+.qcf-mx tr.g td{font-weight:650;color:var(--c-ink2)}
+.qcf-mx td.k small{display:block;color:var(--c-mut);font-weight:500;font-size:11.5px}
+.qcf-mx td.k.i{padding-left:30px}
+.qcf-fl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.qcf-fl .qcf-in,.qcf-fl .qcf-sel{width:auto;min-width:170px}
+.qcf-ov{position:fixed;inset:0;z-index:90;background:rgba(10,18,36,.48);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity .2s}
+.qcf-ov.on{opacity:1}
+.qcf-md{width:min(640px,100%);max-height:min(88vh,760px);display:flex;flex-direction:column;background:var(--c-card);border:1px solid var(--c-line);border-radius:20px;box-shadow:0 30px 80px -20px rgba(5,12,30,.5);transform:translateY(12px) scale(.985);transition:transform .28s cubic-bezier(.22,1,.36,1)}
+.qcf-ov.on .qcf-md{transform:none}
+.qcf-md>header{display:flex;align-items:flex-start;gap:14px;padding:20px 22px 14px}.qcf-md>header h3{margin:0;font-size:18px;letter-spacing:-.02em}.qcf-md>header small{display:block;color:var(--c-mut);font-size:12.5px;margin-top:3px}
+.qcf-md>header .qcf-x{margin-left:auto;border:1px solid var(--c-line);background:var(--c-card);color:var(--c-mut);width:34px;height:34px;border-radius:50%;cursor:pointer;flex:none}
+.qcf-mb{padding:4px 22px 18px;overflow:auto;flex:1;min-height:0}
+.qcf-md>footer{display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:14px 22px;border-top:1px solid var(--c-line2)}
+.qcf-st{display:flex;gap:18px;padding:0 22px 12px;font-size:12.5px;font-weight:650;color:var(--c-mut)}
+.qcf-st span{display:flex;align-items:center;gap:8px}.qcf-st i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--c-line2)}
+.qcf-st .on{color:var(--c-ink)}.qcf-st .on i{background:var(--c-bfill);color:#fff}
+.qcf-fd{margin:14px 0}.qcf-fd>label:not(.qcf-ck){display:block;font-size:12.5px;font-weight:650;margin-bottom:6px;color:var(--c-ink2)}
+.qcf-ck{display:flex;gap:11px;align-items:flex-start;padding:11px 12px;border-radius:12px;border:1px solid var(--c-line2);margin-bottom:8px;cursor:pointer;font-size:13px}
+.qcf-ck:hover{background:var(--c-wash)}.qcf-ck input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--c-bfill);cursor:pointer}.qcf-ck>span{min-width:0}.qcf-ck small{display:block;color:var(--c-mut);font-size:12px}
+.qcf-sm{background:var(--c-soft);border:1px solid var(--c-bline);color:var(--c-ink2);border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.55;margin-top:12px}
+.qcf-sm b{color:var(--c-brand)}
+.qcf-sk{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--c-line2),var(--c-wash),var(--c-line2));background-size:200% 100%;animation:qcfSk 1.2s linear infinite;margin:14px 0}
+@keyframes qcfSk{to{background-position:-200% 0}}
+.qcf-dense .qcf-row{padding:9px 0}.qcf-dense .qcf-tbl td{padding:8px 14px}
+@media(max-width:900px){
+ #qcf{grid-template-columns:1fr}
+ .qcf-nav{position:static;height:auto;border-right:0;padding:16px 16px 40px}
+ #qcf[data-v="sec"] .qcf-nav{display:none}
+ #qcf[data-v="nav"] .qcf-main{display:none}
+ .qcf-main{padding:18px 16px 130px}.qcf-back{display:inline-flex}
+ .qcf-n{padding:13px 12px;font-size:14.5px;border-bottom:1px solid var(--c-line2);border-radius:0}.qcf-n.on::before{display:none}
+ .qcf-n.on{background:transparent;color:var(--c-ink2)}.qcf-n.on i{color:var(--c-mut)}
+ .qcf-n::after{content:"\203A";margin-left:auto;font-size:20px;color:var(--c-mut);font-weight:400}.qcf-n b+*::after{display:none}
+ .qcf-n b{margin-left:auto}.qcf-n b~*{}
+}
+@media(max-width:640px){
+ .qcf-row{grid-template-columns:1fr}.qcf-in.num{max-width:none}
+ .qcf-lg{grid-template-columns:1fr}
+ .qcf-hd h2{font-size:21px}
+ .qcf-bar{left:12px;right:12px;transform:translateY(140%);bottom:14px;flex-wrap:wrap;border-radius:16px}.qcf-bar.on{transform:none}.qcf-bar input{flex:1;min-width:0;width:auto}
+ .qcf-ov{align-items:flex-end;padding:0}.qcf-md{width:100%;max-height:92vh;border-radius:22px 22px 0 0;transform:translateY(30px)}
+ .qcf-mb{padding:4px 16px 16px}.qcf-md>header,.qcf-md>footer,.qcf-st{padding-left:16px;padding-right:16px}
+ .qcf-main .qcf-card>header{flex-wrap:wrap}
+ .qcf-grid{grid-template-columns:1fr}
+ .qcf-md>footer{flex-wrap:wrap}.qcf-md>footer .qcf-btn{flex:1 1 auto;justify-content:center;margin-right:0!important}
+}
+</style>
+<script id="qcf-js">
+/* ═══ Configuración v2 · núcleo ═══ */
+(function(){
+'use strict';
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>Array.from((r||document).querySelectorAll(s));
+const ic=n=>'<i class="fas fa-'+n+'" aria-hidden="true"></i>';
+const OWNERS=()=>(typeof QA_CONFIG_EMAILS!=='undefined'?QA_CONFIG_EMAILS:['adminbolcas@qualisig.co']);
+const OFI={foca:{c:'FOCA',nombre:'FUNDACION OFTALMOLOGICA DEL CARIBE',logo:'https://i.imgur.com/gkAallJ.png',oficial:true},viu:{c:'VIU',nombre:'VIU CLINICA OFTALMOLOGICA INTERNACIONAL',logo:'https://i.imgur.com/IitwgHx.png',oficial:true}};
+const D={org:{},parametros:{},cargos:{},roles:{},modulos:{},legal:{},notif:{},relevos:{},inst:{}};
+const S={sec:'inicio',q:'',inst:'',form:null,mob:'nav',tab:{},booted:false,mounted:false,open:{}};
+const QCF=window.QCF={D,S,esc,$,$$,ic};
+const fmtD=(t,full)=>{if(!t)return '—';const d=new Date(t);const m=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()];return d.getDate()+' '+m+' '+d.getFullYear()+(full?' · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'');};
+QCF.fmtD=fmtD;
+const toast=(m,t)=>{try{showToast(m,t||'success')}catch(e){}};
+const ask=(a,b,c,d)=>(typeof qsConfirm==='function'?qsConfirm(a,b,c,d):Promise.resolve(confirm(a+'\n'+b)));
+QCF.toast=toast;QCF.ask=ask;
+const uidMe=()=>QA&&QA.me?QA.me.uid:null;
+const meName=()=>{const p=(QA.perfiles||{})[uidMe()]||{};return p.nombre||(QA.me&&QA.me.email)||'Administrador';};
+const isAdmin=()=>!!(QA&&(QA.isAdmin||QA.configOnly));
+QCF.isAdmin=isAdmin;
+const kk=k=>String(k).replace(/\./g,'_');const dk=k=>String(k).replace(/_/g,'.');
+QCF.kk=kk;
+/* ── instituciones ── */
+function insts(){const o={};Object.keys(OFI).forEach(k=>{o[k]=Object.assign({id:k},OFI[k],((D.inst||{})[k]||{}))});Object.keys(D.inst||{}).forEach(k=>{if(OFI[k])return;const x=D.inst[k]||{};o[k]={id:k,c:String(x.c||k).toUpperCase(),nombre:x.nombre||x.c||k,logo:x.logo||'',oficial:false,archivada:!!x.archivada};});return o;}
+QCF.insts=insts;
+/* ── personas ── */
+function people(){const ids=new Set([...Object.keys(QA.perfiles||{}),...Object.keys(QA.acceso||{})]);return [...ids].map(u=>{const p=(QA.perfiles||{})[u]||{},a=(QA.acceso||{})[u]||{};return{uid:u,nombre:p.nombre||(p.email?p.email.split('@')[0]:'Usuario'),email:p.email||'',cargo:p.cargo||'',foto:p.avatarUrl||p.foto||'',activo:a.activo!==false,admin:!!a.admin,rol:a.rol||'',acc:a};}).filter(x=>!OWNERS().includes(String(x.email).toLowerCase())).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));}
+QCF.people=people;
+const ini=n=>{const p=String(n||'?').trim().split(/\s+/);return((p[0]||'')[0]+((p[1]||'')[0]||'')).toUpperCase()||'?';};
+const av=(u,c)=>'<span class="qcf-av '+(c||'')+'">'+(u&&u.foto?'<img src="'+esc(u.foto)+'" alt="">':esc(ini(u&&u.nombre)))+'</span>';
+QCF.av=av;QCF.ini=ini;
+/* ── esquema de parámetros ── */
+const SCHEMA={
+ org:{title:'Empresa',fields:[
+  {k:'razonSocial',t:'text',l:'Razón social',d:'Nombre legal de la organización. Se usa como referencia en documentos e informes.',ref:1,ph:'Ej. Fundación Oftalmológica del Caribe'},
+  {k:'nit',t:'text',l:'NIT',d:'Número de identificación tributaria, con dígito de verificación.',ref:1,ph:'900.000.000-0'},
+  {k:'logo',t:'url',l:'Logo institucional',d:'Dirección (URL) de una imagen cuadrada o apaisada, PNG o SVG.',ref:1,ph:'https://…'},
+  {k:'colorMarca',t:'color',l:'Color de marca',d:'Cambia el color principal de botones y enlaces en toda la aplicación. Si lo dejas vacío se usa el azul de Qualisig.',def:'',nullable:1},
+  {k:'idioma',t:'sel',l:'Idioma',d:'Idioma de la interfaz.',ref:1,def:'es',o:[['es','Español'],['en','English (próximamente)']]},
+  {k:'zona',t:'sel',l:'Zona horaria',d:'Se usa para fechas de vencimiento y recordatorios.',ref:1,def:'America/Bogota',o:[['America/Bogota','Colombia (UTC−5)'],['America/Mexico_City','México (UTC−6)'],['America/Lima','Perú (UTC−5)'],['America/Santiago','Chile'],['America/Argentina/Buenos_Aires','Argentina'],['Europe/Madrid','España']]},
+  {k:'fecha',t:'sel',l:'Formato de fecha',d:'Cómo se escriben las fechas en informes y documentos.',ref:1,def:'dd/mm/aaaa',o:[['dd/mm/aaaa','31/12/2026'],['aaaa-mm-dd','2026-12-31'],['d mmm aaaa','31 dic 2026']]},
+  {k:'anioFiscal',t:'sel',l:'Inicio del año de gestión',d:'Mes en que empieza el período de gestión de calidad.',ref:1,def:'1',o:['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map((m,i)=>[String(i+1),m])}]},
+ seguridad:{title:'Políticas de acceso',fields:[
+  {k:'inactividadMin',t:'num',l:'Cierre de sesión por inactividad',d:'Minutos sin actividad antes de cerrar la sesión. Un minuto antes se avisa a la persona. 0 = desactivado.',def:0,min:0,max:720,u:'minutos'},
+  {k:'dominios',t:'text',l:'Dominios de correo permitidos',d:'Separados por coma (ej. foca.co, viu.co). Quien tenga otro dominio no podrá entrar. Vacío = cualquier dominio. El propietario no se ve afectado.',def:'',ph:'foca.co, viu.co',nullable:1}]},
+ indicadores:{title:'Indicadores',inst:1,fields:[
+  {k:'semMin',t:'num',l:'Semáforo · mínimo aceptable',d:'Por debajo de este porcentaje el indicador queda en rojo. Cada indicador puede traer su propia meta.',def:95,min:0,max:200,u:'%'},
+  {k:'semNom',t:'num',l:'Semáforo · meta nominal',d:'Desde este porcentaje el indicador queda en verde.',def:97,min:0,max:200,u:'%'},
+  {k:'semMax',t:'num',l:'Semáforo · meta superior',d:'Desde este porcentaje el indicador queda en azul (supera la meta).',def:100,min:0,max:200,u:'%'},
+  {k:'cargoAprobador',t:'cargo',l:'Cargo que aprueba los informes',d:'Las personas con este cargo ven todos los indicadores, aprueban informes y salen como firma en los PDF. También se puede dar a un rol.',def:'Directora de Calidad'}]}
+};
+QCF.SCHEMA=SCHEMA;
+function getRaw(sec,f,inst){const P=(D.parametros||{})[sec]||{};if(inst&&P._i&&P._i[inst]&&P._i[inst][f]!==undefined)return {v:P._i[inst][f],src:'inst'};if(P[f]!==undefined)return {v:P[f],src:'org'};return null;}
+QCF.src=(sec,f,inst)=>{const r=getRaw(sec,f,inst);return r?r.src:'def';};
+QCF.get=function(path,inst){const [sec,f]=path.split('.');const F=((SCHEMA[sec]||{}).fields||[]).find(x=>x.k===f)||{};const r=getRaw(sec,f,inst);return r?r.v:(F.def===undefined?'':F.def);};
+QCF.getD=function(path){const [sec,f]=path.split('.');const F=((SCHEMA[sec]||{}).fields||[]).find(x=>x.k===f)||{};return F.def===undefined?'':F.def;};
+/* ── bitácora ── */
+const short=v=>{let s=v===undefined?'':(typeof v==='string'?v:JSON.stringify(v));return s.length>500?s.slice(0,497)+'…':s;};
+QCF.log=function(sec,ruta,antes,despues,motivo,extra){try{const r=Object.assign({t:Date.now(),uid:uidMe()||'',nombre:meName(),email:(QA.me&&QA.me.email)||'',sec:sec,ruta:ruta,antes:short(antes),despues:short(despues),motivo:motivo||''},extra||{});return db.ref('config_bitacora').push(r).catch(()=>{});}catch(e){return Promise.resolve();}};
+/* ── escritura de parámetros ── */
+QCF.saveParams=async function(sec,changes,inst,motivo){const base='config/parametros/'+sec+(inst?'/_i/'+inst:'');const upd={},logs=[];Object.keys(changes).forEach(f=>{const nv=changes[f];const old=getRaw(sec,f,inst);const oldv=old&&(!inst||old.src==='inst')?old.v:null;upd[base+'/'+f]=(nv===null||nv===undefined||nv==='')&&((SCHEMA[sec].fields.find(x=>x.k===f)||{}).nullable||nv===null)?null:nv;logs.push([f,oldv,upd[base+'/'+f]]);});await db.ref().update(upd);logs.forEach(l=>QCF.log(sec,(inst?'['+inst+'] ':'')+SCHEMA[sec].title+' · '+(SCHEMA[sec].fields.find(x=>x.k===l[0])||{}).l,l[1],l[2]===null?'(restablecido)':l[2],motivo));};
+/* ── escuchas ── */
+const PATHS=['org','parametros','cargos','roles','modulos','legal','notif','relevos'];
+QCF.boot=function(){if(S.booted)return;S.booted=true;PATHS.forEach(p=>{db.ref('config/'+p).on('value',s=>{D[p]=s.val()||{};onData(p);},()=>{});});db.ref('gdoc/instituciones').on('value',s=>{D.inst=s.val()||{};onData('inst');},()=>{});};
+const hooks=[];QCF.onData=f=>hooks.push(f);
+let rT=null;
+function onData(p){hooks.forEach(f=>{try{f(p)}catch(e){console.warn('QCF',e)}});if(S.mounted&&!S.form&&!S.noRefresh){clearTimeout(rT);rT=setTimeout(()=>{if(S.mounted&&!S.form&&!document.querySelector('.qcf-ov'))QCF.paint(true);},120);}}
+/* ── efectos de la configuración ── */
+function applyBrand(){const c=QCF.get('org.colorMarca');let st=$('#qcf-brand');if(!c||!/^#[0-9a-f]{6}$/i.test(c)){if(st)st.remove();return;}if(!st){st=document.createElement('style');st.id='qcf-brand';document.head.appendChild(st);}const n=parseInt(c.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255,dk=x=>Math.max(0,Math.round(x*.82));const c2='#'+[dk(r),dk(g),dk(b)].map(x=>x.toString(16).padStart(2,'0')).join('');const soft='rgba('+r+','+g+','+b+',.10)';st.textContent='html:root,html.qs-dark:root{--q-brand:'+c+';--q-brand2:'+c2+';--blue:'+c+';--blue2:'+c2+';--q-soft:'+soft+'}';}
+function applyModules(){const M=D.modulos||{};const tabs=typeof QA_TREE!=='undefined'?QA_TREE.filter(m=>m.tab):[];tabs.forEach(m=>{const el=document.getElementById(m.tab);if(!el)return;const c=M[m.k]||{};el.classList.toggle('qcf-off',c.visible===false);if(!el.dataset.qcfL){const sp=$('span',el);if(sp)el.dataset.qcfL=sp.textContent;}const sp=$('span',el);if(sp){const want=(c.nombre&&String(c.nombre).trim())||el.dataset.qcfL||sp.textContent;if(sp.textContent!==want)sp.textContent=want;}if(c.orden!==undefined&&c.orden!==null)el.style.order=String(c.orden);else el.style.order='';});let st=$('#qcf-off-css');if(!st){st=document.createElement('style');st.id='qcf-off-css';st.textContent='.nav-tab.qcf-off,html body .qs-nav .nav-tab.qcf-off,html body #main-nav-tabs .nav-tab.qcf-off{display:none!important}';document.head.appendChild(st);}}
+QCF.onData(p=>{if(p==='parametros')applyBrand();if(p==='modulos')applyModules();});
+/* ── cierre por inactividad ── */
+(function(){let t=null,w=null,last=Date.now(),warn=null;function reset(){last=Date.now();if(warn){warn.remove();warn=null;}}['click','keydown','pointermove','touchstart','scroll'].forEach(e=>document.addEventListener(e,()=>{if(!warn)last=Date.now();},{passive:true}));
+function tick(){const m=Number(QCF.get('seguridad.inactividadMin'))||0;if(!m||!QA.me||QA.configOnly&&false){if(warn){warn.remove();warn=null;}return;}const left=m*60000-(Date.now()-last);if(left<=0){if(warn){warn.remove();warn=null;}last=Date.now();toast('Se cerró la sesión por inactividad.','info');try{auth.signOut();}catch(e){}return;}if(left<=60000&&!warn){warn=document.createElement('div');warn.className='qcf-scope qcf-idle';warn.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#0E1A33;color:#fff;border-radius:14px;padding:12px 16px;font:600 13px Geist,system-ui;display:flex;gap:12px;align-items:center;box-shadow:0 18px 50px -12px rgba(5,12,30,.6)';warn.innerHTML='Tu sesión se cerrará en un minuto por inactividad. <button style="border:0;border-radius:9px;background:#4C7DFF;color:#fff;font:700 12.5px Geist,system-ui;padding:7px 12px;cursor:pointer">Seguir aquí</button>';warn.querySelector('button').onclick=reset;document.body.appendChild(warn);}}
+setInterval(tick,5000);QCF._idleReset=reset;})();
+/* ── restricción de dominios ── */
+QCF.domCheck=function(){const u=QA&&QA.me;if(!u||QA.configOnly)return;const raw=String(QCF.get('seguridad.dominios')||'').toLowerCase().split(/[,;\s]+/).filter(Boolean);if(!raw.length)return;const dom=String(u.email||'').toLowerCase().split('@')[1]||'';if(!raw.includes(dom)){toast('Su correo no pertenece a un dominio autorizado.','error');setTimeout(()=>{try{auth.signOut()}catch(e){}},1600);}};
+QCF.onData(p=>{if(p==='parametros')QCF.domCheck();});
+})();
+
+/* ═══ Configuración v2 · estructura (shell, formularios, búsqueda) ═══ */
+(function(){
+'use strict';
+const {D,S,esc,$,$$,ic,toast,ask,av,isAdmin,SCHEMA}=QCF;
+const SEC=[];QCF.SEC=SEC;
+const GROUPS=['','Organización','Personas y estructura','Accesos y seguridad','Sistema de calidad','Módulos y canales','Datos y trazabilidad','Apariencia'];
+QCF.reg=function(o){SEC.push(o);};
+/* ── mi acceso (rol y capacidades) ── */
+let myAcc={};
+QCF.onData(()=>{});
+QCF.hasCap=function(cap){const r=D.roles&&D.roles[myAcc.rol];if(r&&r.caps&&r.caps[cap])return true;if(cap==='indDireccion'){const p=(typeof _allPerfiles!=='undefined'&&QA.me&&_allPerfiles[QA.me.uid])||{};return !!p.cargo&&p.cargo===QCF.get('indicadores.cargoAprobador');}return false;};
+const _boot=QCF.boot;QCF.boot=function(){_boot();if(QA.me&&!QCF._acc){QCF._acc=true;db.ref('config/acceso/usuarios/'+QA.me.uid).on('value',s=>{myAcc=s.val()||{};});}};
+/* cargo aprobador → constante existente */
+QCF.onData(p=>{if(p==='parametros'&&typeof IND_CARGO_DIRECTORA!=='undefined'){try{IND_CARGO_DIRECTORA=QCF.get('indicadores.cargoAprobador')||'Directora de Calidad';}catch(e){}}});
+/* catálogo de cargos → selectores existentes */
+function cargoList(){const c=D.cargos||{};const n=Object.keys(c).filter(k=>!c[k].archivado).sort((a,b)=>(c[a].orden||0)-(c[b].orden||0)||String(c[a].nombre).localeCompare(String(c[b].nombre),'es')).map(k=>c[k].nombre);return n;}
+QCF.cargoNames=cargoList;
+QCF.onData(p=>{if(p!=='cargos')return;const L=cargoList();if(!L.length)return;try{if(typeof QA_CARGOS!=='undefined'){QA_CARGOS.length=0;L.forEach(x=>QA_CARGOS.push(x));}const s=document.getElementById('pf-cargo');if(s){const cur=s.value;s.innerHTML=L.concat(cur&&!L.includes(cur)?[cur]:[]).map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');s.value=cur;}}catch(e){}});
+/* ── bitácora de último cambio por campo ── */
+/* ── guardia de cambios sin guardar ── */
+QCF.dirty=function(){return !!(S.form&&S.form.n>0);};
+QCF.guard=async function(){if(!QCF.dirty())return true;const ok=await ask('Hay cambios sin guardar','Si sales ahora se descartarán. ¿Quieres descartarlos?','Descartar cambios',true);if(ok)QCF.clearForm();return ok;};
+QCF.clearForm=function(){S.form=null;bar(0);};
+window.addEventListener('beforeunload',e=>{if(QCF.dirty()){e.preventDefault();e.returnValue='';}});
+function bar(n,save,discard,opts){let b=$('#qcf-bar');if(!b){b=document.createElement('div');b.id='qcf-bar';b.className='qcf-scope qcf-bar';b.setAttribute('role','status');document.body.appendChild(b);}opts=opts||{};if(!n){b.classList.remove('on');return;}b.innerHTML='<b>'+n+(n===1?' cambio sin guardar':' cambios sin guardar')+'</b>'+(opts.motivo===false?'':'<input id="qcf-mot" placeholder="Motivo (opcional)" aria-label="Motivo del cambio" maxlength="140">')+'<button type="button" class="qcf-btn" data-a="bar-d">Descartar</button><button type="button" class="qcf-btn pri" data-a="bar-s"'+(opts.bad?' disabled':'')+'>Guardar</button>';b.classList.add('on');b._s=save;b._d=discard;}
+QCF.bar=bar;
+document.addEventListener('click',async e=>{const b=e.target.closest('#qcf-bar [data-a]');if(!b)return;const bb=$('#qcf-bar');if(b.dataset.a==='bar-d'){if(bb._d)await bb._d();else{QCF.clearForm();QCF.paint(true);}}else if(b.dataset.a==='bar-s'){b.disabled=true;const m=($('#qcf-mot')||{}).value||'';try{await bb._s(m);}catch(er){toast('No se pudo guardar: '+(/PERMISSION/i.test(er.code||er.message)?'faltan permisos en las reglas de Firebase.':er.message),'error');}b.disabled=false;}});
+/* ── formulario declarativo ── */
+function fieldBase(sec,F,inst){const r=QCF.get(sec+'.'+F.k,inst);return r;}
+function formCard(sec,opts){opts=opts||{};const SC=SCHEMA[sec];const inst=SC.inst?S.inst:'';
+ if(!S.form||S.form.sec!==sec||S.form.inst!==inst)S.form={sec,inst,vals:{},n:0,bad:{}};
+ const rows=SC.fields.filter(F=>!opts.only||opts.only.includes(F.k)).map(F=>{const cur=QCF.get(sec+'.'+F.k,inst);const src=QCF.src(sec,F.k,inst);const own=inst?src==='inst':src==='org';const v=S.form.vals[F.k]!==undefined?S.form.vals[F.k]:cur;
+  let ctl='';
+  if(F.t==='text'||F.t==='url')ctl='<input class="qcf-in" data-f="'+F.k+'" type="'+(F.t==='url'?'url':'text')+'" value="'+esc(v)+'" placeholder="'+esc(F.ph||'')+'" autocomplete="off">';
+  else if(F.t==='num')ctl='<div class="qcf-un"><input class="qcf-in num" data-f="'+F.k+'" type="number" inputmode="decimal" min="'+F.min+'" max="'+F.max+'" value="'+esc(v)+'">'+(F.u?'<span>'+esc(F.u)+'</span>':'')+'</div>';
+  else if(F.t==='sel')ctl='<select class="qcf-sel" data-f="'+F.k+'">'+F.o.map(o=>'<option value="'+esc(o[0])+'"'+(String(o[0])===String(v)?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>';
+  else if(F.t==='cargo'){const L=QCF.cargoNames();if(v&&!L.includes(v))L.unshift(v);if(!L.length)L.push(F.def);ctl='<select class="qcf-sel" data-f="'+F.k+'">'+L.map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';}
+  else if(F.t==='color')ctl='<div class="qcf-col"><input type="color" data-f="'+F.k+'" value="'+esc(v||'#1F47B8')+'" aria-label="'+esc(F.l)+'"><span class="qcf-ch'+(v?' br':'')+'">'+(v?esc(String(v).toUpperCase()):'Azul Qualisig')+'</span></div>';
+  const chips=(F.ref?'<span class="qcf-ch" title="Se guarda y queda disponible para informes y plantillas; todavía no cambia pantallas por sí solo.">Referencia</span>':'')+(inst?'<span class="qcf-ch'+(own?' br':'')+'">'+(own?'Personalizado':'Heredado')+'</span>':'')+(S.form.vals[F.k]!==undefined?'<span class="qcf-ch warn">Modificado</span>':'');
+  const def=F.def!==undefined&&F.def!==''?'<span> · Predeterminado: '+esc(F.t==='sel'?((F.o.find(o=>String(o[0])===String(F.def))||[])[1]||F.def):F.def)+(F.u?' '+esc(F.u):'')+'</span>':'';
+  return '<div class="qcf-row" data-row="'+sec+'.'+F.k+'"><div><div class="qcf-lb">'+esc(F.l)+chips+'</div><div class="qcf-ds">'+esc(F.d)+def+(own?' · <button type="button" class="qcf-lk" data-a="f-reset" data-f="'+F.k+'">Restablecer</button>':'')+'</div><div class="qcf-ds" data-err="'+F.k+'" style="color:var(--c-bad)"></div></div><div>'+ctl+'</div></div>';}).join('');
+ return '<div class="qcf-card"><header><h3>'+esc(opts.title||SC.title)+'</h3><div class="sp"></div>'+(opts.noinst?'':'')+'</header><div class="qcf-bd">'+rows+'</div></div>';}
+QCF.formCard=formCard;
+function instBar(sec){const I=QCF.insts();return '<div class="qcf-seg" role="tablist" aria-label="Ámbito">'+'<button type="button" data-a="f-inst" data-i="" class="'+(!S.inst?'on':'')+'">Toda la organización</button>'+Object.keys(I).filter(k=>!I[k].archivada).map(k=>'<button type="button" data-a="f-inst" data-i="'+k+'" class="'+(S.inst===k?'on':'')+'">'+esc(I[k].c)+'</button>').join('')+'</div>';}
+QCF.instBar=instBar;
+function validate(sec,F,v){if(F.t==='num'){const n=Number(v);if(v===''||isNaN(n))return 'Escribe un número.';if(n<F.min||n>F.max)return 'Debe estar entre '+F.min+' y '+F.max+'.';}
+ if(sec==='indicadores'&&['semMin','semNom','semMax'].includes(F.k)){const g=k=>S.form.vals[k]!==undefined?Number(S.form.vals[k]):Number(QCF.get('indicadores.'+k,S.form.inst));const a=g('semMin'),b=g('semNom'),c=g('semMax');if(!(a<=b&&b<=c))return 'Debe cumplirse: mínimo ≤ nominal ≤ superior.';}
+ if(F.t==='url'&&v&&!/^https?:\/\//i.test(v))return 'Debe empezar por https://';
+ return '';}
+function onField(el){const sec=S.form&&S.form.sec;if(!sec)return;const F=SCHEMA[sec].fields.find(x=>x.k===el.dataset.f);let v=el.value;if(F.t==='num')v=v===''?'':Number(v);
+ const cur=QCF.get(sec+'.'+F.k,S.form.inst);if(String(v)===String(cur))delete S.form.vals[F.k];else S.form.vals[F.k]=v;
+ S.form.n=Object.keys(S.form.vals).length;S.form.bad={};SCHEMA[sec].fields.forEach(f=>{if(S.form.vals[f.k]!==undefined){const m=validate(sec,f,S.form.vals[f.k]);if(m)S.form.bad[f.k]=m;}});
+ $$('[data-err]').forEach(x=>{x.textContent=S.form.bad[x.dataset.err]||'';});$$('.qcf-in',$('#qcf-body')).forEach(i=>i.style.borderColor=S.form.bad[i.dataset.f]?'var(--c-bad)':'');
+ const chip=el.closest('.qcf-row').querySelector('.qcf-lb');if(chip&&!chip.querySelector('.qcf-ch.warn')&&S.form.vals[F.k]!==undefined)chip.insertAdjacentHTML('beforeend','<span class="qcf-ch warn">Modificado</span>');else if(chip&&S.form.vals[F.k]===undefined){const w=chip.querySelector('.qcf-ch.warn');if(w)w.remove();}
+ if(F.t==='color'){const ch=el.parentNode.querySelector('.qcf-ch');if(ch){ch.className='qcf-ch br';ch.textContent=String(v).toUpperCase();}}
+ bar(S.form.n,saveForm,()=>{QCF.clearForm();QCF.paint(true);},{bad:Object.keys(S.form.bad).length>0});}
+async function saveForm(motivo){const f=S.form;if(!f)return;if(Object.keys(f.bad).length)return;
+ if(f.sec==='seguridad'&&f.vals.dominios!==undefined){const L=String(f.vals.dominios).toLowerCase().split(/[,;\s]+/).filter(Boolean);if(L.length){const me=(QA.me.email||'').toLowerCase().split('@')[1];if(!QA.configOnly&&!L.includes(me)){toast('Incluye tu propio dominio ('+me+') para no quedarte fuera.','error');return;}const ok=await ask('Restringir dominios','Solo podrán entrar personas con correo de: '+L.join(', ')+'. El resto verá su sesión cerrada. ¿Continuar?','Aplicar restricción',true);if(!ok)return;}}
+ const ch={};Object.keys(f.vals).forEach(k=>{ch[k]=f.vals[k];});await QCF.saveParams(f.sec,ch,f.inst,motivo);S.form=null;bar(0);toast('Cambios guardados.');QCF.paint(true);}
+async function resetField(k){const sec=S.sec2||S.form&&S.form.sec;const SCn=SEC.find(s=>s.id===S.sec);const f=S.form;const secKey=(f&&f.sec)||(SCn&&SCn.form);const inst=SCHEMA[secKey].inst?S.inst:'';const ok=await ask('Restablecer valor','Se quitará el valor personalizado y volverá a '+(inst?'heredarse de la organización.':'su valor predeterminado.'),'Restablecer');if(!ok)return;await QCF.saveParams(secKey,{[k]:null},inst,'');if(S.form){delete S.form.vals[k];S.form.n=Object.keys(S.form.vals).length;if(!S.form.n)QCF.clearForm();}toast('Valor restablecido.');QCF.paint(true);}
+/* ── monta la pantalla ── */
+QCF.mount=function(){const sc=$('#screen-admin');if(!sc||S.mounted)return;if(!isAdmin()&&!(QA.me))return;sc.classList.add('qcf-on');
+ const tt=$('.qa-tt small',sc);if(tt)tt.textContent='Organización, personas, accesos y calidad';
+ let root=$('#qcf');if(!root){root=document.createElement('div');root.id='qcf';root.className='qcf-scope';root.dataset.v='nav';sc.insertBefore(root,$('.qa-wrap',sc));}
+ root.innerHTML='<nav class="qcf-nav" id="qcf-nav" aria-label="Secciones de configuración"></nav><main class="qcf-main" id="qcf-main"><div id="qcf-body"></div></main>';
+ S.mounted=true;QCF.boot();if(typeof qaLoad==='function')qaLoad();
+ if(window.matchMedia('(max-width:900px)').matches){S.mob='nav';}else S.mob='sec';
+ QCF.paint();wire(root);};
+function badge(id){if(id==='cargos'){const n=QCF._alerts?QCF._alerts.vacios+QCF._alerts.bajas:0;return n?'<b title="Requiere atención">'+n+'</b>':'';}if(id==='salud'){const n=QCF._health||0;return n?'<b>'+n+'</b>':'';}return '';}
+function paintNav(){const q=S.q.trim().toLowerCase();const nav=$('#qcf-nav');let h='<div class="qcf-sr"><i class="fas fa-search"></i><input id="qcf-q" type="search" placeholder="Buscar un ajuste…" aria-label="Buscar en configuración" autocomplete="off" value="'+esc(S.q)+'"><kbd>Ctrl K</kbd></div>';
+ if(q){const res=search(q);h+='<div class="qcf-g">Resultados</div>'+(res.length?res.map(r=>'<button type="button" class="qcf-n" data-a="go" data-s="'+r.sec+'"'+(r.field?' data-fld="'+r.field+'"':'')+'>'+ic(r.i)+'<span style="min-width:0"><span style="display:block">'+esc(r.t)+'</span><span style="display:block;font-size:11.5px;font-weight:500;color:var(--c-mut)">'+esc(r.sub)+'</span></span></button>').join(''):'<div class="qcf-empty" style="padding:20px 6px">Sin resultados para «'+esc(S.q)+'».</div>');}
+ else GROUPS.forEach((g,gi)=>{const L=SEC.filter(s=>s.g===g);if(!L.length)return;h+=(g?'<div class="qcf-g">'+esc(g)+'</div>':'')+L.map(s=>'<button type="button" class="qcf-n'+(s.id===S.sec?' on':'')+'" data-a="go" data-s="'+s.id+'" aria-current="'+(s.id===S.sec)+'">'+ic(s.i)+'<span>'+esc(s.t)+'</span>'+badge(s.id)+'</button>').join('');});
+ nav.innerHTML=h;const qi=$('#qcf-q');if(S.q&&document.activeElement!==qi&&S.focusQ){qi.focus();qi.setSelectionRange(S.q.length,S.q.length);}}
+function search(q){const out=[];const has=(s)=>String(s||'').toLowerCase().includes(q);SEC.forEach(s=>{if(has(s.t)||has(s.d)||(s.kw||'').toLowerCase().includes(q))out.push({sec:s.id,i:s.i,t:s.t,sub:s.g||'Inicio'});});
+ Object.keys(SCHEMA).forEach(k=>{const sc=SEC.find(s=>s.form===k);if(!sc)return;SCHEMA[k].fields.forEach(F=>{if(has(F.l)||has(F.d))out.push({sec:sc.id,field:k+'.'+F.k,i:'sliders',t:F.l,sub:sc.t});});});return out.slice(0,24);}
+QCF.paint=function(keep){const sec=SEC.find(s=>s.id===S.sec)||SEC[0];const root=$('#qcf');if(!root)return;root.dataset.v=S.mob;paintNav();
+ const body=$('#qcf-body');const y=keep?(document.body.scrollTop||window.scrollY):0;
+ body.innerHTML='<button type="button" class="qcf-back" data-a="back">'+ic('arrow-left')+' Configuración</button><div class="qcf-crumb">'+esc(sec.g||'Inicio')+'</div><div class="qcf-hd"><div><h2>'+esc(sec.t)+'</h2><p>'+esc(sec.d)+'</p></div><div class="qcf-act" id="qcf-ha"></div></div><div id="qcf-sec"></div>';
+ try{sec.r($('#qcf-sec'),sec);}catch(e){console.error('QCF sección',sec.id,e);$('#qcf-sec').innerHTML='<div class="qcf-empty"><i class="fas fa-triangle-exclamation"></i><b>No se pudo mostrar esta sección</b>'+esc(e.message)+'</div>';}
+ if(keep){document.body.scrollTop=y;window.scrollTo(0,y);}};
+QCF.go=async function(id,fld){if(id!==S.sec&&!(await QCF.guard()))return;S.sec=id;S.mob='sec';S.q='';if(S.sec!==id)S.form=null;QCF.paint();if(!fld){window.scrollTo(0,0);document.body.scrollTop=0;}if(fld){setTimeout(()=>{const r=$('[data-row="'+fld+'"]');if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.add('hit');}},80);}};
+function wire(root){
+ root.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a;
+  if(a==='go')QCF.go(t.dataset.s,t.dataset.fld);
+  else if(a==='back'){if(await QCF.guard()){S.mob='nav';QCF.paint();window.scrollTo(0,0);}}
+  else if(a==='f-inst'){if(await QCF.guard()){S.inst=t.dataset.i;QCF.paint(true);}}
+  else if(a==='f-reset')resetField(t.dataset.f);
+  else if(QCF.act[a])QCF.act[a](t,e);});
+ root.addEventListener('input',e=>{if(e.target.id==='qcf-q'){S.q=e.target.value;S.focusQ=true;paintNav();return;}if(e.target.dataset&&e.target.dataset.f&&S.form)onField(e.target);});
+ root.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.f&&S.form&&e.target.tagName==='SELECT')onField(e.target);if(QCF.chg)QCF.chg(e);});
+ document.addEventListener('keydown',e=>{if(!S.mounted||!$('#screen-admin.active'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();S.mob='nav';QCF.paint();const q=$('#qcf-q');if(q)q.focus();}if(e.key==='Escape'){const o=$('.qcf-ov.on');if(o&&o._close)o._close();}});}
+QCF.act={};
+/* modal genérico */
+QCF.modal=function(o){const ov=document.createElement('div');ov.className='qcf-scope qcf-ov';ov.innerHTML='<div class="qcf-md" role="dialog" aria-modal="true" aria-label="'+esc(o.title)+'"><header><div><h3>'+esc(o.title)+'</h3>'+(o.sub?'<small>'+esc(o.sub)+'</small>':'')+'</div><button type="button" class="qcf-x" aria-label="Cerrar" data-x>'+ic('xmark')+'</button></header><div id="qcf-md-st"></div><div class="qcf-mb"></div><footer></footer></div>';document.body.appendChild(ov);requestAnimationFrame(()=>ov.classList.add('on'));
+ const close=()=>{ov.classList.remove('on');setTimeout(()=>ov.remove(),220);};ov._close=close;ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-x]'))close();});return {ov,body:$('.qcf-mb',ov),foot:$('footer',ov),steps:$('#qcf-md-st',ov),close};};
+QCF.formKeys=()=>{};
+/* alias de secciones con formulario */
+QCF.simpleForm=function(secKey,extra){return function(el){el.innerHTML=(SCHEMA[secKey].inst?instBar(secKey):'')+'<div id="qcf-f"></div>'+(extra?'<div id="qcf-x"></div>':'');$('#qcf-f',el).innerHTML=formCard(secKey);if(extra)extra($('#qcf-x',el));};};
+})();
+
+/* ═══ Configuración v2 · secciones I (inicio, organización, personas) ═══ */
+(function(){
+'use strict';
+const {D,S,esc,$,$$,ic,toast,ask,av,isAdmin,SCHEMA,fmtD,reg}=QCF;
+const ESTR=['elaboracion','revision','aprobacion'];
+/* ── lectura de pendientes (documentos e indicadores) ── */
+let scanC=null,scanT=0;
+QCF.scan=async function(force){if(!force&&scanC&&Date.now()-scanT<20000)return scanC;const I=QCF.insts();const docs=[];
+ await Promise.all(Object.keys(I).map(async i=>{try{const s=(await db.ref('gdoc/inst/'+i+'/docs').once('value')).val()||{};Object.keys(s).forEach(id=>docs.push({i,id,d:s[id]}));}catch(e){}}));
+ let inds={};try{inds=(await db.ref('indicadores').once('value')).val()||{};}catch(e){}
+ scanC={docs,inds};scanT=Date.now();return scanC;};
+const ROLES=[['elaborador','Elaboración'],['revisor','Revisión'],['aprobador','Aprobación']];
+QCF.pend=function(sc,uid){const tr=[],pu=[];sc.docs.forEach(x=>{const d=x.d||{};if(d.estado==='obsoleto'||d.estado==='inactivo')return;const rs=ROLES.filter(r=>d[r[0]]&&d[r[0]].uid===uid).map(r=>r[1]);const act=d.actual===uid;const resp=d.resp&&d.resp.uid===uid;if(ESTR.includes(d.estado)){if(rs.length||act)tr.push({i:x.i,id:x.id,d,rs});}else if(d.estado==='publicado'){if(d.resp?resp:rs.length>0)pu.push({i:x.i,id:x.id,d,rs:['Responsable']});}});
+ const ind=Object.keys(sc.inds).filter(k=>sc.inds[k]&&sc.inds[k].asignadoUid===uid&&sc.inds[k].activo!==false).map(k=>({id:k,i:sc.inds[k]}));return{tr,pu,ind,total:tr.length+pu.length+ind.length};};
+/* alertas */
+QCF.alerts=async function(force){const sc=await QCF.scan(force);const P=QCF.people();const bajas=[];P.filter(p=>!p.activo).forEach(p=>{const x=QCF.pend(sc,p.uid);const cg=Object.keys(D.cargos||{}).filter(k=>!D.cargos[k].archivado&&D.cargos[k].tit&&D.cargos[k].tit[p.uid]);if(x.total||cg.length)bajas.push({p,x,cg});});
+ const vacios=Object.keys(D.cargos||{}).filter(k=>!D.cargos[k].archivado&&!Object.keys(D.cargos[k].tit||{}).length);QCF._alerts={bajas:bajas.length,vacios:vacios.length};QCF.badgeNav();return{bajas,vacios,sc};};
+QCF.badgeNav=function(){$$('#qcf-nav .qcf-n[data-s="cargos"] b').forEach(b=>b.remove());const n=(QCF._alerts?QCF._alerts.bajas+QCF._alerts.vacios:0);const bt=$('#qcf-nav .qcf-n[data-s="cargos"]');if(bt&&n)bt.insertAdjacentHTML('beforeend','<b title="Requiere atención">'+n+'</b>');};
+QCF.bajasHtml=function(A){if(!A.bajas.length)return '';return A.bajas.map(b=>'<div class="qcf-al"><i class="fas fa-user-clock"></i><div><b>Usuario inactivo con pendientes: '+esc(b.p.nombre)+'</b><span>'+[b.x.tr.length?b.x.tr.length+' en trámite':'',b.x.pu.length?b.x.pu.length+' publicados':'',b.x.ind.length?b.x.ind.length+' indicadores':'',b.cg.length?'titular de '+b.cg.map(k=>D.cargos[k].nombre).join(', '):''].filter(Boolean).join(' · ')+'. Haz el relevo para que nada quede sin responsable.</span></div><div class="qcf-act"><button type="button" class="qcf-btn sm pri" data-a="rv" data-u="'+b.p.uid+'">Hacer relevo</button></div></div>').join('');};
+/* ── bitácora ── */
+QCF.logs=async function(n){const s=await db.ref('config_bitacora').limitToLast(n||300).once('value');const L=[];s.forEach(c=>{L.push(Object.assign({k:c.key},c.val()));});return L.reverse();};
+/* ── INICIO ── */
+reg({id:'inicio',g:'',t:'Resumen',i:'gauge-high',d:'El estado de tu organización de un vistazo: lo que falta configurar, lo que requiere atención y lo último que cambió.',kw:'inicio resumen estado alertas',r:async function(el){
+ el.innerHTML='<div class="qcf-sk" style="width:60%"></div><div class="qcf-sk"></div><div class="qcf-sk" style="width:80%"></div>';
+ const P=QCF.people(),act=P.filter(p=>p.activo).length,adm=P.filter(p=>p.admin&&p.activo).length;
+ const [A,L]=await Promise.all([QCF.alerts(),QCF.logs(8).catch(()=>[])]);if(S.sec!=='inicio')return;
+ const o={razonSocial:QCF.get('org.razonSocial'),nit:QCF.get('org.nit')},rolesN=Object.keys(D.roles||{}).filter(k=>!D.roles[k].archivado).length,cargosN=Object.keys(D.cargos||{}).filter(k=>!D.cargos[k].archivado).length;
+ const chk=[
+  ['Datos de la empresa',!!(o.razonSocial&&o.nit),'org','Razón social y NIT'],
+  ['Instituciones',Object.keys(QCF.insts()).length>0,'instituciones',Object.keys(QCF.insts()).length+' definidas'],
+  ['Catálogo de cargos',cargosN>0,'cargos',cargosN?cargosN+' cargos':'Aún no hay cargos'],
+  ['Roles y permisos',rolesN>0,'roles',rolesN?rolesN+' roles propios':'Todas las personas tienen permisos individuales'],
+  ['Dos administradores como mínimo',adm>=2,'usuarios',adm+' administrador'+(adm===1?'':'es')],
+  ['Aviso de privacidad publicado',!!((D.legal||{}).privacidad&&D.legal.privacidad.texto),'legal','Ley 1581 de 2012']];
+ const done=chk.filter(x=>x[1]).length;QCF._health=chk.length-done;
+ el.innerHTML=QCF.bajasHtml(A)+(A.vacios.length?'<div class="qcf-al inf"><i class="fas fa-circle-info"></i><div><b>'+A.vacios.length+(A.vacios.length===1?' cargo sin titular':' cargos sin titular')+'</b><span>'+A.vacios.map(k=>esc(D.cargos[k].nombre)).join(', ')+'</span></div><div class="qcf-act"><button type="button" class="qcf-btn sm" data-a="go" data-s="cargos">Revisar cargos</button></div></div>':'')+
+ '<div class="qcf-kpis"><div class="qcf-kpi"><b>'+act+'</b><span>Personas activas</span></div><div class="qcf-kpi"><b>'+adm+'</b><span>Administradores</span></div><div class="qcf-kpi"><b>'+cargosN+'</b><span>Cargos</span></div><div class="qcf-kpi"><b>'+rolesN+'</b><span>Roles propios</span></div></div>'+
+ '<div class="qcf-grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))"><div class="qcf-card" style="margin:0"><header><h3>Puesta en marcha</h3><div class="sp"></div><span class="qcf-ch '+(done===chk.length?'ok':'warn')+'">'+done+' de '+chk.length+'</span></header><div class="qcf-bd">'+chk.map(c=>'<div class="qcf-row" style="grid-template-columns:auto 1fr auto;gap:12px;padding:11px 0"><span class="qcf-ch '+(c[1]?'ok':'warn')+'" style="width:22px;height:22px;justify-content:center;padding:0">'+(c[1]?'✓':'!')+'</span><div><div class="qcf-lb">'+esc(c[0])+'</div><div class="qcf-ds" style="margin:0">'+esc(c[3])+'</div></div><button type="button" class="qcf-lk" data-a="go" data-s="'+c[2]+'">'+(c[1]?'Ver':'Configurar')+'</button></div>').join('')+'</div></div>'+
+ '<div class="qcf-card" style="margin:0"><header><h3>Últimos cambios</h3><div class="sp"></div><button type="button" class="qcf-lk" data-a="go" data-s="bitacora">Ver todo</button></header>'+(L.length?'<div>'+L.slice(0,6).map(l=>'<div class="qcf-lg" style="grid-template-columns:1fr;padding:11px 20px"><div><b>'+esc(l.nombre||'—')+'</b> · '+esc(l.ruta||l.sec)+'</div><time>'+fmtD(l.t,1)+'</time></div>').join('')+'</div>':'<div class="qcf-empty"><i class="fas fa-clock-rotate-left"></i><b>Aún no hay cambios registrados</b>Cada ajuste que hagas quedará aquí.</div>')+'</div></div>';
+ }});
+/* ── EMPRESA ── */
+reg({id:'org',g:'Organización',t:'Empresa',i:'building',d:'Identidad de la organización. Estos datos se usan como referencia en documentos, informes y plantillas.',kw:'razón social nit logo color marca idioma zona horaria fecha año',form:'org',r:QCF.simpleForm('org')});
+/* ── INSTITUCIONES ── */
+reg({id:'instituciones',g:'Organización',t:'Instituciones y sedes',i:'hospital',d:'Las instituciones que gestiona Qualisig. Cada una tiene su propio catálogo documental y consecutivos.',kw:'sede institución foca viu agregar archivar logo',r:function(el){
+ const I=QCF.insts(),ks=Object.keys(I);$('#qcf-ha').innerHTML='<button type="button" class="qcf-btn pri" data-a="inst-new">'+ic('plus')+' Nueva institución</button>';
+ el.innerHTML='<div class="qcf-grid">'+ks.map(k=>{const x=I[k];return '<div class="qcf-tile" style="'+(x.archivada?'opacity:.6':'')+'"><div class="qcf-who">'+(x.logo?'<img src="'+esc(x.logo)+'" alt="" style="width:46px;height:46px;object-fit:contain;border-radius:10px;border:1px solid var(--c-line);background:#fff;padding:4px" onerror="this.style.display=\'none\'">':'<span class="qcf-av lg">'+esc(x.c.slice(0,2))+'</span>')+'<div style="min-width:0"><b style="font-size:15px;white-space:normal">'+esc(x.c)+'</b><small style="white-space:normal">'+esc(x.nombre)+'</small></div></div><div><span class="qcf-ch '+(x.oficial?'br':'')+'">'+(x.oficial?'Oficial':'Agregada')+'</span> '+(x.archivada?'<span class="qcf-ch warn">Archivada</span>':'<span class="qcf-ch ok">Activa</span>')+'</div><div class="qcf-act" style="margin-top:auto">'+(x.oficial?'<span class="qcf-ds" style="margin:0">Definida por el sistema.</span>':'<button type="button" class="qcf-btn sm" data-a="inst-ed" data-k="'+k+'">Editar</button><button type="button" class="qcf-btn sm" data-a="inst-ar" data-k="'+k+'">'+(x.archivada?'Reactivar':'Archivar')+'</button>')+'<button type="button" class="qcf-btn sm" data-a="go" data-s="docs">Catálogo documental</button></div></div>';}).join('')+'</div>';}});
+QCF.act['inst-new']=()=>instModal();QCF.act['inst-ed']=t=>instModal(t.dataset.k);
+function instModal(k){const I=QCF.insts(),x=k?I[k]:{};const m=QCF.modal({title:k?'Editar institución':'Nueva institución',sub:'Se crea con su propio catálogo de tipos, procesos y consecutivos.'});
+ m.body.innerHTML='<div class="qcf-fd"><label>Abreviatura (hasta 8 letras o números)</label><input class="qcf-in" id="im-c" maxlength="8" value="'+esc(x.c||'')+'" '+(k?'disabled':'')+' placeholder="Ej. CLIN2"></div><div class="qcf-fd"><label>Nombre completo</label><input class="qcf-in" id="im-n" value="'+esc(x.nombre||'')+'"></div><div class="qcf-fd"><label>Logo (enlace https, opcional)</label><input class="qcf-in" id="im-l" value="'+esc(x.logo||'')+'" placeholder="https://…"></div>';
+ m.foot.innerHTML='<button type="button" class="qcf-btn" data-x>Cancelar</button><button type="button" class="qcf-btn pri" id="im-s">Guardar</button>';
+ $('#im-s',m.ov).onclick=async()=>{const c=($('#im-c',m.ov).value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8),n=$('#im-n',m.ov).value.trim(),l=$('#im-l',m.ov).value.trim(),id=k||c.toLowerCase();if(!c||!n)return toast('Indica la abreviatura y el nombre.','error');if(l&&!/^https:\/\//.test(l))return toast('El logo debe empezar por https://','error');if(!k&&(I[id]||Object.values(I).some(z=>z.c===c)))return toast('Ya existe una institución con esa abreviatura.','error');
+  try{await db.ref('gdoc/instituciones/'+id).update({c,nombre:n,logo:l||''});QCF.log('instituciones',(k?'Editó':'Creó')+' institución '+c,k?{nombre:x.nombre,logo:x.logo}:'',{nombre:n,logo:l});toast('Institución guardada.');m.close();}catch(e){toast('No se pudo guardar: '+e.message,'error');}};}
+QCF.act['inst-ar']=async t=>{const k=t.dataset.k,x=QCF.insts()[k];const on=!x.archivada;if(!await ask(on?'Archivar institución':'Reactivar institución',on?'Dejará de aparecer en Documentos. Sus documentos no se borran y puedes reactivarla cuando quieras.':'Volverá a aparecer en Documentos.',on?'Archivar':'Reactivar',on))return;await db.ref('gdoc/instituciones/'+k).update({archivada:on?true:null});QCF.log('instituciones',(on?'Archivó ':'Reactivó ')+x.c,!on,on);toast(on?'Institución archivada.':'Institución reactivada.');};
+/* ── TEXTOS LEGALES ── */
+const LEG=[['privacidad','Aviso de privacidad','Política de tratamiento de datos personales (Ley 1581 de 2012).'],['autorizacion','Autorización de tratamiento de datos','Texto que aceptan pacientes, colaboradores y auditores.'],['terminos','Términos de uso','Condiciones de uso de la plataforma.']];
+reg({id:'legal',g:'Organización',t:'Textos legales',i:'scale-balanced',d:'Textos que respaldan el tratamiento de datos. Cada publicación crea una versión nueva y las anteriores quedan guardadas.',kw:'aviso privacidad ley 1581 términos autorización versión',r:function(el){
+ el.innerHTML=LEG.map(L=>{const x=(D.legal||{})[L[0]]||{};const H=Object.keys(x.hist||{}).length;return '<div class="qcf-card"><header><div><h3>'+esc(L[1])+'</h3><small>'+esc(L[2])+'</small></div><div class="sp"></div>'+(x.texto?'<span class="qcf-ch ok">Versión '+(x.version||1)+'</span>':'<span class="qcf-ch warn">Sin publicar</span>')+'</header><div class="qcf-bd pad">'+(x.texto?'<div class="qcf-ds" style="margin:0 0 12px;white-space:pre-wrap;max-height:90px;overflow:hidden;position:relative">'+esc(x.texto.slice(0,320))+(x.texto.length>320?'…':'')+'</div><div class="qcf-ds">Vigente desde '+fmtD(x.desde)+' · publicada por '+esc(x.por||'—')+'</div>':'<div class="qcf-ds">Todavía no hay un texto publicado.</div>')+'<div class="qcf-act" style="margin-top:14px"><button type="button" class="qcf-btn pri sm" data-a="leg-ed" data-k="'+L[0]+'">'+(x.texto?'Publicar nueva versión':'Redactar y publicar')+'</button>'+(H?'<button type="button" class="qcf-btn sm" data-a="leg-h" data-k="'+L[0]+'">Historial ('+H+')</button>':'')+'</div></div></div>';}).join('');}});
+QCF.act['leg-ed']=t=>{const k=t.dataset.k,L=LEG.find(z=>z[0]===k),x=(D.legal||{})[k]||{};const m=QCF.modal({title:L[1],sub:x.texto?'Se publicará como versión '+((x.version||1)+1)+'.':'Primera versión.'});
+ m.body.innerHTML='<div class="qcf-fd"><label>Texto</label><textarea class="qcf-ta" id="lg-t" style="min-height:260px">'+esc(x.texto||'')+'</textarea></div><div class="qcf-fd"><label>¿Qué cambió? (opcional)</label><input class="qcf-in" id="lg-m" maxlength="140"></div>';
+ m.foot.innerHTML='<button type="button" class="qcf-btn" data-x>Cancelar</button><button type="button" class="qcf-btn pri" id="lg-s">Publicar versión</button>';
+ $('#lg-s',m.ov).onclick=async()=>{const tx=$('#lg-t',m.ov).value.trim();if(tx.length<20)return toast('Escribe el texto completo.','error');if(tx===(x.texto||''))return toast('No hay cambios para publicar.','error');const v=(x.version||0)+1,mo=$('#lg-m',m.ov).value.trim(),now=Date.now(),nom=(QA.perfiles[QA.me.uid]||{}).nombre||QA.me.email;const upd={};upd['config/legal/'+k+'/texto']=tx;upd['config/legal/'+k+'/version']=v;upd['config/legal/'+k+'/desde']=now;upd['config/legal/'+k+'/por']=nom;const hk=db.ref('config/legal/'+k+'/hist').push().key;upd['config/legal/'+k+'/hist/'+hk]={texto:tx,version:v,fecha:now,por:nom,motivo:mo};
+  try{await db.ref().update(upd);QCF.log('legal','Publicó '+L[1]+' · versión '+v,x.version?'versión '+x.version:'',mo||'versión '+v);toast('Versión '+v+' publicada.');m.close();}catch(e){toast('No se pudo publicar: '+e.message,'error');}};};
+QCF.act['leg-h']=t=>{const k=t.dataset.k,L=LEG.find(z=>z[0]===k),H=(D.legal[k]||{}).hist||{};const m=QCF.modal({title:'Historial · '+L[1]});m.body.innerHTML='<ul class="qcf-tl">'+Object.keys(H).sort((a,b)=>H[b].fecha-H[a].fecha).map(h=>'<li><b>Versión '+H[h].version+'</b> · '+fmtD(H[h].fecha,1)+'<small>'+esc(H[h].por||'')+(H[h].motivo?' — '+esc(H[h].motivo):'')+'</small></li>').join('')+'</ul>';m.foot.innerHTML='<button type="button" class="qcf-btn" data-x>Cerrar</button>';};
+/* ── USUARIOS (reutiliza el administrador existente) ── */
+reg({id:'usuarios',g:'Personas y estructura',t:'Usuarios',i:'users',d:'Quién tiene acceso a Qualisig y qué puede hacer cada persona. Elige a alguien para ajustar su perfil y sus permisos.',kw:'usuarios personas acceso alta baja activo permisos perfil invitar',r:function(el){
+ $('#qcf-ha').innerHTML='<button type="button" class="qcf-btn pri" onclick="qaNuevo()">'+ic('user-plus')+' Nuevo usuario</button>';
+ const w=$('#qa-wrap');el.innerHTML='<div id="qcf-uh"></div>';const A=QCF._alerts;QCF.alerts().then(a=>{const h=$('#qcf-uh');if(h&&S.sec==='usuarios')h.innerHTML=QCF.bajasHtml(a);});
+ if(w){w.classList.add('qcf-host');el.appendChild(w);}}});
+/* ── GRUPOS ── */
+reg({id:'grupos',g:'Personas y estructura',t:'Grupos y equipos',i:'people-group',d:'Grupos de personas del módulo Documentos con sus permisos propios (por ejemplo, revisores o aprobadores).',kw:'grupos equipos documentos miembros',r:function(el){
+ el.innerHTML='<div class="qcf-sk"></div>';$('#qcf-ha').innerHTML='<button type="button" class="qcf-btn pri" onclick="qaGrupos()">'+ic('users-gear')+' Administrar grupos</button>';
+ db.ref('gdoc/grupos').once('value').then(s=>{if(S.sec!=='grupos')return;const G=s.val()||{},ks=Object.keys(G);el.innerHTML=ks.length?'<div class="qcf-card"><div class="qcf-tw"><table class="qcf-tbl"><thead><tr><th>Grupo</th><th>Personas</th><th>Permisos</th></tr></thead><tbody>'+ks.map(k=>{const g=G[k]||{},mm=Object.keys(g.miembros||{}),pp=Object.keys(g.permisos||{}).filter(x=>g.permisos[x]);return '<tr><td><b>'+esc(g.nombre||k)+'</b></td><td>'+(mm.length?mm.map(u=>esc(((QA.perfiles||{})[u]||{}).nombre||u)).join(', '):'<span class="qcf-ds">Sin integrantes</span>')+'</td><td><span class="qcf-ch br">'+pp.length+' permisos</span></td></tr>';}).join('')+'</tbody></table></div></div>':'<div class="qcf-card"><div class="qcf-empty"><i class="fas fa-people-group"></i><b>Aún no hay grupos</b>Crea el primero con «Administrar grupos».</div></div>';});}});
+})();
+
+/* ═══ Configuración v2 · secciones II (roles, accesos, sistema de calidad) ═══ */
+(function(){
+'use strict';
+const {D,S,esc,$,$$,ic,toast,ask,av,isAdmin,SCHEMA,fmtD,reg,kk}=QCF;
+const dk=k=>String(k).replace(/_/g,'.');
+const KEYS=()=>(typeof QA_KEYS!=='undefined'?QA_KEYS:[]);
+const SYS={sys_admin:{nombre:'Administrador',desc:'Acceso total y administración de Configuración.',sistema:true,admin:true},sys_total:{nombre:'Acceso total',desc:'Usa todos los módulos y funciones, sin administrar Configuración.',sistema:true,admin:false}};
+function roleList(){const L=Object.keys(SYS).map(k=>Object.assign({id:k},SYS[k]));const R=D.roles||{};Object.keys(R).filter(k=>!R[k].archivado).sort((a,b)=>(R[a].creado||0)-(R[b].creado||0)).forEach(k=>L.push(Object.assign({id:k},R[k])));return L;}
+QCF.roleList=roleList;
+const roleById=id=>roleList().find(r=>r.id===id);
+function perms(r){const P={};KEYS().forEach(k=>P[k]=true);if(r&&!r.sistema&&r.permisos)Object.keys(r.permisos).forEach(k=>{const d=dk(k);if(d in P)P[d]=r.permisos[k]!==false;});return P;}
+QCF.rolePerms=perms;
+const dbMap=P=>{const o={};Object.keys(P).forEach(k=>o[kk(k)]=!!P[k]);return o;};
+function sig(a){const raw=typeof qaNorm==='function'?qaNorm(a).permisos:{};return JSON.stringify([!!a.admin,KEYS().filter(k=>raw[k]===false)]);}
+QCF.adminOk=function(uid,willBeAdmin,willBeActive){const P=QCF.people();const cur=P.find(p=>p.uid===uid);if(!cur||!(cur.admin&&cur.activo))return true;if(willBeAdmin&&willBeActive)return true;return P.some(p=>p.uid!==uid&&p.admin&&p.activo);};
+async function applyRole(uid,rid){const r=roleById(rid);if(!r)return;const P=perms(r);const p=QCF.people().find(x=>x.uid===uid)||{};if(!QCF.adminOk(uid,!!r.admin,p.activo!==false)){toast('Debe quedar al menos un administrador activo en el equipo.','error');return false;}
+ await db.ref('config/acceso/usuarios/'+uid).update({permisos:dbMap(P),admin:!!r.admin,rol:rid,v:2,updatedAt:Date.now(),updatedBy:(QA.me&&QA.me.email)||''});return true;}
+QCF.applyRole=applyRole;
+/* ── ROLES Y PERMISOS ── */
+const TABS=[['roles','Roles'],['matriz','Matriz de permisos'],['asig','Asignación a personas']];
+reg({id:'roles',g:'Accesos y seguridad',t:'Roles y permisos',i:'user-shield',d:'Define qué puede hacer cada rol en cada módulo y asígnalo a las personas. Un rol cambia a todos sus integrantes a la vez.',kw:'roles permisos matriz capacidades administrador acceso',r:function(el){
+ const tab=S.tab.roles||'roles';
+ el.innerHTML='<div class="qcf-seg" role="tablist">'+TABS.map(t=>'<button type="button" role="tab" data-a="rtab" data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'" aria-selected="'+(tab===t[0])+'">'+t[1]+'</button>').join('')+'</div><div id="qcf-rt"></div>';
+ const h=$('#qcf-ha');h.innerHTML='<button type="button" class="qcf-btn pri" data-a="rol-new">'+ic('plus')+' Nuevo rol</button><button type="button" class="qcf-btn" data-a="rol-det" title="Crea roles a partir de los permisos que ya tienen las personas">'+ic('wand-magic-sparkles')+' Detectar desde las personas</button>';
+ ({roles:rolesTab,matriz:matrizTab,asig:asigTab})[tab]($('#qcf-rt',el));}});
+QCF.act.rtab=async t=>{if(!await QCF.guard())return;S.tab.roles=t.dataset.t;QCF.paint(true);};
+function count(rid){return QCF.people().filter(p=>p.rol===rid).length;}
+function rolesTab(el){const L=roleList();const P=QCF.people();const sinRol=P.filter(p=>!p.rol).length;
+ el.innerHTML=(sinRol?'<div class="qcf-al inf"><i class="fas fa-circle-info"></i><div><b>'+sinRol+(sinRol===1?' persona tiene':' personas tienen')+' permisos individuales</b><span>Siguen funcionando igual. Puedes agruparlas en roles con «Detectar desde las personas» o asignarles un rol en la pestaña Asignación.</span></div></div>':'')+
+ '<div class="qcf-grid">'+L.map(r=>{const n=count(r.id);const off=KEYS().filter(k=>perms(r)[k]===false).length;return '<div class="qcf-tile"><h4>'+esc(r.nombre)+(r.sistema?' <span class="qcf-ch">Sistema</span>':'')+(r.admin?' <span class="qcf-ch br">Administra</span>':'')+(r.caps&&r.caps.indDireccion?' <span class="qcf-ch br">Dirección de indicadores</span>':'')+'</h4><div class="qcf-ds" style="margin:0">'+esc(r.desc||'Sin descripción.')+'</div><div class="qcf-who" style="gap:8px"><b style="font-size:22px;letter-spacing:-.02em">'+n+'</b><small>'+(n===1?'persona':'personas')+' · '+(r.sistema?'todos los permisos':(off?off+' permisos desactivados':'todos los permisos'))+'</small></div><div class="qcf-act" style="margin-top:auto">'+(r.sistema?'':'<button type="button" class="qcf-btn sm" data-a="rol-ed" data-r="'+r.id+'">Editar</button>')+'<button type="button" class="qcf-btn sm" data-a="rol-dup" data-r="'+r.id+'">Duplicar</button><button type="button" class="qcf-btn sm" data-a="rol-mx" data-r="'+r.id+'">Ver permisos</button>'+(r.sistema?'':'<button type="button" class="qcf-btn sm dng" data-a="rol-ar" data-r="'+r.id+'">Archivar</button>')+'</div></div>';}).join('')+'</div>';}
+QCF.act['rol-mx']=t=>{S.tab.roles='matriz';QCF.paint(true);};
+QCF.act['rol-new']=()=>roleModal();QCF.act['rol-ed']=t=>roleModal(t.dataset.r);QCF.act['rol-dup']=t=>roleModal(null,t.dataset.r);
+function roleModal(id,base){const r=id?roleById(id):null;const m=QCF.modal({title:id?'Editar rol':'Nuevo rol',sub:id?'Los cambios en los permisos se hacen en la matriz.':'Parte de un rol existente y ajusta los permisos en la matriz.'});
+ const src=base?roleById(base):null;
+ m.body.innerHTML='<div class="qcf-fd"><label>Nombre</label><input class="qcf-in" id="rm-n" maxlength="50" value="'+esc(r?r.nombre:(src?src.nombre+' (copia)':''))+'" placeholder="Ej. Auditor de calidad"></div><div class="qcf-fd"><label>Descripción</label><input class="qcf-in" id="rm-d" maxlength="140" value="'+esc(r?r.desc||'':(src?src.desc||'':''))+'" placeholder="¿Para quién es este rol?"></div>'+
+ (id||base?'':'<div class="qcf-fd"><label>Copiar permisos de</label><select class="qcf-sel" id="rm-b">'+roleList().map(x=>'<option value="'+x.id+'">'+esc(x.nombre)+'</option>').join('')+'</select></div>')+
+ '<label class="qcf-ck"><input type="checkbox" id="rm-a" '+((r?r.admin:(src&&src.admin))?'checked':'')+'><span><b>Administra Configuración</b><small>Puede entrar a este espacio, gestionar personas, roles y parámetros.</small></span></label><label class="qcf-ck"><input type="checkbox" id="rm-i" '+((r?(r.caps||{}).indDireccion:(src&&(src.caps||{}).indDireccion))?'checked':'')+'><span><b>Dirección de indicadores</b><small>Ve todos los indicadores, aprueba o devuelve informes y gestiona fichas de otras personas.</small></span></label>';
+ m.foot.innerHTML='<button type="button" class="qcf-btn" data-x>Cancelar</button><button type="button" class="qcf-btn pri" id="rm-s">'+(id?'Guardar':'Crear rol')+'</button>';
+ $('#rm-s',m.ov).onclick=async()=>{const n=$('#rm-n',m.ov).value.trim();if(!n)return toast('Ponle un nombre al rol.','error');if(roleList().some(x=>x.id!==id&&x.nombre.toLowerCase()===n.toLowerCase()))return toast('Ya existe un rol con ese nombre.','error');
+  const o={nombre:n,desc:$('#rm-d',m.ov).value.trim(),admin:$('#rm-a',m.ov).checked,caps:{indDireccion:$('#rm-i',m.ov).checked}};
+  try{if(id){const before=roleById(id);if(before.admin&&!o.admin&&count(id)&&QCF.people().filter(p=>p.admin&&p.activo&&p.rol!==id).length===0)return toast('Debe quedar al menos un administrador activo.','error');await db.ref('config/roles/'+id).update(o);QCF.log('roles','Editó el rol '+n,{nombre:before.nombre,admin:before.admin,caps:before.caps},o);
+    const gente=QCF.people().filter(p=>p.rol===id);if(gente.length&&(before.admin!==o.admin)){if(await ask('Aplicar a las personas del rol','Cambió el acceso de administración. ¿Aplicarlo ahora a las '+gente.length+' personas con este rol?','Aplicar')){for(const p of gente)await applyRole(p.uid,id);}}}
+   else{const bid=base||($('#rm-b',m.ov)||{}).value||'sys_total';const P=perms(roleById(bid));const k=db.ref('config/roles').push().key;await db.ref('config/roles/'+k).set(Object.assign(o,{permisos:dbMap(P),creado:Date.now(),por:(QA.me&&QA.me.email)||''}));QCF.log('roles','Creó el rol '+n,'',{nombre:n,admin:o.admin,basadoEn:(roleById(bid)||{}).nombre});}
+   toast('Rol guardado.');m.close();}catch(e){toast('No se pudo guardar: '+e.message,'error');}};}
+QCF.act['rol-ar']=async t=>{const r=roleById(t.dataset.r),n=count(r.id);if(n){toast('Este rol tiene '+n+' persona(s). Cámbialas de rol antes de archivarlo.','error');return;}if(!await ask('Archivar rol','«'+r.nombre+'» dejará de estar disponible para asignar.','Archivar',true))return;await db.ref('config/roles/'+r.id+'/archivado').set(true);QCF.log('roles','Archivó el rol '+r.nombre,'','');toast('Rol archivado.');};
+QCF.act['rol-det']=async()=>{const P=QCF.people().filter(p=>!p.rol);if(!P.length)return toast('Todas las personas ya tienen rol.','info');const G={};P.forEach(p=>{const s=sig(p.acc);(G[s]=G[s]||[]).push(p);});const gs=Object.values(G);
+ const ok=await ask('Detectar roles','Se crearán '+gs.length+' rol(es) a partir de los permisos actuales de '+P.length+' persona(s). Nadie gana ni pierde acceso.','Crear roles');if(!ok)return;
+ const used=new Set(roleList().map(r=>r.nombre.toLowerCase()));let n=0;
+ for(const g of gs){const cargo=(g.map(p=>p.cargo).filter(Boolean).sort((a,b)=>g.filter(p=>p.cargo===b).length-g.filter(p=>p.cargo===a).length)[0])||'Personalizado';let nombre='Rol · '+cargo,i=2;while(used.has(nombre.toLowerCase()))nombre='Rol · '+cargo+' '+(i++);used.add(nombre.toLowerCase());
+  const a=g[0].acc,adm=!!a.admin,Pm=(typeof qaNorm==='function'?qaNorm(a).permisos:{});const Pf={};KEYS().forEach(k=>Pf[k]=Pm[k]!==false);const k=db.ref('config/roles').push().key;
+  await db.ref('config/roles/'+k).set({nombre,desc:'Creado a partir de los permisos de '+g.length+(g.length===1?' persona.':' personas.'),admin:adm,caps:{},permisos:dbMap(Pf),creado:Date.now()+n,por:(QA.me&&QA.me.email)||'',detectado:true});
+  for(const p of g)await db.ref('config/acceso/usuarios/'+p.uid+'/rol').set(k);n++;QCF.log('roles','Detectó el rol '+nombre,'',g.map(p=>p.nombre).join(', '));}
+ toast(n+' rol(es) creado(s).');};
+/* matriz */
+function matrizTab(el){const L=roleList();if(!S.rm)S.rm={};const tree=typeof QA_TREE!=='undefined'?QA_TREE:[];
+ const val=(r,k)=>S.rm[r.id]&&S.rm[r.id][k]!==undefined?S.rm[r.id][k]:perms(r)[k];
+ const cell=(r,k,dis)=>'<td class="r"><label class="qcf-tg"><input type="checkbox" data-mx="'+r.id+'" data-k="'+k+'" '+(val(r,k)?'checked':'')+(r.sistema||dis?' disabled':'')+' aria-label="'+esc(r.nombre+' · '+k)+'"><span></span></label></td>';
+ let rows='';tree.forEach(m=>{const open=S.open['m'+m.k]!==false;rows+='<tr class="m" data-a="mx-t" data-m="'+m.k+'"><td class="k" colspan="'+(L.length+1)+'">'+ic(open?'chevron-down':'chevron-right')+' &nbsp;'+esc(m.t)+'<span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--c-mut)"> · '+esc(m.d||'')+'</span></td></tr>';if(!open)return;
+  if(m.tab)rows+='<tr class="g"><td class="k"><b>Acceso al módulo</b><small>Mostrar «'+esc(m.t)+'» en el menú</small></td>'+L.map(r=>cell(r,'mod.'+m.k)).join('')+'</tr>';
+  m.groups.forEach(g=>{if(g.k)rows+='<tr class="g"><td class="k">'+esc(g.t)+'<small>Sección completa</small></td>'+L.map(r=>cell(r,g.k)).join('')+'</tr>';else rows+='<tr class="g"><td class="k" colspan="'+(L.length+1)+'" style="font-size:11.5px;color:var(--c-mut);text-transform:uppercase;letter-spacing:.05em">'+esc(g.t)+'</td></tr>';g.items.forEach(it=>{rows+='<tr><td class="k i">'+esc(it[1])+'<small>'+esc(it[2])+'</small></td>'+L.map(r=>cell(r,it[0])).join('')+'</tr>';});});});
+ el.innerHTML='<div class="qcf-al inf"><i class="fas fa-circle-info"></i><div><b>Qué significa apagar un permiso</b><span>Si apagas un módulo o una sección, lo de adentro deja de estar disponible aunque siga marcado. Los roles de sistema no se editan.</span></div><div class="qcf-act"><button type="button" class="qcf-btn sm" data-a="mx-all" data-v="1">Abrir todo</button><button type="button" class="qcf-btn sm" data-a="mx-all" data-v="0">Cerrar todo</button></div></div><div class="qcf-card"><div class="qcf-tw qcf-mx" style="max-height:68vh"><table class="qcf-tbl qcf-mx"><thead><tr><th class="k" style="left:0;z-index:3">Capacidad</th>'+L.map(r=>'<th class="r">'+esc(r.nombre)+'<div style="font-weight:500;text-transform:none;letter-spacing:0">'+count(r.id)+' pers.</div></th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div></div>';}
+QCF.act['mx-t']=t=>{const k='m'+t.dataset.m;S.open[k]=S.open[k]===false;QCF.paint(true);};
+QCF.act['mx-all']=t=>{(typeof QA_TREE!=='undefined'?QA_TREE:[]).forEach(m=>S.open['m'+m.k]=t.dataset.v==='1');QCF.paint(true);};
+QCF.chg=function(e){const t=e.target;if(t.dataset&&t.dataset.mx){const rid=t.dataset.mx,k=t.dataset.k;const r=roleById(rid);S.rm=S.rm||{};S.rm[rid]=S.rm[rid]||{};if(perms(r)[k]===t.checked)delete S.rm[rid][k];else S.rm[rid][k]=t.checked;if(!Object.keys(S.rm[rid]).length)delete S.rm[rid];const n=Object.values(S.rm).reduce((a,o)=>a+Object.keys(o).length,0);S.form=n?{sec:'__mx',n,vals:{},bad:{}}:null;QCF.bar(n,saveMx,()=>{S.rm={};QCF.clearForm();QCF.paint(true);});}
+ if(t.dataset&&t.dataset.asg){asignar(t.dataset.asg,t.value,t);}};
+async function saveMx(motivo){const ids=Object.keys(S.rm);for(const rid of ids){const r=roleById(rid),P=perms(r),ch=S.rm[rid];const on=[],off=[];Object.keys(ch).forEach(k=>{(ch[k]?on:off).push(k);P[k]=ch[k];});const gente=QCF.people().filter(p=>p.rol===rid);
+  await db.ref('config/roles/'+rid+'/permisos').set(dbMap(P));QCF.log('roles','Permisos del rol '+r.nombre,off.length?('Desactivó: '+off.slice(0,8).join(', ')+(off.length>8?'…':'')):'',on.length?('Activó: '+on.slice(0,8).join(', ')+(on.length>8?'…':'')):'',motivo);
+  if(gente.length&&await ask('Aplicar a las personas del rol','«'+r.nombre+'» tiene '+gente.length+' persona(s). ¿Aplicar ya los nuevos permisos?','Aplicar ahora')){for(const p of gente)await applyRole(p.uid,rid);}}
+ S.rm={};S.form=null;QCF.bar(0);toast('Permisos guardados.');QCF.paint(true);}
+/* asignación */
+function asigTab(el){const L=roleList();const P=QCF.people();
+ el.innerHTML='<div class="qcf-card"><div class="qcf-tw"><table class="qcf-tbl"><thead><tr><th>Persona</th><th>Cargo</th><th>Rol</th><th>Estado</th></tr></thead><tbody>'+P.map(p=>{const eff=p.rol&&roleById(p.rol)?p.rol:'';return '<tr><td><div class="qcf-who">'+av(p)+'<div><b>'+esc(p.nombre)+'</b><small>'+esc(p.email)+'</small></div></div></td><td>'+esc(p.cargo||'—')+'</td><td><select class="qcf-sel" style="min-width:200px;height:34px" data-asg="'+p.uid+'" aria-label="Rol de '+esc(p.nombre)+'"><option value="">Permisos individuales</option>'+L.map(r=>'<option value="'+r.id+'"'+(eff===r.id?' selected':'')+'>'+esc(r.nombre)+'</option>').join('')+'</select></td><td>'+(p.activo?'<span class="qcf-ch ok">Activo</span>':'<span class="qcf-ch warn">Inactivo</span>')+(p.admin?' <span class="qcf-ch br">Admin</span>':'')+'</td></tr>';}).join('')+'</tbody></table></div></div>';}
+async function asignar(uid,rid,sel){const p=QCF.people().find(x=>x.uid===uid);if(!rid){await db.ref('config/acceso/usuarios/'+uid+'/rol').remove();QCF.log('roles','Quitó el rol a '+p.nombre,roleById(p.rol)?roleById(p.rol).nombre:'','Permisos individuales');toast('Ahora tiene permisos individuales.');return;}
+ const r=roleById(rid);if(!await ask('Asignar rol','«'+p.nombre+'» recibirá los permisos del rol «'+r.nombre+'»'+(r.admin?' y podrá administrar Configuración':'')+'.','Asignar')){sel.value=p.rol||'';return;}
+ const ok=await applyRole(uid,rid);if(!ok){sel.value=p.rol||'';return;}QCF.log('roles','Asignó el rol '+r.nombre+' a '+p.nombre,roleById(p.rol)?roleById(p.rol).nombre:'Permisos individuales',r.nombre);toast('Rol asignado.');}
+/* proteger al último administrador en el editor de usuarios existente */
+(function(){const w=()=>{if(typeof qaGuardar!=='function'||window.qaGuardar.__q)return;const raw=window.qaGuardar;const g=async function(){const u=QA.sel,d=QA.draft;const before=JSON.parse(JSON.stringify((QA.acceso||{})[u]||null));if(u&&d&&!QCF.adminOk(u,!!d.admin,d.activo!==false)){toast('Debe quedar al menos un administrador activo en el equipo.','error');return;}const r=await raw.apply(this,arguments);setTimeout(()=>{const after=(QA.acceso||{})[u];if(u&&JSON.stringify(before)!==JSON.stringify(after)){const p=(QA.perfiles||{})[u]||{};const dif=[];if(!before||before.admin!==(after||{}).admin)dif.push('admin: '+!!(before&&before.admin)+' → '+!!(after&&after.admin));if(!before||before.activo!==(after||{}).activo)dif.push('activo: '+!(before&&before.activo===false)+' → '+!(after&&after.activo===false));if(JSON.stringify((before||{}).permisos)!==JSON.stringify((after||{}).permisos))dif.push('permisos modificados');QCF.log('usuarios','Editó a '+(p.nombre||u),'',dif.join(' · ')||'perfil');if(before&&before.rol&&JSON.stringify((before||{}).permisos)!==JSON.stringify((after||{}).permisos)){db.ref('config/acceso/usuarios/'+u+'/rol').remove();}}},700);return r;};g.__q=1;window.qaGuardar=g;};setTimeout(w,0);})();
+/* ── POLÍTICAS DE ACCESO ── */
+reg({id:'seguridad',g:'Accesos y seguridad',t:'Políticas de acceso',i:'lock',d:'Cómo se protege el ingreso: cierre de sesión, dominios autorizados y administradores.',kw:'seguridad inactividad sesión dominio contraseña administrador propietario',form:'seguridad',r:QCF.simpleForm('seguridad',function(el){
+ const P=QCF.people(),adm=P.filter(p=>p.admin&&p.activo);const own=(typeof QA_CONFIG_EMAILS!=='undefined'?QA_CONFIG_EMAILS:[]);
+ el.innerHTML='<div class="qcf-card"><header><h3>Administradores</h3><div class="sp"></div><span class="qcf-ch '+(adm.length>=2?'ok':'warn')+'">'+adm.length+' activos</span></header><div class="qcf-bd pad">'+(adm.length<2?'<div class="qcf-ds" style="color:var(--c-warn);margin:0 0 12px"><b>Recomendación:</b> mantén al menos dos administradores para no depender de una sola persona.</div>':'')+adm.map(p=>'<div class="qcf-who" style="margin-bottom:10px">'+av(p)+'<div><b>'+esc(p.nombre)+'</b><small>'+esc(p.email)+'</small></div></div>').join('')+'<div class="qcf-ds">El sistema impide quitar el último administrador activo del equipo.</div></div></div>'+
+ '<div class="qcf-card"><header><h3>Propietario de la plataforma</h3></header><div class="qcf-bd pad">'+own.map(e=>'<div class="qcf-who" style="margin-bottom:8px"><span class="qcf-av">'+ic('key')+'</span><div><b>'+esc(e)+'</b><small>Siempre tiene acceso completo; no depende de roles.</small></div></div>').join('')+'</div></div>'+
+ '<div class="qcf-card"><header><h3>Autenticación</h3><small>Se configura en la consola de Firebase</small></header><div class="qcf-bd">'+[['Dominios autorizados','Authentication → Configuración → Dominios autorizados: deja solo los dominios donde se publica Qualisig.'],['Política de contraseñas','Authentication → Configuración → Política de contraseñas: mínimo 10 caracteres, con mayúscula y número.'],['Protección contra enumeración de correos','Authentication → Configuración: actívala para no revelar qué correos existen.'],['Restricción de la clave web','Google Cloud → Credenciales: limita la clave del navegador a tus sitios.']].map(x=>'<div class="qcf-row" style="grid-template-columns:1fr"><div><div class="qcf-lb">'+x[0]+'</div><div class="qcf-ds">'+x[1]+'</div></div></div>').join('')+'</div></div>';})});
+/* ── INDICADORES ── */
+reg({id:'indicadores',g:'Sistema de calidad',t:'Indicadores',i:'bullseye',d:'Reglas del módulo Indicadores: umbrales del semáforo y quién aprueba los informes.',kw:'indicadores semáforo meta umbral cargo aprobador directora informes',form:'indicadores',r:QCF.simpleForm('indicadores',function(el){
+ const min=Number(QCF.get('indicadores.semMin',S.inst)),nom=Number(QCF.get('indicadores.semNom',S.inst)),max=Number(QCF.get('indicadores.semMax',S.inst));const lo=Math.max(0,min-10),hi=max+Math.max(3,(max-min)*.6);const seg=[[lo,min,'#DC2626','Rojo'],[min,nom,'#F59E0B','Amarillo'],[nom,max,'#16A34A','Verde'],[max,hi,'#2563EB','Azul']];
+ const cargo=QCF.get('indicadores.cargoAprobador');const who=QCF.people().filter(p=>p.cargo===cargo||(p.rol&&(roleById(p.rol)||{}).caps&&roleById(p.rol).caps.indDireccion));
+ el.innerHTML='<div class="qcf-card"><header><h3>Vista previa del semáforo</h3><small>Resultado de un indicador sin meta propia</small></header><div class="qcf-bd pad"><div style="display:flex;height:14px;border-radius:99px;overflow:hidden;gap:2px">'+seg.map(s=>'<div title="'+s[3]+'" style="flex:'+Math.max(s[1]-s[0],.5)+';background:'+s[2]+'"></div>').join('')+'</div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--c-mut);margin-top:8px;font-variant-numeric:tabular-nums"><span>menos de '+min+' %</span><span>'+min+' %</span><span>'+nom+' %</span><span>'+max+' % o más</span></div></div></div>'+
+ '<div class="qcf-card"><header><h3>Quién tiene la dirección de indicadores</h3><small>Ve todo, aprueba informes y gestiona fichas ajenas</small></header><div class="qcf-bd pad">'+(who.length?who.map(p=>'<div class="qcf-who" style="margin-bottom:10px">'+av(p)+'<div><b>'+esc(p.nombre)+'</b><small>'+esc(p.cargo||'')+(p.rol&&roleById(p.rol)?' · rol '+esc(roleById(p.rol).nombre):'')+'</small></div></div>').join(''):'<div class="qcf-ds">Nadie tiene hoy este cargo ni un rol con esta capacidad.</div>')+'</div></div>';})});
+/* ── DOCUMENTOS (catálogo documental) ── */
+function openDocs(i,sec){try{showScreen('dashboard');}catch(e){}setTimeout(()=>{try{switchModule('documental');setTimeout(()=>{try{DOCS.go('admin');if(i)DOCS.admI(i);if(sec)DOCS.sec(sec);}catch(e){}},350);}catch(e){}},250);}
+QCF.openDocs=openDocs;
+reg({id:'docs',g:'Sistema de calidad',t:'Documentos',i:'file-lines',d:'Catálogo documental de cada institución: tipos, procesos, consecutivos y plantillas. Se administran en el módulo Documentos.',kw:'documentos tipos procesos consecutivos plantillas catálogo flujo aprobación vigencia',r:function(el){
+ el.innerHTML='<div class="qcf-sk"></div>';Promise.all(Object.keys(QCF.insts()).map(async i=>{const c=(await db.ref('gdoc/inst/'+i+'/config').once('value')).val()||{};const n=o=>Object.keys(o||{}).length;return{i,t:n(c.tipos),p:n(c.procesos),pl:n(c.plantillas)};})).then(L=>{if(S.sec!=='docs')return;const I=QCF.insts();
+  el.innerHTML='<div class="qcf-al inf"><i class="fas fa-route"></i><div><b>Flujo de aprobación</b><span>Hoy todos los documentos siguen Elaboración → Revisión → Aprobación → Publicación. Quién interviene en cada etapa se define en cada documento y se transfiere con el asistente de relevo.</span></div></div><div class="qcf-grid">'+L.map(x=>'<div class="qcf-tile"><h4>'+esc(I[x.i].c)+(I[x.i].archivada?' <span class="qcf-ch warn">Archivada</span>':'')+'</h4><div class="qcf-ds" style="margin:0">'+esc(I[x.i].nombre)+'</div><div style="display:flex;gap:18px"><div><b style="font-size:22px">'+x.t+'</b><div class="qcf-ds" style="margin:0">tipos</div></div><div><b style="font-size:22px">'+x.p+'</b><div class="qcf-ds" style="margin:0">procesos</div></div><div><b style="font-size:22px">'+x.pl+'</b><div class="qcf-ds" style="margin:0">plantillas</div></div></div><div class="qcf-act" style="margin-top:auto">'+[['tipos','Tipos'],['procesos','Procesos'],['cons','Consecutivos'],['tpl','Plantillas']].map(s=>'<button type="button" class="qcf-btn sm" data-a="docs-go" data-i="'+x.i+'" data-s="'+s[0]+'">'+s[1]+'</button>').join('')+'</div></div>').join('')+'</div>';});}});
+QCF.act['docs-go']=t=>openDocs(t.dataset.i,t.dataset.s);
+reg({id:'procesos',g:'Personas y estructura',t:'Áreas y procesos',i:'sitemap',d:'Mapa de procesos de cada institución, con sus subprocesos y responsables. Se edita en el catálogo documental.',kw:'procesos áreas subprocesos mapa estratégicos misionales apoyo',r:function(el){
+ el.innerHTML='<div class="qcf-sk"></div>';Promise.all(Object.keys(QCF.insts()).map(async i=>({i,p:(await db.ref('gdoc/inst/'+i+'/config/procesos').once('value')).val()||{}}))).then(L=>{if(S.sec!=='procesos')return;const I=QCF.insts();
+  el.innerHTML=L.map(x=>{const ks=Object.keys(x.p).sort((a,b)=>String(x.p[a].nombre||'').localeCompare(String(x.p[b].nombre||''),'es'));return '<div class="qcf-card"><header><h3>'+esc(I[x.i].c)+'</h3><small>'+ks.length+' procesos</small><div class="sp"></div><button type="button" class="qcf-btn sm" data-a="docs-go" data-i="'+x.i+'" data-s="procesos">Editar procesos</button></header>'+(ks.length?'<div class="qcf-bd pad" style="display:flex;flex-wrap:wrap;gap:8px">'+ks.map(k=>{const s=Object.keys(x.p[k].sub||x.p[k].subprocesos||{}).length;return '<span class="qcf-ch br" style="font-size:12px;padding:5px 11px">'+esc(x.p[k].nombre||k)+(s?' · '+s:'')+'</span>';}).join('')+'</div>':'<div class="qcf-empty"><i class="fas fa-sitemap"></i><b>Sin procesos</b>Cárgalos desde el catálogo documental.</div>')+'</div>';}).join('');});}});
+})();
+
+/* ═══ Configuración v2 · secciones III (cargos y relevos) ═══ */
+(function(){
+'use strict';
+const {D,S,esc,$,$$,ic,toast,ask,av,isAdmin,fmtD,reg}=QCF;
+const MOT=[['Renuncia','Renuncia'],['Traslado','Traslado a otro cargo'],['Fin de contrato','Fin de contrato'],['Licencia','Licencia o ausencia prolongada'],['Reestructuración','Reestructuración'],['Otro','Otro motivo']];
+const cargos=()=>Object.keys(D.cargos||{}).map(k=>Object.assign({id:k},D.cargos[k])).filter(c=>!c.archivado).sort((a,b)=>(a.orden||0)-(b.orden||0)||String(a.nombre).localeCompare(String(b.nombre),'es'));
+const P1=uid=>QCF.people().find(p=>p.uid===uid)||{uid,nombre:((QA.perfiles||{})[uid]||{}).nombre||uid,cargo:'',activo:true};
+const dm=t=>{if(!t)return 'antes del registro';return fmtD(t);};
+reg({id:'cargos',g:'Personas y estructura',t:'Cargos y titulares',i:'id-badge',d:'Quién ocupa cada cargo y quién lo ocupó antes. Cuando alguien se va, el asistente de relevo traspasa lo pendiente sin tocar las firmas ya estampadas.',kw:'cargos titulares relevo historial directora gestor vacante baja traspaso responsable',r:async function(el){
+ $('#qcf-ha').innerHTML='<button type="button" class="qcf-btn" data-a="cg-imp">'+ic('wand-magic-sparkles')+' Importar desde perfiles</button><button type="button" class="qcf-btn pri" data-a="cg-new">'+ic('plus')+' Nuevo cargo</button>';
+ el.innerHTML='<div id="cg-al"></div><div id="cg-ls"></div>';draw();
+ const A=await QCF.alerts();if(S.sec!=='cargos')return;$('#cg-al').innerHTML=QCF.bajasHtml(A);}});
+ function draw(){const L=cargos();const box=$('#cg-ls');if(!box)return;
+  if(!L.length){box.innerHTML='<div class="qcf-card"><div class="qcf-empty"><i class="fas fa-id-badge"></i><b>Aún no hay cargos</b>Crea el catálogo desde los perfiles actuales o agrega los cargos uno por uno.<div class="qcf-act" style="margin-top:12px"><button type="button" class="qcf-btn pri" data-a="cg-imp">Importar desde perfiles</button></div></div></div>';return;}
+  box.innerHTML='<div class="qcf-grid" style="grid-template-columns:repeat(auto-fill,minmax(360px,1fr))">'+L.map(c=>{const T=Object.keys(c.tit||{});const H=Object.keys(c.hist||{}).map(k=>c.hist[k]).sort((a,b)=>(b.hasta||0)-(a.hasta||0));return '<div class="qcf-tile"><h4>'+esc(c.nombre)+' <span class="qcf-ch '+(c.multi?'br':'')+'">'+(c.multi?'Varios titulares':'Un titular')+'</span>'+(T.length?'':' <span class="qcf-ch warn">Sin titular</span>')+'</h4>'+
+   (T.length?T.map(u=>{const p=P1(u);return '<div class="qcf-who">'+av(p)+'<div style="flex:1;min-width:0"><b>'+esc(p.nombre)+(p.activo===false?' <span class="qcf-ch warn">Inactivo</span>':'')+'</b><small>Titular desde '+dm(c.tit[u].desde)+'</small></div><button type="button" class="qcf-btn sm" data-a="rv" data-c="'+c.id+'" data-u="'+u+'">Relevar</button></div>';}).join(''):'<div class="qcf-ds" style="margin:0">Asigna a la persona que ocupa este cargo.</div>')+
+   '<div class="qcf-act">'+((c.multi||!T.length)?'<button type="button" class="qcf-btn sm" data-a="cg-add" data-c="'+c.id+'">'+ic('user-plus')+' Agregar titular</button>':'')+'<button type="button" class="qcf-btn sm" data-a="cg-ed" data-c="'+c.id+'">Editar</button></div>'+
+   (H.length?'<details style="margin-top:2px"><summary class="qcf-lk" style="cursor:pointer">Historial ('+H.length+')</summary><ul class="qcf-tl" style="margin-top:12px">'+H.map(h=>'<li><b>'+esc(h.nombre||'—')+'</b><small>'+dm(h.desde)+' → '+fmtD(h.hasta)+(h.motivo?' · '+esc(h.motivo):'')+'</small></li>').join('')+'</ul></details>':'')+'</div>';}).join('')+'</div>';}
+QCF.act['cg-new']=()=>cargoModal();QCF.act['cg-ed']=t=>cargoModal(t.dataset.c);
+function cargoModal(id){const c=id?D.cargos[id]:{};const m=QCF.modal({title:id?'Editar cargo':'Nuevo cargo'});
+ m.body.innerHTML='<div class="qcf-fd"><label>Nombre del cargo</label><input class="qcf-in" id="cm-n" maxlength="60" value="'+esc(c.nombre||'')+'" placeholder="Ej. Directora de Calidad"></div><label class="qcf-ck"><input type="checkbox" id="cm-m" '+(c.multi?'checked':'')+'><span><b>Admite varios titulares a la vez</b><small>Úsalo para cargos que ocupan varias personas, como Gestor de Calidad.</small></span></label>';
+ m.foot.innerHTML=(id?'<button type="button" class="qcf-btn dng" id="cm-a" style="margin-right:auto">Archivar cargo</button>':'')+'<button type="button" class="qcf-btn" data-x>Cancelar</button><button type="button" class="qcf-btn pri" id="cm-s">Guardar</button>';
+ $('#cm-s',m.ov).onclick=async()=>{const n=$('#cm-n',m.ov).value.trim(),mu=$('#cm-m',m.ov).checked;if(!n)return toast('Escribe el nombre del cargo.','error');if(cargos().some(x=>x.id!==id&&x.nombre.toLowerCase()===n.toLowerCase()))return toast('Ya existe un cargo con ese nombre.','error');
+  if(id&&!mu&&Object.keys(c.tit||{}).length>1)return toast('Tiene '+Object.keys(c.tit).length+' titulares. Releva a alguien antes de pasar a un solo titular.','error');
+  try{if(id){await db.ref('config/cargos/'+id).update({nombre:n,multi:mu});QCF.log('cargos','Editó el cargo '+n,{nombre:c.nombre,multi:!!c.multi},{nombre:n,multi:mu});}else{const k=db.ref('config/cargos').push().key;await db.ref('config/cargos/'+k).set({nombre:n,multi:mu,orden:Date.now(),creado:Date.now()});QCF.log('cargos','Creó el cargo '+n,'',{multi:mu});}toast('Cargo guardado.');m.close();}catch(e){toast('No se pudo guardar: '+e.message,'error');}};
+ const a=$('#cm-a',m.ov);if(a)a.onclick=async()=>{if(Object.keys(c.tit||{}).length)return toast('Tiene titulares vigentes. Relévalos antes de archivarlo.','error');await db.ref('config/cargos/'+id+'/archivado').set(true);QCF.log('cargos','Archivó el cargo '+c.nombre,'','');toast('Cargo archivado.');m.close();};}
+QCF.act['cg-imp']=async()=>{const P=QCF.people();const G={};P.forEach(p=>{const n=(p.cargo||'').trim();if(n)(G[n]=G[n]||[]).push(p);});const nombres=Object.keys(G).filter(n=>!cargos().some(c=>c.nombre.toLowerCase()===n.toLowerCase()));if(!nombres.length)return toast('Todos los cargos de los perfiles ya están en el catálogo.','info');
+ if(!await ask('Importar cargos','Se crearán '+nombres.length+' cargos ('+nombres.join(', ')+') con las personas actuales como titulares. Los cargos con más de una persona admitirán varios titulares.','Importar'))return;
+ let o=Date.now();for(const n of nombres){const g=G[n],k=db.ref('config/cargos').push().key,tit={};g.filter(p=>p.activo).forEach(p=>tit[p.uid]={desde:null});await db.ref('config/cargos/'+k).set({nombre:n,multi:g.length>1,orden:o++,creado:Date.now(),tit:Object.keys(tit).length?tit:null});QCF.log('cargos','Importó el cargo '+n,'',g.map(p=>p.nombre).join(', '));}toast(nombres.length+' cargos importados.');};
+QCF.act['cg-add']=t=>{const c=Object.assign({id:t.dataset.c},D.cargos[t.dataset.c]);const ya=new Set(Object.keys(c.tit||{}));const L=QCF.people().filter(p=>p.activo&&!ya.has(p.uid));const m=QCF.modal({title:'Agregar titular',sub:c.nombre});
+ m.body.innerHTML=L.length?'<div class="qcf-fd"><label>Persona</label><select class="qcf-sel" id="ca-p">'+L.map(p=>'<option value="'+p.uid+'">'+esc(p.nombre)+(p.cargo?' · '+esc(p.cargo):'')+'</option>').join('')+'</select></div><div class="qcf-fd"><label>Desde</label><input type="date" class="qcf-in" id="ca-f" value="'+new Date().toISOString().slice(0,10)+'"></div><label class="qcf-ck"><input type="checkbox" id="ca-c" checked><span><b>Actualizar el cargo en su perfil</b><small>El perfil dirá «'+esc(c.nombre)+'».</small></span></label>':'<div class="qcf-empty">No hay más personas activas disponibles.</div>';
+ m.foot.innerHTML='<button type="button" class="qcf-btn" data-x>Cancelar</button>'+(L.length?'<button type="button" class="qcf-btn pri" id="ca-s">Agregar</button>':'');const s=$('#ca-s',m.ov);if(s)s.onclick=async()=>{const u=$('#ca-p',m.ov).value,f=new Date($('#ca-f',m.ov).value+'T12:00:00').getTime()||Date.now();const upd={};upd['config/cargos/'+c.id+'/tit/'+u]={desde:f};if($('#ca-c',m.ov).checked)upd['perfiles/'+u+'/cargo']=c.nombre;try{await db.ref().update(upd);QCF.log('cargos','Agregó a '+P1(u).nombre+' como titular de '+c.nombre,'',dm(f));toast('Titular agregado.');m.close();}catch(e){toast('No se pudo guardar: '+e.message,'error');}};};
+/* ── Asistente de relevo ── */
+let W=null;
+QCF.act.rv=t=>rvOpen(t.dataset.c||'',t.dataset.u||'');
+function rvOpen(cid,from){W={cid,from,to:'',fecha:new Date().toISOString().slice(0,10),mot:'Renuncia',nota:'',step:1,sel:{},opts:{perfil:true,rol:false,grupos:true},pend:null};W.m=QCF.modal({title:'Cambio de titular',sub:'Traspasa lo pendiente y deja el registro completo.'});W.m.ov.querySelector('.qcf-md').style.width='min(680px,100%)';rvPaint();}
+function rvC(){return W.cid?Object.assign({id:W.cid},D.cargos[W.cid]):null;}
+function rvPaint(){const c=rvC(),m=W.m;m.steps.innerHTML='<div class="qcf-st"><span class="'+(W.step===1?'on':'')+'"><i>1</i>Personas</span><span class="'+(W.step===2?'on':'')+'"><i>2</i>Qué se traspasa</span></div>';
+ if(W.step===1){const from=c?Object.keys(c.tit||{}).map(P1):QCF.people();const cand=QCF.people().filter(p=>p.activo&&p.uid!==W.from&&!(c&&c.tit&&c.tit[p.uid]));
+  m.body.innerHTML=(c?'<div class="qcf-ds" style="margin:6px 0 0">Cargo: <b>'+esc(c.nombre)+'</b> · '+(c.multi?'Varios titulares: solo cambia la persona que elijas.':'Un titular')+'</div>':'<div class="qcf-ds" style="margin:6px 0 0">Traspaso por persona, sin cargo del catálogo.</div>')+
+  '<div class="qcf-fd"><label>Quién sale</label><select class="qcf-sel" id="rv-f">'+(W.from?'':'<option value="">Elige a la persona…</option>')+from.map(p=>'<option value="'+p.uid+'"'+(p.uid===W.from?' selected':'')+'>'+esc(p.nombre)+(p.activo===false?' (inactivo)':'')+'</option>').join('')+'</select></div>'+
+  '<div class="qcf-fd"><label>Quién entra</label><select class="qcf-sel" id="rv-t"><option value="">'+(c?'— Dejar el cargo vacante —':'Elige a la persona…')+'</option>'+cand.map(p=>'<option value="'+p.uid+'"'+(p.uid===W.to?' selected':'')+'>'+esc(p.nombre)+(p.cargo?' · '+esc(p.cargo):'')+'</option>').join('')+'</select></div>'+
+  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="qcf-fd"><label>Fecha efectiva</label><input type="date" class="qcf-in" id="rv-d" value="'+W.fecha+'"></div><div class="qcf-fd"><label>Motivo</label><select class="qcf-sel" id="rv-m">'+MOT.map(x=>'<option value="'+x[0]+'"'+(W.mot===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></div></div><div class="qcf-fd"><label>Nota (opcional)</label><input class="qcf-in" id="rv-n" maxlength="140" value="'+esc(W.nota)+'"></div>';
+  m.foot.innerHTML='<button type="button" class="qcf-btn" data-x>Cancelar</button><button type="button" class="qcf-btn pri" id="rv-nx">Continuar</button>';
+  $('#rv-nx',m.ov).onclick=rvNext;}
+ else rvStep2();}
+function rvRead(){const o=W.m.ov;W.from=$('#rv-f',o).value;W.to=$('#rv-t',o).value;W.fecha=$('#rv-d',o).value;W.mot=$('#rv-m',o).value;W.nota=$('#rv-n',o).value.trim();}
+async function rvNext(){rvRead();if(!W.from)return toast('Elige quién sale.','error');if(!W.to&&!W.cid)return toast('Elige quién entra.','error');if(W.from===W.to)return toast('Quien sale y quien entra no pueden ser la misma persona.','error');if(!W.fecha)return toast('Indica la fecha efectiva.','error');
+ const b=$('#rv-nx',W.m.ov);b.disabled=true;b.textContent='Revisando…';W.pend=QCF.pend(await QCF.scan(true),W.from);W.sel={};W.pend.tr.forEach(x=>W.sel['d|'+x.i+'|'+x.id]=true);W.pend.pu.forEach(x=>W.sel['d|'+x.i+'|'+x.id]=true);W.pend.ind.forEach(x=>W.sel['i|'+x.id]=true);
+ try{W.grupos=Object.entries((await db.ref('gdoc/grupos').once('value')).val()||{}).filter(([g,v])=>v&&v.miembros&&v.miembros[W.from]).map(([g,v])=>({g,n:v.nombre||g}));}catch(e){W.grupos=[];}
+ W.step=W.to?2:3;if(W.step===3)return rvDo();rvPaint();}
+function rvStep2(){const m=W.m,p=W.pend,c=rvC(),to=P1(W.to),fr=P1(W.from);const grp=(tt,L,k)=>L.length?'<div class="qcf-fd"><label>'+tt+' <span class="qcf-ch">'+L.length+'</span> <button type="button" class="qcf-lk" data-r="'+k+'" style="margin-left:8px">Quitar todos</button></label>'+L.map(x=>{const key=k==='i'?'i|'+x.id:'d|'+x.i+'|'+x.id;const lbl=k==='i'?esc((x.i.nombre||x.id)):('<b>'+esc(x.d.codigo||x.id)+'</b> '+esc(x.d.titulo||x.d.nombre||''));return '<label class="qcf-ck"><input type="checkbox" data-k="'+key+'" '+(W.sel[key]?'checked':'')+'><span>'+lbl+'<small>'+(k==='i'?'Indicador asignado':esc(x.rs.join(' · ')||'Responsable')+(x.i?' · '+esc(QCF.insts()[x.i]?QCF.insts()[x.i].c:x.i):''))+'</small></span></label>';}).join('')+'</div>':'';
+ m.body.innerHTML='<div class="qcf-who" style="margin:8px 0 4px">'+av(fr)+'<div><b>'+esc(fr.nombre)+'</b><small>sale</small></div><span style="margin:0 8px;color:var(--c-mut)">'+ic('arrow-right')+'</span>'+av(to)+'<div><b>'+esc(to.nombre)+'</b><small>entra'+(c?' como '+esc(c.nombre):'')+'</small></div></div>'+
+ (p.total?grp('Documentos en trámite',p.tr,'t')+grp('Documentos publicados a su cargo',p.pu,'p')+grp('Indicadores asignados',p.ind,'i'):'<div class="qcf-empty" style="padding:22px"><b>No tiene pendientes</b>Solo se registrará el cambio de titular.</div>')+
+ '<div class="qcf-fd"><label>Opciones</label>'+(c?'<label class="qcf-ck"><input type="checkbox" data-o="perfil" '+(W.opts.perfil?'checked':'')+'><span><b>Actualizar el cargo en el perfil de '+esc(to.nombre.split(' ')[0])+'</b><small>El perfil dirá «'+esc(c.nombre)+'».</small></span></label>':'')+(fr.rol&&to.rol!==fr.rol?'<label class="qcf-ck"><input type="checkbox" data-o="rol" '+(W.opts.rol?'checked':'')+'><span><b>Darle el mismo rol de acceso</b><small>'+esc((QCF.roleList().find(r=>r.id===fr.rol)||{}).nombre||'')+'</small></span></label>':'')+(W.grupos.length?'<label class="qcf-ck"><input type="checkbox" data-o="grupos" '+(W.opts.grupos?'checked':'')+'><span><b>Pasarle sus grupos de Documentos</b><small>'+W.grupos.map(g=>esc(g.n)).join(', ')+'</small></span></label>':'')+'</div>'+
+ '<div class="qcf-sm"><b>Las firmas no cambian.</b> Los documentos publicados conservan a quien elaboró, revisó y aprobó. Solo cambia el responsable vigente, y cada traspaso queda en la bitácora del documento.</div>';
+ const n=()=>Object.values(W.sel).filter(Boolean).length;m.foot.innerHTML='<button type="button" class="qcf-btn" id="rv-bk" style="margin-right:auto">Atrás</button><button type="button" class="qcf-btn" data-x>Cancelar</button><button type="button" class="qcf-btn pri" id="rv-ok">Confirmar relevo'+(p.total?' · '+n()+' elementos':'')+'</button>';
+ const upd=()=>{$('#rv-ok',m.ov).textContent='Confirmar relevo'+(p.total?' · '+n()+' elementos':'');};
+ m.body.onchange=e=>{const t=e.target;if(t.dataset.k){W.sel[t.dataset.k]=t.checked;upd();}if(t.dataset.o)W.opts[t.dataset.o]=t.checked;};
+ m.body.onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const k=b.dataset.r;Object.keys(W.sel).forEach(x=>{if(k==='i'?x[0]==='i':x[0]==='d'){const d=x.split('|');const isPu=p.pu.some(y=>y.i===d[1]&&y.id===d[2]);if(k==='i'||(k==='p'?isPu:!isPu))W.sel[x]=false;}});rvStep2();};
+ $('#rv-bk',m.ov).onclick=()=>{W.step=1;rvPaint();};$('#rv-ok',m.ov).onclick=rvDo;}
+async function rvDo(){const c=rvC(),from=P1(W.from),to=W.to?P1(W.to):null,m=W.m;const at=Math.min(Date.now(),new Date(W.fecha+'T12:00:00').getTime()||Date.now());const hoy=W.fecha===new Date().toISOString().slice(0,10);const T=hoy?Date.now():at;const me=QA.me,meN=(QA.perfiles[me.uid]||{}).nombre||me.email;
+ const cargoN=c?c.nombre:(to&&to.cargo)||'';const rk=db.ref('config/relevos').push().key;const upd={};let nt=0,np=0,ni=0;const docs=[];
+ const btn=$('#rv-ok',m.ov)||$('#rv-nx',m.ov);if(btn){btn.disabled=true;btn.textContent='Aplicando…';}
+ if(to&&W.pend){W.pend.tr.forEach(x=>{if(!W.sel['d|'+x.i+'|'+x.id])return;const p='gdoc/inst/'+x.i+'/docs/'+x.id;const nuevo={uid:to.uid,nombre:to.nombre,cargo:cargoN||to.cargo||''};['elaborador','revisor','aprobador'].forEach(r=>{if(x.d[r]&&x.d[r].uid===from.uid)upd[p+'/'+r]=nuevo;});if(x.d.actual===from.uid)upd[p+'/actual']=to.uid;upd[p+'/actualizado']=Date.now();nt++;docs.push(x.i+'/'+x.id);
+   upd['gdoc/inst/'+x.i+'/log/'+x.id+'/'+db.ref().push().key]={uid:me.uid,nombre:meN,accion:'Relevo de responsable: '+from.nombre+' → '+to.nombre+(cargoN?' ('+cargoN+')':''),comentario:W.mot+(W.nota?' · '+W.nota:'')+' · efectivo '+W.fecha,fecha:Date.now(),tipo:'relevo',de:from.uid,a:to.uid};});
+  W.pend.pu.forEach(x=>{if(!W.sel['d|'+x.i+'|'+x.id])return;const p='gdoc/inst/'+x.i+'/docs/'+x.id;upd[p+'/resp']={uid:to.uid,nombre:to.nombre,cargo:cargoN||to.cargo||'',desde:T,de:from.uid,deNombre:from.nombre};np++;docs.push(x.i+'/'+x.id);
+   upd['gdoc/inst/'+x.i+'/log/'+x.id+'/'+db.ref().push().key]={uid:me.uid,nombre:meN,accion:'Relevo de responsable: '+from.nombre+' → '+to.nombre+(cargoN?' ('+cargoN+')':''),comentario:W.mot+(W.nota?' · '+W.nota:'')+' · las firmas no cambian · efectivo '+W.fecha,fecha:Date.now(),tipo:'relevo',de:from.uid,a:to.uid};});
+  W.pend.ind.forEach(x=>{if(W.sel['i|'+x.id]){upd['indicadores/'+x.id+'/asignadoUid']=to.uid;ni++;}});
+  if(c&&W.opts.perfil)upd['perfiles/'+to.uid+'/cargo']=c.nombre;}
+ if(c){const old=(c.tit||{})[from.uid];const hk=db.ref('config/cargos/'+c.id+'/hist').push().key;upd['config/cargos/'+c.id+'/hist/'+hk]={uid:from.uid,nombre:from.nombre,desde:old?old.desde||null:null,hasta:T,motivo:W.mot+(W.nota?' · '+W.nota:''),por:meN,relevo:rk,a:to?to.uid:null,aNombre:to?to.nombre:null};upd['config/cargos/'+c.id+'/tit/'+from.uid]=null;if(to)upd['config/cargos/'+c.id+'/tit/'+to.uid]={desde:T};}
+ upd['config/relevos/'+rk]={cid:c?c.id:null,cargo:cargoN||null,de:from.uid,deNombre:from.nombre,a:to?to.uid:null,aNombre:to?to.nombre:null,fecha:T,registrado:Date.now(),motivo:W.mot,nota:W.nota,por:meN,tramite:nt,publicados:np,indicadores:ni,docs:docs.slice(0,60)};
+ try{await db.ref().update(upd);}catch(e){toast('No se pudo aplicar el relevo: '+e.message,'error');if(btn){btn.disabled=false;btn.textContent='Confirmar relevo';}return;}
+ let extra='';if(to&&W.opts.grupos&&W.grupos&&W.grupos.length){try{const gu={};W.grupos.forEach(g=>{gu['gdoc/grupos/'+g.g+'/miembros/'+from.uid]=null;gu['gdoc/grupos/'+g.g+'/miembros/'+to.uid]=true;});await db.ref().update(gu);}catch(e){extra=' Los grupos no se pudieron mover (solo lo permite un administrador de configuración).';}}
+ if(to&&W.opts.rol&&from.rol){try{await QCF.applyRole(to.uid,from.rol);}catch(e){}}
+ QCF.log('cargos','Relevo '+(c?'de '+c.nombre:'de responsable')+': '+from.nombre+' → '+(to?to.nombre:'vacante'),from.nombre,to?to.nombre:'(vacante)',W.mot+(W.nota?' · '+W.nota:''),{rel:rk});
+ QCF.scan(true);m.close();toast('Relevo registrado'+(nt+np+ni?' · '+(nt+np)+' documentos'+(ni?' y '+ni+' indicadores':'')+' traspasados.':'.')+extra,'success');W=null;}
+})();
+
+/* ═══ Configuración v2 · secciones IV (módulos, canales, datos) ═══ */
+(function(){
+'use strict';
+const {D,S,esc,$,$$,ic,toast,ask,av,isAdmin,fmtD,reg}=QCF;
+const TREE=()=>(typeof QA_TREE!=='undefined'?QA_TREE:[]);
+/* ── MÓDULOS ── */
+const mods=()=>{const M=D.modulos||{};return TREE().filter(m=>m.tab).map((m,i)=>{const c=M[m.k]||{};return{k:m.k,t:m.t,def:m.t,i:m.i,d:m.d,vis:c.visible!==false,nombre:c.nombre||'',orden:c.orden!==undefined&&c.orden!==null?c.orden:(i+1)*10};}).sort((a,b)=>a.orden-b.orden);};
+reg({id:'modulos',g:'Módulos y canales',t:'Módulos',i:'puzzle-piece',d:'Qué módulos ve la organización, con qué nombre y en qué orden. Los permisos finos de cada módulo están en Roles y permisos.',kw:'módulos menú ocultar activar nombre orden indicadores auditorías documentos equipo dashboard iso',r:function(el){
+ const L=mods();el.innerHTML='<div class="qcf-card"><div class="qcf-bd">'+L.map((m,ix)=>'<div class="qcf-row" style="grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center"><span class="qcf-av" style="border-radius:12px;'+(m.vis?'':'background:var(--c-line2);color:var(--c-mut)')+'">'+ic(m.i.replace('fa-',''))+'</span><div><div class="qcf-lb">'+esc(m.nombre||m.def)+(m.nombre?'<span class="qcf-ch">Renombrado</span>':'')+(m.vis?'':'<span class="qcf-ch warn">Oculto</span>')+'</div><div class="qcf-ds">'+esc(m.d||'')+'</div><div class="qcf-act" style="margin-top:8px"><input class="qcf-in" style="max-width:220px;height:32px;font-size:12.5px" data-mn="'+m.k+'" value="'+esc(m.nombre)+'" placeholder="Nombre en el menú: '+esc(m.def)+'" maxlength="24" aria-label="Nombre visible de '+esc(m.def)+'"><button type="button" class="qcf-btn sm" data-a="md-up" data-k="'+m.k+'" '+(ix?'':'disabled')+' aria-label="Subir">'+ic('arrow-up')+'</button><button type="button" class="qcf-btn sm" data-a="md-dn" data-k="'+m.k+'" '+(ix<L.length-1?'':'disabled')+' aria-label="Bajar">'+ic('arrow-down')+'</button><button type="button" class="qcf-btn sm" data-a="md-pm" data-k="'+m.k+'">Permisos</button></div></div><label class="qcf-tg" title="'+(m.vis?'Visible':'Oculto')+'"><input type="checkbox" data-mv="'+m.k+'" '+(m.vis?'checked':'')+' aria-label="Mostrar '+esc(m.def)+'"><span></span></label></div>').join('')+'</div></div><div class="qcf-ds">Ocultar un módulo lo quita del menú para todas las personas; sus datos no se borran. Configuración nunca se oculta.</div>';}});
+const prevChg=QCF.chg;
+QCF.chg=function(e){const t=e.target;if(t.dataset&&t.dataset.mv){modVis(t.dataset.mv,t.checked,t);return;}if(t.dataset&&t.dataset.mn){modName(t.dataset.mn,t.value.trim());return;}if(t.dataset&&t.dataset.nt){ntf(t);return;}if(prevChg)prevChg(e);};
+async function modVis(k,on,t){const m=mods().find(x=>x.k===k);if(!on&&!await ask('Ocultar módulo','«'+(m.nombre||m.def)+'» dejará de verse en el menú para todas las personas. Los datos no se borran.','Ocultar',true)){t.checked=true;return;}await db.ref('config/modulos/'+k+'/visible').set(on);QCF.log('modulos',(on?'Mostró':'Ocultó')+' el módulo '+(m.nombre||m.def),!on,on);toast(on?'Módulo visible.':'Módulo oculto.');}
+async function modName(k,v){const m=mods().find(x=>x.k===k);if((m.nombre||'')===v)return;await db.ref('config/modulos/'+k+'/nombre').set(v||null);QCF.log('modulos','Renombró el módulo '+m.def,m.nombre||m.def,v||m.def);toast('Nombre actualizado.');}
+async function modMove(k,d){const L=mods(),i=L.findIndex(x=>x.k===k),j=i+d;if(j<0||j>=L.length)return;const a=L[i],b=L[j];const upd={};L.forEach((x,ix)=>{upd['config/modulos/'+x.k+'/orden']=(ix+1)*10;});upd['config/modulos/'+a.k+'/orden']=(j+1)*10;upd['config/modulos/'+b.k+'/orden']=(i+1)*10;await db.ref().update(upd);QCF.log('modulos','Cambió el orden del menú',L.map(x=>x.def).join(' › '),'movió '+a.def);}
+QCF.act['md-up']=t=>modMove(t.dataset.k,-1);QCF.act['md-dn']=t=>modMove(t.dataset.k,1);QCF.act['md-pm']=async t=>{if(!await QCF.guard())return;S.tab.roles='matriz';S.open={};TREE().forEach(m=>S.open['m'+m.k]=m.k===t.dataset.k);QCF.go('roles');};
+/* ── NOTIFICACIONES ── */
+const EV=[['docRevision','Documento enviado a revisión'],['docAprobado','Documento aprobado o publicado'],['docRevisionPeriodica','Revisión periódica próxima a vencer'],['indInforme','Informe de indicadores enviado'],['indResuelto','Informe aprobado o devuelto'],['audNueva','Auditoría creada o asignada'],['relevo','Relevo de cargo registrado'],['bajaPend','Usuario dado de baja con pendientes']];
+const CH=[['app','En la aplicación'],['correo','Correo'],['wa','WhatsApp']];
+reg({id:'notificaciones',g:'Módulos y canales',t:'Notificaciones',i:'bell',d:'Qué eventos avisan y por qué canal. Las preferencias quedan guardadas por evento.',kw:'notificaciones avisos correo whatsapp eventos canal',r:function(el){
+ const N=D.notif||{};el.innerHTML='<div class="qcf-al inf"><i class="fas fa-circle-info"></i><div><b>Estas preferencias se guardan hoy; el envío se activa canal por canal</b><span>Los avisos dentro de la aplicación ya funcionan donde existen. El correo y WhatsApp se conectarán en Integraciones.</span></div></div><div class="qcf-card"><div class="qcf-tw"><table class="qcf-tbl"><thead><tr><th>Evento</th>'+CH.map(c=>'<th style="text-align:center">'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+EV.map(e=>'<tr><td><b style="font-weight:650">'+esc(e[1])+'</b></td>'+CH.map(c=>{const on=(N[e[0]]||{})[c[0]]!==undefined?N[e[0]][c[0]]:c[0]==='app';return '<td style="text-align:center"><label class="qcf-tg"><input type="checkbox" data-nt="'+e[0]+'|'+c[0]+'" '+(on?'checked':'')+' aria-label="'+esc(e[1]+' · '+c[1])+'"><span></span></label></td>';}).join('')+'</tr>').join('')+'</tbody></table></div></div>';}});
+async function ntf(t){const [e,c]=t.dataset.nt.split('|');await db.ref('config/notif/'+e+'/'+c).set(t.checked);QCF.log('notificaciones',(EV.find(x=>x[0]===e)||[])[1]+' · '+(CH.find(x=>x[0]===c)||[])[1],!t.checked,t.checked);}
+/* ── INTEGRACIONES ── */
+let fbOn=null;db.ref('.info/connected').on('value',s=>{fbOn=!!s.val();if(S.sec==='integraciones'||S.sec==='salud')QCF.paint(true);});
+const host=u=>{try{return new URL(u).host}catch(e){return ''}};
+const INTEG=()=>[['firebase','Base de datos y acceso','Firebase Realtime Database y Authentication',true,null],['ia','Asistente de IA','Proxy seguro de inteligencia artificial',typeof GROQ_PROXY_URL!=='undefined',typeof GROQ_PROXY_URL!=='undefined'?GROQ_PROXY_URL:''],['apps','Apps Script','Resultados y respaldos de auditorías',typeof APPS_SCRIPT_URL!=='undefined',typeof APPS_SCRIPT_URL!=='undefined'?APPS_SCRIPT_URL:''],['img','Almacenamiento de imágenes','Fotos de perfil y evidencias',true,'https://api.cloudinary.com'],['wa','Agente de WhatsApp','Conectado a la base de Qualisig',false,'']];
+reg({id:'integraciones',g:'Módulos y canales',t:'Integraciones',i:'plug',d:'Servicios externos que usa Qualisig y su estado. Las claves y secretos nunca se muestran ni se guardan en el navegador.',kw:'integraciones firebase ia apps script cloudinary whatsapp conexión probar',r:function(el){
+ el.innerHTML='<div class="qcf-grid">'+INTEG().map(x=>{const st=S.itest&&S.itest[x[0]];return '<div class="qcf-tile"><h4>'+esc(x[1])+' '+(x[0]==='firebase'?'<span class="qcf-ch '+(fbOn?'ok':'bad')+'">'+(fbOn?'Conectado':'Sin conexión')+'</span>':x[3]?'<span class="qcf-ch ok">Configurado</span>':'<span class="qcf-ch">Sin configurar</span>')+'</h4><div class="qcf-ds" style="margin:0">'+esc(x[2])+'</div>'+(x[4]?'<div><code style="font:500 12px ui-monospace,Menlo,monospace;background:var(--c-wash);border:1px solid var(--c-line2);border-radius:7px;padding:3px 8px">'+esc(host(x[4]))+'</code></div>':'')+(st?'<div class="qcf-ds" style="margin:0;color:'+(st.ok?'var(--c-ok)':'var(--c-bad)')+'">'+esc(st.m)+'</div>':'')+'<div class="qcf-act" style="margin-top:auto">'+(x[0]==='firebase'||x[4]?'<button type="button" class="qcf-btn sm" data-a="it-t" data-k="'+x[0]+'">Probar conexión</button>':'')+'</div></div>';}).join('')+'</div>';}});
+QCF.act['it-t']=async t=>{const k=t.dataset.k,x=INTEG().find(z=>z[0]===k);S.itest=S.itest||{};t.disabled=true;t.textContent='Probando…';let r;
+ try{if(k==='firebase'){const t0=Date.now();await db.ref('config/org').once('value');r={ok:true,m:'Respondió en '+(Date.now()-t0)+' ms.'};}else{const c=new AbortController();setTimeout(()=>c.abort(),6000);await fetch(x[4],{method:'HEAD',mode:'no-cors',signal:c.signal});r={ok:true,m:'El servicio responde.'};}}catch(e){r={ok:false,m:'No respondió: '+(e.name==='AbortError'?'tiempo agotado':'revisa la conexión')+'.'};}
+ S.itest[k]=r;QCF.paint(true);};
+/* ── BITÁCORA ── */
+reg({id:'bitacora',g:'Datos y trazabilidad',t:'Registro de actividad',i:'clock-rotate-left',d:'Cada cambio de configuración, con quién lo hizo, cuándo y el valor anterior y el nuevo. No se puede editar ni borrar.',kw:'bitácora registro actividad auditoría cambios historial quién',r:async function(el){
+ el.innerHTML='<div class="qcf-sk"></div><div class="qcf-sk" style="width:70%"></div>';let L;try{L=await QCF.logs(400);}catch(e){el.innerHTML='<div class="qcf-card"><div class="qcf-empty"><i class="fas fa-lock"></i><b>No se puede leer el registro</b>Publica las reglas de Firebase actualizadas.</div></div>';return;}if(S.sec!=='bitacora')return;
+ const f=S.logf||{q:'',sec:'',p:1};S.logf=f;const secs=[...new Set(L.map(l=>l.sec))].filter(Boolean);
+ const view=()=>{const q=f.q.toLowerCase();const R=L.filter(l=>(!f.sec||l.sec===f.sec)&&(!q||[l.nombre,l.ruta,l.antes,l.despues,l.motivo].join(' ').toLowerCase().includes(q)));const pg=Math.max(1,Math.min(f.p,Math.ceil(R.length/25)||1)),S2=R.slice((pg-1)*25,pg*25);
+  $('#bt-l',el).innerHTML=S2.length?S2.map(l=>'<div class="qcf-lg"><time>'+fmtD(l.t,1)+'</time><div><b>'+esc(l.nombre||'—')+'</b> · '+esc(l.ruta||l.sec)+(l.motivo?' <span class="qcf-ch">'+esc(l.motivo)+'</span>':'')+((l.antes||l.despues)?'<div class="df">'+(l.antes?'<code title="'+esc(l.antes)+'">'+esc(l.antes)+'</code>':'')+((l.antes&&l.despues)?'<span style="color:var(--c-mut)">→</span>':'')+(l.despues?'<code title="'+esc(l.despues)+'">'+esc(l.despues)+'</code>':'')+'</div>':'')+'</div></div>').join(''):'<div class="qcf-empty"><i class="fas fa-clock-rotate-left"></i><b>Sin resultados</b>No hay cambios que coincidan con el filtro.</div>';
+  $('#bt-p',el).innerHTML=R.length>25?'<button type="button" class="qcf-btn sm" data-a="bt-p" data-d="-1" '+(pg<=1?'disabled':'')+'>Anterior</button><span class="qcf-ds" style="margin:0">'+pg+' de '+Math.ceil(R.length/25)+' · '+R.length+' registros</span><button type="button" class="qcf-btn sm" data-a="bt-p" data-d="1" '+(pg>=Math.ceil(R.length/25)?'disabled':'')+'>Siguiente</button>':'<span class="qcf-ds" style="margin:0">'+R.length+' registros</span>';};
+ el.innerHTML='<div class="qcf-fl"><input class="qcf-in" id="bt-q" type="search" placeholder="Buscar persona, ajuste o valor…" value="'+esc(f.q)+'" style="min-width:260px"><select class="qcf-sel" id="bt-s"><option value="">Todas las secciones</option>'+secs.map(s=>'<option'+(f.sec===s?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select><button type="button" class="qcf-btn" data-a="bt-x">'+ic('file-csv')+' Exportar CSV</button></div><div class="qcf-card"><div id="bt-l"></div></div><div id="bt-p" class="qcf-fl" style="justify-content:center"></div>';
+ view();QCF._bt={view,L,f};$('#bt-q',el).oninput=e=>{f.q=e.target.value;f.p=1;view();};$('#bt-s',el).onchange=e=>{f.sec=e.target.value;f.p=1;view();};}});
+QCF.act['bt-p']=t=>{QCF._bt.f.p+=Number(t.dataset.d);QCF._bt.view();};
+QCF.act['bt-x']=()=>{const q=QCF._bt;const esc2=v=>'"'+String(v||'').replace(/"/g,'""')+'"';const rows=[['Fecha','Persona','Sección','Ajuste','Antes','Después','Motivo']].concat(q.L.map(l=>[new Date(l.t).toISOString(),l.nombre,l.sec,l.ruta,l.antes,l.despues,l.motivo]));dl('qualisig_bitacora_'+new Date().toISOString().slice(0,10)+'.csv','﻿'+rows.map(r=>r.map(esc2).join(',')).join('\n'),'text/csv');};
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+/* ── DATOS: respaldo, exportar e importar configuración ── */
+const NODES=['org','parametros','cargos','roles','modulos','legal','notif'];
+async function collect(){const o={};for(const n of NODES){o[n]=(await db.ref('config/'+n).once('value')).val();}o.instituciones=(await db.ref('gdoc/instituciones').once('value')).val();return o;}
+reg({id:'datos',g:'Datos y trazabilidad',t:'Respaldo y datos',i:'database',d:'Copias de seguridad y traslado de la configuración. Exportar la configuración sirve para restaurarla o para montar otra organización igual.',kw:'respaldo backup exportar importar restaurar configuración json copia',r:function(el){
+ el.innerHTML='<div class="qcf-grid"><div class="qcf-tile"><h4>'+ic('database')+' Respaldo completo</h4><div class="qcf-ds" style="margin:0">Descarga todos los datos de Qualisig (auditorías, indicadores, documentos, perfiles y configuración) en un archivo JSON.</div><div class="qcf-act" style="margin-top:auto"><button type="button" class="qcf-btn pri" data-a="dt-bk">Descargar respaldo</button></div></div>'+
+ '<div class="qcf-tile"><h4>'+ic('file-export')+' Exportar configuración</h4><div class="qcf-ds" style="margin:0">Solo los ajustes: empresa, parámetros, cargos, roles, módulos, textos legales, notificaciones e instituciones. No incluye personas ni documentos.</div><div class="qcf-act" style="margin-top:auto"><button type="button" class="qcf-btn" data-a="dt-ex">Exportar JSON</button></div></div>'+
+ '<div class="qcf-tile"><h4>'+ic('file-import')+' Importar configuración</h4><div class="qcf-ds" style="margin:0">Carga un archivo exportado antes. Verás un resumen de lo que cambia y se descargará una copia de la configuración actual antes de aplicar.</div><div class="qcf-act" style="margin-top:auto"><button type="button" class="qcf-btn" data-a="dt-im">Elegir archivo…</button><input type="file" id="dt-f" accept="application/json,.json" hidden></div></div></div>'+
+ '<div class="qcf-card"><header><h3>Copias automáticas</h3></header><div class="qcf-bd pad"><div class="qcf-ds" style="margin:0">Realtime Database no hace copias automáticas en el plan gratuito. Programa una exportación diaria desde la consola de Firebase (Realtime Database → Copias de seguridad) o con una función programada. Mientras tanto, descarga un respaldo antes de cambios grandes.</div></div></div>';
+ $('#dt-f',el).onchange=impFile;}});
+QCF.act['dt-bk']=t=>{if(typeof qaRespaldo==='function')qaRespaldo(t);else toast('El respaldo no está disponible.','error');};
+QCF.act['dt-ex']=async()=>{const o=await collect();dl('qualisig_configuracion_'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({_formato:'qualisig-config',v:1,generado:new Date().toISOString(),por:(QA.me&&QA.me.email)||'',datos:o},null,1));QCF.log('datos','Exportó la configuración','','');toast('Configuración exportada.');};
+QCF.act['dt-im']=()=>$('#dt-f').click();
+async function impFile(e){const f=e.target.files[0];e.target.value='';if(!f)return;let J;try{J=JSON.parse(await f.text());}catch(er){return toast('El archivo no es un JSON válido.','error');}
+ if(!J||J._formato!=='qualisig-config'||!J.datos)return toast('Este archivo no es una exportación de configuración de Qualisig.','error');const cur=await collect();const keys=Object.keys(J.datos).filter(k=>NODES.includes(k)||k==='instituciones');
+ const sum=keys.map(k=>{const a=cur[k]||{},b=J.datos[k]||{};const same=JSON.stringify(a)===JSON.stringify(b);const n=o=>Object.keys(o||{}).length;return{k,same,a:n(a),b:n(b)};});
+ const m=QCF.modal({title:'Importar configuración',sub:'Archivo del '+fmtD(Date.parse(J.generado))+' · '+esc(J.por||'')});
+ m.body.innerHTML='<div class="qcf-card" style="margin:12px 0"><table class="qcf-tbl"><thead><tr><th>Sección</th><th>Ahora</th><th>Archivo</th><th></th></tr></thead><tbody>'+sum.map(s=>'<tr><td>'+esc(s.k)+'</td><td>'+s.a+'</td><td>'+s.b+'</td><td>'+(s.same?'<span class="qcf-ch">Igual</span>':'<span class="qcf-ch warn">Cambia</span>')+'</td></tr>').join('')+'</tbody></table></div><div class="qcf-sm"><b>Se reemplazarán</b> las secciones marcadas «Cambia». Antes de aplicar se descargará una copia de la configuración actual para poder volver atrás.</div>';
+ m.foot.innerHTML='<button type="button" class="qcf-btn" data-x>Cancelar</button><button type="button" class="qcf-btn pri" id="im-go" '+(sum.every(s=>s.same)?'disabled':'')+'>Aplicar importación</button>';
+ $('#im-go',m.ov).onclick=async()=>{dl('qualisig_configuracion_ANTES_'+Date.now()+'.json',JSON.stringify({_formato:'qualisig-config',v:1,generado:new Date().toISOString(),por:(QA.me&&QA.me.email)||'',datos:cur}));
+  try{for(const s of sum.filter(x=>!x.same)){const path=s.k==='instituciones'?'gdoc/instituciones':'config/'+s.k;const v=J.datos[s.k];if(v==null)await db.ref(path).remove();else await db.ref(path).set(v);}QCF.log('datos','Importó configuración',sum.filter(s=>!s.same).map(s=>s.k).join(', '),'archivo '+f.name);toast('Configuración importada.');m.close();}catch(er){toast('No se pudo importar: '+er.message,'error');}};}
+/* ── SALUD ── */
+reg({id:'salud',g:'Datos y trazabilidad',t:'Salud del sistema',i:'heart-pulse',d:'Revisión rápida de conexión, versión y lo que falta por configurar.',kw:'salud estado versión conexión alertas diagnóstico',r:async function(el){
+ el.innerHTML='<div class="qcf-sk"></div><div class="qcf-sk" style="width:70%"></div>';let ver='—';try{const t=await (await fetch('sw.js?'+Date.now(),{cache:'no-store'})).text();const m=/qualisig-[0-9a-z-]+/.exec(t);if(m)ver=m[0];}catch(e){}
+ const P=QCF.people(),act=P.filter(p=>p.activo),adm=act.filter(p=>p.admin);const A=await QCF.alerts();if(S.sec!=='salud')return;const sinRol=act.filter(p=>!p.rol).length,o={razonSocial:QCF.get('org.razonSocial'),nit:QCF.get('org.nit')};
+ const C=[[fbOn?'ok':'bad','Conexión con la base de datos',fbOn?'Conectado':'Sin conexión'],['ok','Versión instalada',ver],[adm.length>=2?'ok':'warn','Administradores','Activos: '+adm.length+(adm.length<2?' · se recomienda tener al menos dos':'')],[A.bajas.length?'warn':'ok','Personas inactivas con pendientes',A.bajas.length?A.bajas.length+' requieren relevo':'Ninguna'],[A.vacios.length?'warn':'ok','Cargos sin titular',A.vacios.length?A.vacios.map(k=>D.cargos[k].nombre).join(', '):'Ninguno'],[sinRol&&Object.keys(D.roles||{}).length?'warn':'ok','Personas sin rol',Object.keys(D.roles||{}).length?(sinRol?sinRol+' con permisos individuales':'Todas tienen rol'):'Aún no se usan roles'],[(o.razonSocial&&o.nit)?'ok':'warn','Datos de la empresa',(o.razonSocial&&o.nit)?'Completos':'Faltan razón social o NIT'],[((D.legal||{}).privacidad||{}).texto?'ok':'warn','Aviso de privacidad',((D.legal||{}).privacidad||{}).texto?'Publicado':'Sin publicar']];
+ QCF._health=C.filter(c=>c[0]!=='ok').length;const IC={ok:'check',warn:'exclamation',bad:'xmark'};
+ el.innerHTML='<div class="qcf-card"><div class="qcf-bd">'+C.map(c=>'<div class="qcf-row" style="grid-template-columns:auto 1fr;gap:14px"><span class="qcf-ch '+c[0]+'" style="width:26px;height:26px;padding:0;justify-content:center">'+ic(IC[c[0]])+'</span><div><div class="qcf-lb">'+esc(c[1])+'</div><div class="qcf-ds" style="margin:0">'+esc(c[2])+'</div></div></div>').join('')+'</div></div><div class="qcf-ds">La publicación de las reglas de Firebase se verifica manualmente en la consola (Realtime Database → Reglas).</div>';
+ const b=$('#qcf-nav .qcf-n[data-s="salud"]');if(b&&b.querySelector('b'))b.querySelector('b').remove();if(b&&QCF._health)b.insertAdjacentHTML('beforeend','<b>'+QCF._health+'</b>');}});
+/* ── APARIENCIA ── */
+reg({id:'apariencia',g:'Apariencia',t:'Apariencia',i:'palette',d:'Tema visual de la aplicación y densidad de este espacio.',kw:'apariencia tema oscuro navidad color densidad',r:function(el){
+ const dn=localStorage.getItem('qcf:dense')==='1';
+ el.innerHTML='<div class="qcf-card"><div class="qcf-bd"><div class="qcf-row"><div><div class="qcf-lb">Modo oscuro para todas las personas</div><div class="qcf-ds">Activa o quita el modo oscuro en las cuentas del equipo. Cada persona puede cambiarlo después desde su perfil.</div></div><div class="qcf-act"><button type="button" class="qcf-btn" onclick="qaOscuroTodos()">'+ic('moon')+' Cambiar para todos</button></div></div><div class="qcf-row"><div><div class="qcf-lb">Tema navideño</div><div class="qcf-ds">Decoración de temporada en el inicio de sesión y los encabezados.</div></div><div class="qcf-act"><button type="button" class="qcf-btn" onclick="qaNavidadTodos()">'+ic('snowflake')+' Cambiar para todos</button></div></div><div class="qcf-row"><div><div class="qcf-lb">Densidad de Configuración</div><div class="qcf-ds">Reduce los espacios para ver más ajustes a la vez. Solo afecta tu pantalla.</div></div><div><label class="qcf-tg"><input type="checkbox" data-dn="1" '+(dn?'checked':'')+' aria-label="Densidad compacta"><span></span></label></div></div><div class="qcf-row"><div><div class="qcf-lb">Color de marca</div><div class="qcf-ds">Se define en Empresa y se aplica a toda la aplicación.</div></div><div class="qcf-act"><button type="button" class="qcf-btn" data-a="go" data-s="org" data-fld="org.colorMarca">Cambiar color</button></div></div></div></div>';}});
+const pc2=QCF.chg;QCF.chg=function(e){const t=e.target;if(t.dataset&&t.dataset.dn){localStorage.setItem('qcf:dense',t.checked?'1':'0');$('#qcf').classList.toggle('qcf-dense',t.checked);return;}if(pc2)pc2(e);};
+/* orden de secciones */
+const ORD=['inicio','org','instituciones','legal','usuarios','cargos','procesos','grupos','roles','seguridad','docs','indicadores','modulos','notificaciones','integraciones','bitacora','datos','salud','apariencia'];
+QCF.SEC.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
+})();
+/* ═══ arranque ═══ */
+(function(){
+const sc=document.getElementById('screen-admin');if(!sc)return;
+const raw=window.showScreen;window.showScreen=function(n){const r=raw.apply(this,arguments);if(n==='admin'){try{QCF.mount();document.getElementById('qcf')&&document.getElementById('qcf').classList.toggle('qcf-dense',localStorage.getItem('qcf:dense')==='1');}catch(e){console.error('QCF mount',e);}}else{try{const w=document.getElementById('qa-wrap'),p=document.getElementById('screen-admin');if(w&&w.parentNode!==p)p.appendChild(w);}catch(e){}}return r;};
+auth.onAuthStateChanged(u=>{if(u){setTimeout(()=>{try{QCF.boot();}catch(e){}},400);setTimeout(()=>{try{QCF.domCheck();}catch(e){}},2200);}});
+if(sc.classList.contains('active'))try{QCF.mount();}catch(e){}
 })();
 
 </script>
