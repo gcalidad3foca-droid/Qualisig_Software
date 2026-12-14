@@ -21099,12 +21099,12 @@ window.GDS = (function(){
   async function save(manual){
     if (!st || !st.ed || !canEdit() || st.mode === 'tpl' || st.forma) return;
     try {
-      const h = st.ed.getContent(), b = A.base(st.i), up = {};
+      const S = st, h = st.ed.getContent(), b = A.base(st.i), up = {};
       const chg = h !== st.html; up[b + '/content/' + st.id] = h; up[b + '/docs/' + st.id + '/page'] = st.pg;
       if (chg) { up[b + '/docs/' + st.id + '/actualizado'] = A.TS(); const yo = A.me(), lg = st.log || [], lst = lg.filter(l => l.uid === yo.uid && l.accion === 'Contenido editado').sort((a, c) => (c.fecha || 0) - (a.fecha || 0))[0]; if (!lst || Date.now() - (lst.fecha || 0) > 10 * 60000) up[b + '/log/' + st.id + '/' + db.ref().push().key] = { uid: yo.uid, nombre: yo.nombre, accion: 'Contenido editado', fecha: A.TS() }; }
-      await db.ref().update(up); st.html = h; st.dirty = false; setSv('Guardado ' + new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), 'ok');
+      await db.ref().update(up); if (st === S) { S.html = h; S.dirty = false; setSv('Guardado ' + new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), 'ok'); }
       if (manual) toast('Cambios guardados', 'success');
-    } catch (e) { setSv('No se pudo guardar', 'er'); toast('No se pudo guardar: ' + e.message, 'error'); }
+    } catch (e) { if (st) setSv('No se pudo guardar', 'er'); toast('No se pudo guardar: ' + e.message, 'error'); }
   }
   async function saveTpl(){
     if (!st.ed) return;
@@ -21430,6 +21430,7 @@ window.GDS = (function(){
       G('Páginas', BB('cmd:mcePageBreak', 'fa-file-circle-plus', 'Salto de página')) +
       G('Tablas', BB('tablemenu', 'fa-table', 'Tabla')) +
       G('Ilustraciones', BB('imgfile', 'fa-image', 'Imagen', 'Insertar imagen desde tu equipo') + BB('imgurl', 'fa-link', 'Imagen en línea', 'Insertar imagen desde una URL')) +
+      G('Archivos', BB('adjunto', 'fa-paperclip', 'Documento', 'Subir un PDF, Word, Excel, imagen u otro archivo (máx. 10 MB) como enlace de descarga')) +
       G('Vínculos', BB('docref', 'fa-file-circle-check', 'Referenciar documento', 'Citar otro documento de Qualisig con un vínculo interno') + BB('cmd:mceLink', 'fa-link', 'Vínculo web') + BB('cmd:mceAnchor', 'fa-anchor', 'Marcador')) +
       G('Texto', BB('cmd:InsertHorizontalRule', 'fa-minus', 'Línea') + BB('cmd:mceInsertDate', 'fa-calendar-day', 'Fecha') + BB('cmd:mceShowCharmap', 'fa-omega', 'Símbolo') + BB('calloutmenu', 'fa-note-sticky', 'Recuadro')) +
       G('Documento', BB('importdocx', 'fa-file-word', 'Importar Word', 'Importar un archivo .docx')),
@@ -21741,6 +21742,7 @@ window.GDS = (function(){
       case 'tablemenu': return tableMenu(el);
       case 'calloutmenu': return menu(el, [['fa-circle-info', 'Nota', () => callout('nota')], ['fa-circle-exclamation', 'Importante', () => callout('importante')], ['fa-triangle-exclamation', 'Advertencia', () => callout('advertencia')]]);
       case 'imgfile': return pickFile('image/*', async f => { try { const u = await compressFile(f); if (arg === 'replace' && curImg()) { ed.dom.setAttrib(curImg(), 'src', u); ed.dom.setAttrib(curImg(), 'data-mce-src', u); ed.nodeChanged(); } else { ed.focus(); ed.insertContent('<img src="' + u + '" style="width:60%;height:auto">'); } mark(); } catch (er) { toast(er.message, 'error'); } });
+      case 'adjunto': return QADJ.dialog(ed, st.i, mark);
       case 'imgurl': return dlg({ title: 'Imagen en línea', text: 'Pega la dirección de la imagen (https://…).', ok: 'Insertar', fields: [{ id: 'u', label: 'URL de la imagen', req: true, ph: 'https://' }] }).then(v => { if (v) { ed.focus(); ed.insertContent('<img src="' + E(v.u) + '" style="width:60%;height:auto">'); mark(); } });
       case 'importdocx': return importDocx();
       case 'marginmenu': return menu(el, Object.keys(MARG).map(k => ['fa-border-none', MARG[k][1] + ' (' + (MARG[k][0] / 37.8).toFixed(1).replace('.', ',') + ' cm)', () => setPg('margin', k)]));
@@ -21886,7 +21888,7 @@ window.GDS = (function(){
       up[b + '/content/' + id] = html; up[b + '/docs/' + id + '/page'] = st.pg; up[b + '/docs/' + id + '/formas'] = n; up[b + '/docs/' + id + '/actualizado'] = A.TS();
       up[b + '/snapshots/' + id + '/v' + d.version + 'f' + n] = { version: d.version, forma: n, codigo: d.codigo, titulo: d.titulo, html, page: st.pg, hash: await sha(html), firmas: d.firmas || null, fechaPub: d.fechaPub || null, fecha: A.TS() };
       up[b + '/log/' + id + '/' + db.ref().push().key] = { uid: yo.uid, nombre: yo.nombre, accion: 'Cambio de forma (versión ' + pad3(d.version) + ')', comentario: r.c, fecha: A.TS() };
-      await db.ref().update(up); st.html = html; st.forma = false; st.busy = false; toast('Cambio de forma guardado', 'success'); await remount();
+      await db.ref().update(up); if (!st) { toast('Cambio de forma guardado', 'success'); return; } st.html = html; st.forma = false; st.busy = false; toast('Cambio de forma guardado', 'success'); await remount();
     } catch (e) { st.busy = false; toast('No se pudo guardar: ' + e.message, 'error'); }
   }
   async function nuevaVersion(){
@@ -24932,7 +24934,8 @@ reg({id:'datos',g:'Datos y trazabilidad',t:'Respaldo y datos',i:'database',d:'Co
  el.innerHTML='<div class="qcf-grid"><div class="qcf-tile"><h4>'+ic('database')+' Respaldo completo</h4><div class="qcf-ds" style="margin:0">Descarga todos los datos de Qualisig (auditorías, indicadores, documentos, perfiles y configuración) en un archivo JSON.</div><div class="qcf-act" style="margin-top:auto"><button type="button" class="qcf-btn pri" data-a="dt-bk">Descargar respaldo</button></div></div>'+
  '<div class="qcf-tile"><h4>'+ic('file-export')+' Exportar configuración</h4><div class="qcf-ds" style="margin:0">Solo los ajustes: empresa, parámetros, cargos, roles, módulos, textos legales, notificaciones e instituciones. No incluye personas ni documentos.</div><div class="qcf-act" style="margin-top:auto"><button type="button" class="qcf-btn" data-a="dt-ex">Exportar JSON</button></div></div>'+
  '<div class="qcf-tile"><h4>'+ic('file-import')+' Importar configuración</h4><div class="qcf-ds" style="margin:0">Carga un archivo exportado antes. Verás un resumen de lo que cambia y se descargará una copia de la configuración actual antes de aplicar.</div><div class="qcf-act" style="margin-top:auto"><button type="button" class="qcf-btn" data-a="dt-im">Elegir archivo…</button><input type="file" id="dt-f" accept="application/json,.json" hidden></div></div></div>'+
- '<div class="qcf-card"><header><h3>Copias automáticas</h3></header><div class="qcf-bd pad"><div class="qcf-ds" style="margin:0">Realtime Database no hace copias automáticas en el plan gratuito. Programa una exportación diaria desde la consola de Firebase (Realtime Database → Copias de seguridad) o con una función programada. Mientras tanto, descarga un respaldo antes de cambios grandes.</div></div></div>';
+ '<div class="qcf-card"><header><h3>Archivos adjuntos (Cloudflare R2)</h3></header><div class="qcf-bd pad"><div class="qcf-ds" style="margin:0 0 10px">Los documentos insertados en Documentos se guardan en el bucket qualisigev, carpeta Documents. Si dos personas suben el mismo archivo no se duplica, y las imágenes grandes se reducen. Los archivos que ya no están en ningún documento (ni en sus versiones) se pueden borrar tras 7 días.</div><div id="dt-adj-s" class="qcf-ds" style="margin:0 0 10px">Calculando…</div><button type="button" class="qcf-btn" data-a="dt-adjl" id="dt-adj-b" disabled>'+ic('broom')+' Borrar archivos sin uso</button></div></div>'+
+  '<div class="qcf-card"><header><h3>Copias automáticas</h3></header><div class="qcf-bd pad"><div class="qcf-ds" style="margin:0">Realtime Database no hace copias automáticas en el plan gratuito. Programa una exportación diaria desde la consola de Firebase (Realtime Database → Copias de seguridad) o con una función programada. Mientras tanto, descarga un respaldo antes de cambios grandes.</div></div></div>';
  $('#dt-f',el).onchange=impFile;}});
 QCF.act['dt-bk']=t=>{if(typeof qaRespaldo==='function')qaRespaldo(t);else toast('El respaldo no está disponible.','error');};
 QCF.act['dt-ex']=async()=>{const o=await collect();dl('qualisig_configuracion_'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({_formato:'qualisig-config',v:1,generado:new Date().toISOString(),por:(QA.me&&QA.me.email)||'',datos:o},null,1));QCF.log('datos','Exportó la configuración','','');toast('Configuración exportada.');};
@@ -24968,6 +24971,114 @@ const sc=document.getElementById('screen-admin');if(!sc)return;
 const raw=window.showScreen;window.showScreen=function(n){const r=raw.apply(this,arguments);if(n==='admin'){try{QCF.mount();document.getElementById('qcf')&&document.getElementById('qcf').classList.toggle('qcf-dense',localStorage.getItem('qcf:dense')==='1');}catch(e){console.error('QCF mount',e);}}else{try{const w=document.getElementById('qa-wrap'),p=document.getElementById('screen-admin');if(w&&w.parentNode!==p)p.appendChild(w);}catch(e){}}return r;};
 auth.onAuthStateChanged(u=>{if(u){setTimeout(()=>{try{QCF.boot();}catch(e){}},400);setTimeout(()=>{try{QCF.domCheck();}catch(e){}},2200);}});
 if(sc.classList.contains('active'))try{QCF.mount();}catch(e){}
+})();
+
+/* ── Adjuntos (Insertar documento) · Cloudflare R2, bucket qualisigev, carpeta Documents ── */
+window.QADJ=(function(){
+const MAX=10*1024*1024,GRACIA=7*864e5;
+const BLOQ=/^(exe|msi|bat|cmd|com|scr|js|mjs|vbs|ps1|sh|jar|html?|svg|apk|dll|app|dmg|lnk|php|reg)$/i;
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ext=n=>(String(n).split('.').pop()||'').toLowerCase();
+const safe=n=>{n=String(n||'archivo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'_').replace(/^_+|_+$/g,'');return(n.length>80?n.slice(-80):n)||'archivo';};
+const mb=b=>b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1).replace('.',',')+' MB';
+const hex=u=>Array.from(new Uint8Array(u)).map(b=>b.toString(16).padStart(2,'0')).join('');
+const TS=()=>firebase.database.ServerValue.TIMESTAMP;
+function toastx(m,t){try{(window.toast||window.showToast)(m,t);}catch(e){}}
+/* imágenes: se reducen antes de subir (ahorra espacio); si no queda más pequeña, se sube la original */
+async function prep(f){
+ const t=f.type;
+ if(!/^image\/(jpeg|png|webp)$/.test(t)||f.size<350*1024)return{blob:f,type:t||'application/octet-stream',name:f.name};
+ try{const bm=await createImageBitmap(f);const sc=Math.min(1,2200/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);const x=c.getContext('2d');
+  const png=t==='image/png';if(!png){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);}x.drawImage(bm,0,0,c.width,c.height);bm.close&&bm.close();
+  const b=await new Promise(r=>c.toBlob(r,png?'image/png':'image/jpeg',.85));
+  if(b&&b.size<f.size*0.95)return{blob:b,type:png?'image/png':'image/jpeg',name:f.name};}catch(e){}
+ return{blob:f,type:t,name:f.name};
+}
+function valida(f){
+ if(!f)throw new Error('Elige un archivo.');
+ if(f.size>MAX)throw new Error('El archivo pesa '+mb(f.size)+'. El máximo es 10 MB por carga.');
+ if(f.size<=0)throw new Error('El archivo está vacío.');
+ if(BLOQ.test(ext(f.name)))throw new Error('Este tipo de archivo (.'+ext(f.name)+') no está permitido por seguridad.');
+}
+const reg=(i,h)=>db.ref('gdoc/inst/'+i+'/adjuntos/'+h);
+async function subir(f,inst){
+ valida(f);
+ const p=await prep(f);const buf=await p.blob.arrayBuffer();
+ const h=hex(await crypto.subtle.digest('SHA-256',buf)).slice(0,24);
+ const snap=await reg(inst,h).once('value');
+ if(snap.exists()){const v=snap.val();try{reg(inst,h).update({uso:TS(),usos:(v.usos||1)+1});}catch(e){}return{key:v.key,nombre:safe(f.name),size:v.size||p.blob.size,dedup:true,h};}
+ const key='Documents/'+inst+'/'+h.slice(0,12)+'-'+safe(f.name);
+ await _r2SubirArchivo(new Blob([buf],{type:p.type}),key,p.type);
+ await reg(inst,h).set({key:key,nombre:f.name.slice(0,120),size:p.blob.size,tipo:p.type,fecha:TS(),uso:TS(),usos:1,uid:(auth.currentUser&&auth.currentUser.uid)||''});
+ return{key,nombre:safe(f.name),size:p.blob.size,dedup:false,h,ahorro:f.size-p.blob.size};
+}
+async function descargar(key,nombre){
+ try{const u=await _r2GenerarUrlDescargaFirmada(key,safe(nombre||key.split('/').pop()));const a=document.createElement('a');a.href=u;a.rel='noopener';a.download=safe(nombre);document.body.appendChild(a);a.click();a.remove();}
+ catch(e){toastx('No se pudo preparar la descarga: '+e.message,'error');}
+}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-r2key]');if(!a)return;
+ if(a.closest('.mce-content-body'))return;
+ e.preventDefault();e.stopPropagation();descargar(a.getAttribute('data-r2key'),a.getAttribute('data-fname'));},true);
+/* eliminar objeto (DELETE firmado, mismo esquema que la subida) */
+async function eliminarR2(key){
+ const host=R2_CONFIG.accountId+'.r2.cloudflarestorage.com',uri='/'+R2_CONFIG.bucket+'/'+key.split('/').map(_r2UriEncode).join('/');
+ const amz=new Date().toISOString().replace(/[:-]|\.\d{3}/g,''),ds=amz.slice(0,8),ph=await _r2Sha256Hex('');
+ const ch='host:'+host+'\nx-amz-content-sha256:'+ph+'\nx-amz-date:'+amz+'\n',sh='host;x-amz-content-sha256;x-amz-date';
+ const cr=['DELETE',uri,'',ch,sh,ph].join('\n'),sc=ds+'/'+R2_CONFIG.region+'/s3/aws4_request';
+ const sts=['AWS4-HMAC-SHA256',amz,sc,await _r2Sha256Hex(cr)].join('\n');
+ let k=await _r2HmacRaw(new TextEncoder().encode('AWS4'+R2_CONFIG.secretAccessKey),ds);k=await _r2HmacRaw(k,R2_CONFIG.region);k=await _r2HmacRaw(k,'s3');k=await _r2HmacRaw(k,'aws4_request');
+ const sig=_r2Hex(await _r2HmacRaw(k,sts));
+ const r=await fetch('https://'+host+uri,{method:'DELETE',headers:{'x-amz-content-sha256':ph,'x-amz-date':amz,'Authorization':'AWS4-HMAC-SHA256 Credential='+R2_CONFIG.accessKeyId+'/'+sc+', SignedHeaders='+sh+', Signature='+sig}});
+ if(!r.ok&&r.status!==404)throw new Error('R2 respondió '+r.status);
+}
+/* claves referenciadas por cualquier documento, versión publicada o plantilla */
+async function refs(inst){
+ const s=new Set(),re=/data-r2key=\\?"([^"\\]+)/g;
+ for(const p of['content','snapshots','config/plantillas']){const v=(await db.ref('gdoc/inst/'+inst+'/'+p).once('value')).val();if(!v)continue;const j=JSON.stringify(v);let m;while((m=re.exec(j)))s.add(m[1]);}
+ return s;
+}
+async function instList(){const o=(await db.ref('gdoc/inst').once('value')).val()||{};return Object.keys(o);}
+/* resumen: total, usados y huérfanos (con más de 7 días sin uso) */
+async function resumen(){
+ const out={tot:0,bytes:0,huer:[],huerBytes:0,recientes:0};
+ for(const i of await instList()){
+  const R=(await db.ref('gdoc/inst/'+i+'/adjuntos').once('value')).val()||{};const ks=Object.keys(R);if(!ks.length)continue;
+  const used=await refs(i);
+  ks.forEach(h=>{const v=R[h];out.tot++;out.bytes+=v.size||0;if(used.has(v.key))return;
+   if(Date.now()-(v.uso||v.fecha||0)<GRACIA){out.recientes++;return;}
+   out.huer.push({i,h,key:v.key,size:v.size||0,nombre:v.nombre});out.huerBytes+=v.size||0;});
+ }
+ return out;
+}
+async function limpiar(lista){
+ let n=0,b=0,fall=0;
+ for(const x of lista){try{await eliminarR2(x.key);await reg(x.i,x.h).remove();n++;b+=x.size;}catch(e){fall++;}}
+ return{n,b,fall};
+}
+/* diálogo del editor */
+function dialog(ed,inst,mark){
+ const ov=document.createElement('div');ov.className='gd-ovl';
+ ov.innerHTML='<div class="gd-mod"><h3>Insertar documento</h3><p>Sube un archivo (PDF, Word, Excel, PowerPoint, imágenes u otros). Quedará como un enlace que descarga el archivo. Máximo 10 MB por carga.</p>'+
+ '<div class="gd-f"><label>Archivo</label><input type="file" data-f="file" class="gd-in" style="padding:8px"><div data-info style="font-size:12px;color:#5B6B84;margin-top:6px;min-height:16px"></div></div>'+
+ '<div class="gd-f"><label>Texto a mostrar (opcional)</label><input type="text" data-f="txt" class="gd-in" placeholder="Si lo dejas vacío se usa el nombre del archivo"></div>'+
+ '<div style="font-size:12px;color:#5B6B84;margin:2px 0 10px">Si el mismo archivo ya fue cargado antes, se reutiliza y no ocupa espacio adicional. Las imágenes grandes se optimizan.</div>'+
+ '<div class="ft"><button class="gd-btn" data-x="n">Cancelar</button><button class="gd-btn pri" data-x="y">Insertar</button></div></div>';
+ document.body.appendChild(ov);
+ const fi=ov.querySelector('[data-f=file]'),tx=ov.querySelector('[data-f=txt]'),info=ov.querySelector('[data-info]'),ok=ov.querySelector('[data-x=y]');
+ const done=()=>ov.remove();let busy=false;
+ fi.onchange=()=>{const f=fi.files[0];info.style.color='#5B6B84';if(!f){info.textContent='';return;}
+  try{valida(f);info.textContent=f.name+' · '+mb(f.size);if(!tx.value)tx.placeholder=f.name;}catch(e){info.style.color='#B3261E';info.textContent=e.message;fi.value='';}};
+ ov.querySelector('[data-x=n]').onclick=()=>{if(!busy)done();};
+ ov.onmousedown=e=>{if(e.target===ov&&!busy)done();};
+ ok.onclick=async()=>{const f=fi.files[0];if(!f){info.style.color='#B3261E';info.textContent='Elige un archivo.';return;}
+  busy=true;ok.disabled=true;ok.textContent='Subiendo…';
+  try{const r=await subir(f,inst);const sel=(ed.selection&&ed.selection.getContent({format:'text'}))||'';const t=tx.value.trim()||sel.trim()||f.name;
+   const href=R2_CONFIG.publicUrlBase+'/'+r.key.split('/').map(encodeURIComponent).join('/');
+   ed.focus();ed.insertContent('<a class="gd-file" href="'+esc(href)+'" target="_blank" rel="noopener" data-r2key="'+esc(r.key)+'" data-fname="'+esc(r.nombre)+'" data-size="'+r.size+'" title="Descargar '+esc(f.name)+' ('+mb(r.size)+')">'+esc(t)+'</a>&nbsp;');
+   mark&&mark();done();toastx(r.dedup?'Insertado (el archivo ya existía, no se duplicó)':'Documento insertado','success');}
+  catch(e){busy=false;ok.disabled=false;ok.textContent='Insertar';info.style.color='#B3261E';info.textContent=(e&&e.message)||'No se pudo subir el archivo.';}};
+}
+return{dialog,subir,descargar,resumen,limpiar,MAX,mb};
 })();
 
 </script>
