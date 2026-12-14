@@ -25112,27 +25112,53 @@ return{dialog,subir,descargar,resumen,limpiar,MAX,mb};
   bub.style.left=x+'px';bub.style.top=y+'px';bub.classList.remove('on');void bub.offsetWidth;bub.classList.add('on');
   clearTimeout(bub._t);bub._t=setTimeout(function(){bub.classList.remove('on');},2600);
  }
+ var AC=null;
+ function sintetizar(){
+  var Cx=window.AudioContext||window.webkitAudioContext;if(!Cx)return;
+  try{AC=AC||new Cx();if(AC.state==='suspended')AC.resume();}catch(e){return;}
+  var t0=AC.currentTime+.05,out=AC.createGain();out.gain.value=.9;
+  var rev=AC.createConvolver(),n=Math.floor(AC.sampleRate*1.1),ir=AC.createBuffer(2,n,AC.sampleRate);
+  for(var c=0;c<2;c++){var d=ir.getChannelData(c);for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6);}
+  rev.buffer=ir;var wet=AC.createGain();wet.gain.value=.22;out.connect(AC.destination);out.connect(rev);rev.connect(wet);wet.connect(AC.destination);
+  var noiseBuf=AC.createBuffer(1,AC.sampleRate*.5,AC.sampleRate),nd=noiseBuf.getChannelData(0);for(var k=0;k<nd.length;k++)nd[k]=Math.random()*2-1;
+  /* tres "jo" graves y cálidos: fuente glotal + formantes de la vocal /o/, con vibrato, caída de tono y soplo de la "j" */
+  [[0,112,.36],[.46,104,.36],[.94,92,.6]].forEach(function(h){
+   var t=t0+h[0],f=h[1],dur=h[2];
+   var src=AC.createOscillator();src.type='sawtooth';
+   src.frequency.setValueAtTime(f*1.12,t);src.frequency.exponentialRampToValueAtTime(f,t+.09);src.frequency.exponentialRampToValueAtTime(f*.82,t+dur);
+   var lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=5.2;lg.gain.value=f*.014;lfo.connect(lg);lg.connect(src.frequency);
+   var env=AC.createGain();env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(.9,t+.07);env.gain.setValueAtTime(.9,t+dur*.45);env.gain.exponentialRampToValueAtTime(.001,t+dur);
+   var mix=AC.createGain();mix.gain.value=1;
+   [[480,.9,7],[820,.55,9],[2700,.12,12]].forEach(function(F){var bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=F[0];bp.Q.value=F[2];var g=AC.createGain();g.gain.value=F[1];src.connect(bp);bp.connect(g);g.connect(mix);});
+   var lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;
+   mix.connect(env);env.connect(lp);lp.connect(out);
+   var ns=AC.createBufferSource();ns.buffer=noiseBuf;var nb=AC.createBiquadFilter();nb.type='bandpass';nb.frequency.value=1400;nb.Q.value=.8;var ng=AC.createGain();
+   ng.gain.setValueAtTime(0,t);ng.gain.linearRampToValueAtTime(.16,t+.02);ng.gain.exponentialRampToValueAtTime(.001,t+.12);ns.connect(nb);nb.connect(ng);ng.connect(out);
+   src.start(t);lfo.start(t);src.stop(t+dur+.05);lfo.stop(t+dur+.05);ns.start(t);ns.stop(t+.14);
+  });
+  /* cascabeles al final */
+  [0,.07,.15,.24].forEach(function(dt,i){var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=2093+i*310;g.gain.setValueAtTime(0,t0+1.5+dt);g.gain.linearRampToValueAtTime(.07,t0+1.5+dt+.01);g.gain.exponentialRampToValueAtTime(.0008,t0+1.5+dt+.5);o.connect(g);g.connect(out);o.start(t0+1.5+dt);o.stop(t0+2.1+dt);});
+ }
  function voz(){
-  if(mute()||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
-  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance('¡Jo, jo, jo! ¡Feliz Navidad!');u.lang='es-ES';u.pitch=.5;u.rate=.8;u.volume=.8;
-   var v=(speechSynthesis.getVoices()||[]).filter(function(x){return /^es/i.test(x.lang);})[0];if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}
+  if(mute())return;
+  /* si existe una grabación real (santa.mp3 junto a index.html) se usa; si no, la voz sintetizada */
+  try{var a=new Audio('santa.mp3');a.volume=.9;a.onerror=sintetizar;var p=a.play();if(p&&p.catch)p.catch(sintetizar);}catch(e){sintetizar();}
  }
  function burst(x,y,c){
   var n=26+Math.floor(Math.random()*10);
-  for(var i=0;i<n;i++){var a=Math.PI*2*i/n+Math.random()*.2,s=55+Math.random()*85;P.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:0,L:1.3+Math.random()*.7,r:1.4+Math.random()*1.2,c:c});}
+  for(var i=0;i<n;i++){var a=Math.PI*2*i/n+Math.random()*.2,s=55+Math.random()*85;P.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:0,L:1.3+Math.random()*.7,r:1.7+Math.random()*1.3,c:c});}
  }
  function loop(t){
   var dt=Math.min(.05,(t-loop.t)/1000||.016);loop.t=t;var g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.globalCompositeOperation='lighter';
   P=P.filter(function(p){p.l+=dt;if(p.l>=p.L)return false;p.vx*=.985;p.vy=p.vy*.985+48*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
-   var a=Math.pow(1-p.l/p.L,1.4)*.8;g.globalAlpha=a;g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.r,0,6.283);g.fill();return true;});
+   var a=Math.pow(1-p.l/p.L,1.2)*.95;g.globalAlpha=a;g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.r,0,6.283);g.fill();return true;});
   if(P.length||loop.more>Date.now())raf=requestAnimationFrame(loop);else{raf=0;if(cv&&cv.parentNode)cv.parentNode.removeChild(cv);cv=null;}
  }
  function fuegos(r){
-  if(reduced())return;
   if(!cv){cv=document.createElement('canvas');cv.id='qs-nv-fw';cv.setAttribute('aria-hidden','true');var k=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*k;cv.height=innerHeight*k;document.body.appendChild(cv);cv.getContext('2d').setTransform(k,0,0,k,0,0);}
   loop.more=Date.now()+1300;
   var cx=r.left+r.width/2;
-  for(var i=0;i<5;i++)(function(i){setTimeout(function(){if(!cv)return;
+  for(var i=0;i<(reduced()?3:5);i++)(function(i){setTimeout(function(){if(!cv)return;
    var x=Math.max(60,Math.min(innerWidth-60,cx+(Math.random()-.5)*Math.min(innerWidth*.7,520))),y=Math.max(70,Math.min(innerHeight*.5,r.bottom+40+Math.random()*innerHeight*.28));
    burst(x,y,COL[(Math.floor(Math.random()*COL.length)+i)%COL.length]);},i*260);})(i);
   if(!raf){loop.t=performance.now();raf=requestAnimationFrame(loop);}
