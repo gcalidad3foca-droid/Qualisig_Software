@@ -24449,6 +24449,24 @@ html.qs-dark .qcf-bar{background:#232C3D;border:1px solid #33405a}
  .qcf-grid{grid-template-columns:1fr}
  .qcf-md>footer{flex-wrap:wrap}.qcf-md>footer .qcf-btn{flex:1 1 auto;justify-content:center;margin-right:0!important}
 }
+/* Navidad: panel lateral con nieve azul sutil + Santa clicable */
+html.qs-navidad .qs-side{--nvs:#fff;isolation:isolate;background:linear-gradient(180deg,#E4EFFD 0%,#D8E7FB 52%,#E6F0FD 100%);border-right-color:#C3D6F1}
+html.qs-navidad .qs-side::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.75;background-image:radial-gradient(circle,var(--nvs) 1.1px,transparent 1.9px),radial-gradient(circle,var(--nvs) 1px,transparent 1.7px),radial-gradient(circle,var(--nvs) 1.7px,transparent 2.5px);background-size:84px 104px,134px 164px,206px 236px;background-position:0 0,38px 58px,86px 22px;animation:nvSnowSide 46s linear infinite}
+@keyframes nvSnowSide{to{background-position:0 104px,38px 222px,86px 258px}}
+html.qs-dark.qs-navidad .qs-side{--nvs:rgba(170,198,255,.6);background:linear-gradient(180deg,#0F1C36 0%,#0C1730 55%,#0E1A33 100%);border-right-color:#21365E}
+@media(prefers-reduced-motion:reduce){html.qs-navidad .qs-side::before{animation:none}}
+html.qs-navidad #qs-nv-sl{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#qs-nv-jo{position:fixed;z-index:100004;pointer-events:none;padding:9px 16px;border-radius:99px;background:#fff;color:#C0392B;font:800 16px/1.2 Inter,system-ui,sans-serif;letter-spacing:.2px;white-space:nowrap;box-shadow:0 10px 26px -12px rgba(14,26,51,.45),0 0 0 1px rgba(192,57,43,.18);opacity:0;transform:translateY(6px) scale(.94);transition:opacity .25s ease,transform .25s ease}
+#qs-nv-jo.on{opacity:1;transform:none}
+#qs-nv-jo small{display:block;font-size:12px;font-weight:700;color:#1E4FA3;text-align:center;margin-top:1px}
+html.qs-dark #qs-nv-jo{background:#18233F;color:#FF8A7A;box-shadow:0 10px 26px -12px #000,0 0 0 1px #2A3C68}
+html.qs-dark #qs-nv-jo small{color:#9DB8F0}
+#qs-nv-fw{position:fixed;inset:0;width:100%;height:100%;z-index:100003;pointer-events:none}
+@media(min-width:901px){
+html.qs-navidad .qcf-nav{--nvs:#fff;isolation:isolate;background:linear-gradient(180deg,#E4EFFD 0%,#D8E7FB 52%,#E6F0FD 100%);border-right-color:#C3D6F1}
+html.qs-navidad .qcf-nav::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.75;background-image:radial-gradient(circle,var(--nvs) 1.1px,transparent 1.9px),radial-gradient(circle,var(--nvs) 1px,transparent 1.7px),radial-gradient(circle,var(--nvs) 1.7px,transparent 2.5px);background-size:84px 104px,134px 164px,206px 236px;background-position:0 0,38px 58px,86px 22px;animation:nvSnowSide 46s linear infinite}
+html.qs-dark.qs-navidad .qcf-nav{--nvs:rgba(170,198,255,.6);background:linear-gradient(180deg,#0F1C36 0%,#0C1730 55%,#0E1A33 100%);border-right-color:#21365E}
+}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
@@ -25079,6 +25097,53 @@ function dialog(ed,inst,mark){
   catch(e){busy=false;ok.disabled=false;ok.textContent='Insertar';info.style.color='#B3261E';info.textContent=(e&&e.message)||'No se pudo subir el archivo.';}};
 }
 return{dialog,subir,descargar,resumen,limpiar,MAX,mb};
+})();
+
+/* Santa (trineo) clicable: dice "¡Jo, jo, jo!" + fuegos artificiales sutiles */
+(function(){
+ var lock=0,bub,cv,raf=0,P=[];
+ var COL=['#E74C3C','#F1C40F','#3FA7F5','#2ECC71','#B06AE0','#FF8C42','#FF6FA5'];
+ function mute(){try{return localStorage.getItem('qs:nv:mute')==='1';}catch(e){return false;}}
+ function reduced(){return window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;}
+ function burbuja(r){
+  if(!bub){bub=document.createElement('div');bub.id='qs-nv-jo';bub.setAttribute('role','status');document.body.appendChild(bub);}
+  bub.innerHTML='¡Jo, jo, jo!<small>¡Feliz Navidad!</small>';
+  var w=bub.offsetWidth||150,x=Math.max(10,Math.min(innerWidth-w-10,r.left+r.width/2-w/2)),y=Math.min(innerHeight-70,r.bottom+8);
+  bub.style.left=x+'px';bub.style.top=y+'px';bub.classList.remove('on');void bub.offsetWidth;bub.classList.add('on');
+  clearTimeout(bub._t);bub._t=setTimeout(function(){bub.classList.remove('on');},2600);
+ }
+ function voz(){
+  if(mute()||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
+  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance('¡Jo, jo, jo! ¡Feliz Navidad!');u.lang='es-ES';u.pitch=.5;u.rate=.8;u.volume=.8;
+   var v=(speechSynthesis.getVoices()||[]).filter(function(x){return /^es/i.test(x.lang);})[0];if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}
+ }
+ function burst(x,y,c){
+  var n=26+Math.floor(Math.random()*10);
+  for(var i=0;i<n;i++){var a=Math.PI*2*i/n+Math.random()*.2,s=55+Math.random()*85;P.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:0,L:1.3+Math.random()*.7,r:1.4+Math.random()*1.2,c:c});}
+ }
+ function loop(t){
+  var dt=Math.min(.05,(t-loop.t)/1000||.016);loop.t=t;var g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.globalCompositeOperation='lighter';
+  P=P.filter(function(p){p.l+=dt;if(p.l>=p.L)return false;p.vx*=.985;p.vy=p.vy*.985+48*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+   var a=Math.pow(1-p.l/p.L,1.4)*.8;g.globalAlpha=a;g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.r,0,6.283);g.fill();return true;});
+  if(P.length||loop.more>Date.now())raf=requestAnimationFrame(loop);else{raf=0;if(cv&&cv.parentNode)cv.parentNode.removeChild(cv);cv=null;}
+ }
+ function fuegos(r){
+  if(reduced())return;
+  if(!cv){cv=document.createElement('canvas');cv.id='qs-nv-fw';cv.setAttribute('aria-hidden','true');var k=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*k;cv.height=innerHeight*k;document.body.appendChild(cv);cv.getContext('2d').setTransform(k,0,0,k,0,0);}
+  loop.more=Date.now()+1300;
+  var cx=r.left+r.width/2;
+  for(var i=0;i<5;i++)(function(i){setTimeout(function(){if(!cv)return;
+   var x=Math.max(60,Math.min(innerWidth-60,cx+(Math.random()-.5)*Math.min(innerWidth*.7,520))),y=Math.max(70,Math.min(innerHeight*.5,r.bottom+40+Math.random()*innerHeight*.28));
+   burst(x,y,COL[(Math.floor(Math.random()*COL.length)+i)%COL.length]);},i*260);})(i);
+  if(!raf){loop.t=performance.now();raf=requestAnimationFrame(loop);}
+ }
+ document.addEventListener('click',function(e){
+  var s=e.target.closest&&e.target.closest('#qs-nv-sl');if(!s)return;
+  e.preventDefault();e.stopPropagation();
+  if(Date.now()<lock)return;lock=Date.now()+2200;
+  var r=s.getBoundingClientRect();burbuja(r);voz();fuegos(r);
+ },true);
+ window.qsSantaHoHoHo=function(){var s=document.getElementById('qs-nv-sl');if(s)s.click();};
 })();
 
 </script>
