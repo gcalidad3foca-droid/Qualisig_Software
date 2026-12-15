@@ -20983,6 +20983,7 @@ window.GDS = (function(){
       if (ed) wf.push('<button class="gd-btn" data-a="save"><i class="fas fa-floppy-disk"></i><span>Guardar</span></button>');
       if (fl && d.estado === 'elaboracion') wf.push('<button class="gd-btn pri" data-a="fin"><i class="fas fa-flag-checkered"></i><span>Finalizar elaboración</span></button>');
       if (fl && d.estado === 'revision') wf.push('<button class="gd-btn dng" data-a="mv:elaboracion"><i class="fas fa-rotate-left"></i><span>Devolver</span></button>', '<button class="gd-btn pri" data-a="mv:aprobacion"><i class="fas fa-check"></i><span>Aprobar revisión</span></button>');
+      if (canCC() && !st.forma) wf.push('<button class="gd-btn" data-a="cce" title="Ver y editar el control de cambios de esta versión"><i class="fas fa-clock-rotate-left"></i><span>Control de cambios</span></button>');
       if (st.forma) wf.push('<button class="gd-btn" data-a="formacancel"><i class="fas fa-xmark"></i><span>Cancelar</span></button>', '<button class="gd-btn ok" data-a="formasave"><i class="fas fa-check"></i><span>Guardar cambio de forma</span></button>');
       else if (d.estado === 'publicado' && ((d.elaborador || {}).uid === A.uid() || A.can('versionar'))) wf.push('<button class="gd-btn" data-a="forma" title="Corrección editorial: no cambia la versión ni pasa por revisión"><i class="fas fa-pen"></i><span>Cambio de forma</span></button>', '<button class="gd-btn pri" data-a="nuevaver" title="Modificación de fondo: genera una nueva versión con control de cambios"><i class="fas fa-code-branch"></i><span>Nueva versión</span></button>');
       if (d.estado === 'publicado' && !st.forma && (((d.elaborador || {}).uid === A.uid()) || A.isAdmin() || A.can('obsoleto'))) wf.push('<button class="gd-btn dng" data-a="obsoleto" title="Retirar el documento de uso"><i class="fas fa-box-archive"></i><span>Marcar obsoleto</span></button>');
@@ -21731,6 +21732,7 @@ window.GDS = (function(){
       case 'savetpl': return saveTpl();
       case 'mv': return arg === 'revision' ? finalizar() : move(arg);
       case 'fin': return finalizar();
+      case 'cce': return editCC();
       case 'restaurar': return restaurar(st.i, st.id);
       case 'pdf': return exportMenu(el, 'pdf');
       case 'word': return exportMenu(el, 'word');
@@ -21838,6 +21840,80 @@ window.GDS = (function(){
 
   // ── Flujo de estados ───────────────────────────
   async function sha(t){ try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } }
+  // ── Texto enriquecido del control de cambios ──
+  const CC_OK = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', UL: 'ul', OL: 'ol', LI: 'li', BR: 'br' };
+  function ccClean(html){
+    const src = document.createElement('div'); src.innerHTML = String(html || '');
+    const walk = n => { let o = ''; n.childNodes.forEach(c => {
+      if (c.nodeType === 3) { o += E(c.nodeValue.replace(/ /g, ' ')); return; }
+      if (c.nodeType !== 1) return; const t = c.nodeName, k = CC_OK[t], inner = walk(c);
+      if (k === 'br') o += '<br>';
+      else if (k === 'ul' || k === 'ol') o += '<' + k + ' style="margin:0;padding-left:18px">' + inner + '</' + k + '>';
+      else if (k) o += '<' + k + '>' + inner + '</' + k + '>';
+      else if (t === 'P' || t === 'DIV') o += (o && !/<br>$|<\/(ul|ol|li)>$/.test(o) ? '<br>' : '') + inner;
+      else o += inner; });
+      return o; };
+    return walk(src).replace(/(<br>)+$/g, '').replace(/<li>(<br>)+/g, '<li>').replace(/<(b|i|u)><\/\1>/g, '');
+  }
+  function ccText(html){
+    const box = document.createElement('div'); box.innerHTML = ccClean(html);
+    box.querySelectorAll('li').forEach((li, i) => { const p = li.parentNode.nodeName === 'OL' ? (i + 1) + '. ' : '• '; li.insertAdjacentText('afterbegin', p); li.insertAdjacentHTML('beforeend', '\n'); });
+    box.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+    return box.textContent.replace(/\n{2,}/g, '\n').trim();
+  }
+  function ccFromText(t){
+    const L = String(t || '').split('\n').map(l => l.trim()).filter(Boolean); if (!L.length) return '';
+    const hasB = L.some(l => /^[-•*]\s/.test(l));
+    if (L.length === 1 && !hasB) return E(L[0]);
+    return '<ul style="margin:0;padding-left:18px">' + L.map(l => '<li>' + E(l.replace(/^[-•*]\s*/, '')) + '</li>').join('') + '</ul>';
+  }
+  function ccCell(box, ver){ const pad = pad3(ver); let hit = null; box.querySelectorAll('tr').forEach(tr => { const c = [...tr.children]; if (!hit && c.length >= 3 && String(c[c.length - 1].textContent || '').replace(/ /g, ' ').trim() === pad) hit = c[1]; }); return hit; }
+  function getChange(html, ver){ const box = document.createElement('div'); box.innerHTML = html || ''; const c = ccCell(box, ver); return c ? ccClean(c.innerHTML) : ''; }
+  function putChange(html, fecha, dh, ver){
+    let box = document.createElement('div'); box.innerHTML = html || ''; let c = ccCell(box, ver);
+    if (!c) { box.innerHTML = addChangeRow(html || '', fecha, 'x', ver); c = ccCell(box, ver); }
+    if (c) c.innerHTML = ccClean(dh);
+    return box.innerHTML;
+  }
+  function rte(init, ph){
+    const w = document.createElement('div'); w.className = 'gd-rte';
+    const B = [['bold', 'fa-bold', 'Negrita (Ctrl+B)'], ['italic', 'fa-italic', 'Cursiva (Ctrl+I)'], ['underline', 'fa-underline', 'Subrayado (Ctrl+U)'], '|', ['insertUnorderedList', 'fa-list-ul', 'Viñetas'], ['insertOrderedList', 'fa-list-ol', 'Numeración'], '|', ['undo', 'fa-rotate-left', 'Deshacer'], ['redo', 'fa-rotate-right', 'Rehacer'], ['removeFormat', 'fa-eraser', 'Quitar formato']];
+    w.innerHTML = '<div class="rt-bar" role="toolbar" aria-label="Formato del control de cambios">' + B.map(b => b === '|' ? '<u></u>' : '<button type="button" data-c="' + b[0] + '" title="' + b[2] + '" aria-label="' + b[2] + '"><i class="fas ' + b[1] + '"></i></button>').join('') + '<span class="rt-n" aria-live="polite"></span></div><div class="rt-ed" contenteditable="true" role="textbox" aria-multiline="true" data-ph="' + E(ph || '') + '"></div>';
+    const ed = w.querySelector('.rt-ed'), nn = w.querySelector('.rt-n'); ed.innerHTML = ccClean(init);
+    const upd = () => { const bt = w.querySelectorAll('.rt-bar button[data-c]'); bt.forEach(b => { let on = false; try { on = ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].includes(b.dataset.c) && document.queryCommandState(b.dataset.c); } catch (e) { } b.classList.toggle('on', on); }); const n = ccText(ed.innerHTML).length; nn.textContent = n ? n + ' caracteres' : ''; };
+    w.addEventListener('mousedown', e => { if (e.target.closest('.rt-bar button')) e.preventDefault(); });
+    w.addEventListener('click', e => { const b = e.target.closest('.rt-bar button[data-c]'); if (!b) return; ed.focus(); document.execCommand(b.dataset.c, false, null); upd(); });
+    ed.addEventListener('paste', e => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertHTML', false, ccFromText(t) || E(t)); });
+    ['input', 'keyup', 'mouseup', 'focus'].forEach(ev => ed.addEventListener(ev, upd));
+    upd();
+    return { el: w, ed, html: () => ccClean(ed.innerHTML), text: () => ccText(ed.innerHTML), set: h => { ed.innerHTML = ccClean(h); upd(); }, focus: () => { ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } };
+  }
+
+  // ── Diálogo de paso (comentario opcional + firma) ──
+  function stepDlg(o){
+    return new Promise(res => {
+      const ov = document.createElement('div'); ov.className = 'gd-ovl';
+      const fl = x => '<span class="sd-st ' + x + '">' + E(EST[x] || x) + '</span>', when = new Date().toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' });
+      ov.innerHTML = '<div class="gd-mod gd-sd" role="dialog" aria-modal="true"><div class="sd-h"><span class="sd-ic ' + o.tone + '"><i class="fas ' + o.icon + '"></i></span><div><h3>' + E(o.title) + '</h3><p>' + E(o.text) + '</p></div></div>' +
+        '<div class="sd-flow">' + fl(o.from) + '<i class="fas fa-arrow-right-long"></i>' + fl(o.to) + '</div>' +
+        (o.sign ? '<div class="sd-sg"><i class="fas fa-signature"></i><span>Firmará <b>' + E(o.yo.nombre) + '</b>' + (o.yo.cargo ? ' · ' + E(o.yo.cargo) : '') + '<small>' + when + '</small></span></div>' : '') +
+        '<div class="sd-l"><label for="sd-c">' + E(o.label) + '</label><em class="' + (o.req ? 'rq' : 'op') + '">' + (o.req ? 'Obligatorio' : 'Opcional') + '</em></div>' +
+        '<textarea id="sd-c" class="gd-ta" maxlength="600" placeholder="' + E(o.ph) + '"></textarea>' +
+        '<div class="sd-q">' + (o.quick || []).map(q => '<button type="button" data-q="' + E(q) + '">' + E(q) + '</button>').join('') + '<span class="sd-n">0/600</span></div>' +
+        '<div class="ft"><button class="gd-btn" data-x="n">Cancelar</button><button class="gd-btn pri" data-x="y"><span>' + E(o.ok) + '</span></button></div></div>';
+      document.body.appendChild(ov);
+      const ta = ov.querySelector('#sd-c'), nn = ov.querySelector('.sd-n'), by = ov.querySelector('[data-x=y]');
+      const done = v => { ov.remove(); res(v); };
+      ta.addEventListener('input', () => { nn.textContent = ta.value.length + '/600'; ta.style.borderColor = ''; });
+      ov.addEventListener('click', e => { const q = e.target.closest('[data-q]'); if (q) { ta.value = ta.value ? ta.value.replace(/\s+$/, '') + '. ' + q.dataset.q : q.dataset.q; ta.dispatchEvent(new Event('input')); ta.focus(); } });
+      ov.querySelector('[data-x=n]').onclick = () => done(null);
+      by.onclick = () => { if (o.req && !ta.value.trim()) { ta.style.borderColor = '#D8443A'; ta.focus(); return; } done({ c: ta.value.trim() }); };
+      ov.onmousedown = e => { if (e.target === ov) done(null); };
+      ov.addEventListener('keydown', e => { if (e.key === 'Escape') done(null); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) by.click(); });
+      ta.focus();
+    });
+  }
+
   // ── Progreso visible de cada paso del flujo ──
   function prog(title, labels){
     const ov = document.createElement('div'); ov.className = 'gd-ovl gd-pg'; ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'polite');
@@ -21856,10 +21932,11 @@ window.GDS = (function(){
     const L = { revision: ['Enviar a revisión', 'Enviarás el documento a ' + nm('revisor') + '. Dejarás de poder editarlo.', 'Enviar'], aprobacion: ['Aprobar revisión', 'Quedará tu firma como revisión y pasará a ' + nm('aprobador') + '.', 'Aprobar'], publicado: ['Aprobar y activar', 'Se activará la versión ' + String((d.version || 0) + 1).padStart(3, '0') + ' con fecha de vigencia de hoy. Quedará firmada y bloqueada.', 'Activar'], elaboracion: ['Devolver a elaboración', 'El documento volverá a ' + nm('elaborador') + '. Explica qué debe ajustar.', 'Devolver'] }[to];
     let r = pre;
     if (!r) {
-      r = await dlg({ title: L[0], text: L[1], ok: L[2], fields: [to === 'elaboracion' ? { id: 'c', label: 'Motivo de la devolución', type: 'area', req: true, ph: 'Ej. Falta el alcance y las definiciones.' } : { id: 'c', label: 'Comentario (opcional)', type: 'area', req: false, ph: 'Ej. Revisado sin observaciones.' }] });
+      const TONE = { revision: 'blue', aprobacion: 'blue', publicado: 'green', elaboracion: 'red' }[to], ICON = { revision: 'fa-paper-plane', aprobacion: 'fa-check', publicado: 'fa-circle-check', elaboracion: 'fa-rotate-left' }[to];
+      r = await stepDlg({ title: L[0], text: L[1], ok: L[2], tone: TONE, icon: ICON, from, to, sign: to !== 'elaboracion', yo, req: to === 'elaboracion', label: to === 'elaboracion' ? 'Motivo de la devolución' : 'Comentario', ph: to === 'elaboracion' ? 'Ej. Falta el alcance y las definiciones.' : 'Ej. Revisado sin observaciones.', quick: to === 'elaboracion' ? ['Falta información', 'Corregir formato', 'Ajustar el alcance'] : ['Sin observaciones', 'Cumple lo requerido', 'Aprobado con ajustes menores'] });
       if (!r) return;
     }
-    const cm = (typeof r === 'object' && r.c ? String(r.c).trim() : '') || null, cc = (pre && pre.cc) || null;
+    const cm = (typeof r === 'object' && r.c ? String(r.c).trim() : '') || null, cc = (pre && pre.cc) || null, ch = (pre && pre.ch) || (cc ? ccFromText(cc) : '');
     clearTimeout(st.saveT); st.busy = true;
     const P = prog(L[0], PG);
     try {
@@ -21875,17 +21952,17 @@ window.GDS = (function(){
         patch.actual = d.revisor.uid; patch.firmas = { ...(d.firmas || {}), elaboro: fm };
         if (cc) {
           if (d.nv) {
-            html = (window.GDAI && window.GDAI.setChangeDesc(html, d.nv, cc)) || addChangeRow(html, A.iso(Date.now()), cc.replace(/^[-•*]\s*/gm, '• '), d.nv);
+            html = putChange(html, A.iso(Date.now()), ch, d.nv);
             const key = Object.keys(d.cambios || {}).find(k => (d.cambios[k] || {}).version === d.nv);
             if (key) up[p + '/cambios/' + key + '/descripcion'] = cc; else up[p + '/cambios/' + db.ref().push().key] = { version: d.nv, fecha: A.TS(), descripcion: cc, autor: yo.nombre, uid: yo.uid };
-          } else { up[p + '/ccv1'] = cc; patch.ccv1 = cc; }
+          } else { up[p + '/ccv1'] = cc; up[p + '/ccv1h'] = ch; patch.ccv1 = cc; patch.ccv1h = ch; }
         }
       }
       if (to === 'aprobacion') { up[p + '/actual'] = d.aprobador.uid; up[p + '/firmas/reviso'] = firma; accion = 'Revisión aprobada'; patch.actual = d.aprobador.uid; patch.firmas = { ...(d.firmas || {}), reviso: fm }; }
       if (to === 'elaboracion') { up[p + '/actual'] = d.elaborador.uid; up[p + '/firmas'] = null; accion = 'Devuelto a elaboración'; patch.actual = d.elaborador.uid; patch.firmas = null; }
       if (to === 'publicado') {
         const v = (d.version || 0) + 1, cd1 = d.ccv1 || 'Creación del documento';
-        if (v === 1) html = addChangeRow(html, A.iso(d.vigIni || Date.now()), cd1, v);
+        if (v === 1) html = putChange(html, A.iso(d.vigIni || Date.now()), d.ccv1h || E(cd1), v);
         const firmas = { ...(d.firmas || {}), aprobo: { uid: yo.uid, nombre: yo.nombre, cargo: yo.cargo, fecha: now } };
         up[p + '/actual'] = null; up[p + '/nv'] = null; up[p + '/version'] = v;
         if (v === 1) up[p + '/cambios/' + db.ref().push().key] = { version: 1, fecha: A.TS(), descripcion: cd1, autor: yo.nombre, uid: yo.uid };
@@ -21906,50 +21983,75 @@ window.GDS = (function(){
     } catch (e) { P.fail(); if (st) st.busy = false; toast('No se pudo completar: ' + e.message, 'error'); }
   }
 
-  // ── Finalizar elaboración: paso 1 control de cambios (manual o con IA) · paso 2 comentario y envío ──
-  async function finalizar(){
-    if (!st || st.busy || !canFlow() || st.d.estado !== 'elaboracion') return;
+  // ── Control de cambios: finalizar elaboración (2 pasos) o editar después ──
+  const canCC = () => st && !st.snapView && st.mode === 'doc' && ['elaboracion', 'revision', 'aprobacion'].includes(st.d.estado) && (A.isAdmin() || (st.d.elaborador || {}).uid === A.uid());
+  const finalizar = () => ccFlow(false);
+  const editCC = () => ccFlow(true);
+  async function ccFlow(edit){
+    if (!st || st.busy) return; if (edit ? !canCC() : (!canFlow() || st.d.estado !== 'elaboracion')) return;
     const d = st.d, html0 = st.ed ? st.ed.getContent() : st.html;
-    if (!String(html0 || '').replace(/<[^>]*>|&nbsp;|\s/g, '').length) return toast('El documento está vacío: escribe el contenido antes de finalizar.', 'error');
+    if (!edit && !String(html0 || '').replace(/<[^>]*>|&nbsp;|\s/g, '').length) return toast('El documento está vacío: escribe el contenido antes de finalizar.', 'error');
     const nv = d.nv || 0, vNew = nv || 1, base = nv ? snapFor(d.version) : null;
     let R = null; if (base && window.GDAI) { try { R = window.GDAI.diff(base.html || '', html0 || ''); } catch (e) { R = null; } }
-    const ops = (R && R.ops) || [], rv = (d.revisor || {}).nombre || 'la persona asignada';
-    const prev = ((Object.values(d.cambios || {}).find(c => (c || {}).version === vNew)) || {}).descripcion || '';
-    let desc = nv ? (/^por definir/i.test(prev) ? '' : prev) : (d.ccv1 || prev || 'Creación del documento'), mode = 'man', pane = 1, gen = 0;
+    const ops = (R && R.ops) || [], rv = (d.revisor || {}).nombre || 'la persona asignada', ST = (R && R.stats) || {};
+    const cur = getChange(html0, vNew), prevR = ((Object.values(d.cambios || {}).find(c => (c || {}).version === vNew)) || {}).descripcion || '';
+    const emptyish = h => !h || /^por definir/i.test(ccText(h));
+    let init = !emptyish(cur) ? cur : (nv ? '' : ccFromText(d.ccv1 || prevR || 'Creación del documento')), pane = 1, gen = 0, mode = 'man';
+    const chip = (n, t, c) => n ? '<span class="cc-ch ' + c + '"><b>' + n + '</b> ' + t + (n > 1 && t !== 'agregado' ? 's' : '') + '</span>' : '';
     const info = d.codigo + ' · ' + d.titulo + '. ' + (nv ? 'Versión anterior ' + pad3(d.version) + ', nueva versión ' + pad3(nv) + '.' : 'Primera versión.');
-    const parts = R ? [R.stats.mod ? R.stats.mod + ' modificado' + (R.stats.mod > 1 ? 's' : '') : '', R.stats.add ? R.stats.add + ' agregado' + (R.stats.add > 1 ? 's' : '') : '', R.stats.del ? R.stats.del + ' eliminado' + (R.stats.del > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : '';
     const items = ops.slice(0, 60).map(o => '<div class="gd-dfi k-' + o.k + '"><span class="b">' + window.GDAI.OPL[o.k] + '</span>' + (o.sec ? '<small>' + E(o.sec.length > 70 ? o.sec.slice(0, 69) + '…' : o.sec) + '</small>' : '') + '<div class="df">' + (o.k === 'mod' ? o.html : o.k === 'add' ? '<ins>' + E(o.after) + '</ins>' : '<del>' + E(o.before) + '</del>') + '</div></div>').join('');
     const ov = document.createElement('div'); ov.className = 'gd-ovl';
-    ov.innerHTML = '<div class="gd-mod gd-ccm gd-fin"><div class="gd-fst"><span data-s="1" class="on"><i>1</i>Control de cambios</span><u></u><span data-s="2"><i>2</i>Enviar a revisión</span></div>' +
-      '<section data-p="1"><h3>Control de cambios · versión ' + pad3(vNew) + '</h3>' +
-      (nv ? '<p class="sub">Comparado con la versión ' + pad3(d.version) + (ops.length ? ' · ' + ops.length + ' cambio' + (ops.length > 1 ? 's' : '') + ' detectado' + (ops.length > 1 ? 's' : '') + ' (' + parts + ')' : ' · no se detectan diferencias de contenido') + '.</p>' +
-        '<div class="gd-seg2" role="tablist"><button type="button" data-m="man" class="on"><i class="fas fa-pen"></i> Manual</button><button type="button" data-m="ia"><i class="fas fa-wand-magic-sparkles"></i> Sugerencia de la IA</button></div>'
-        : '<p class="sub">Es la primera versión del documento: el control de cambios registra su creación. Puedes ajustar el texto.</p>') +
-      '<div class="gd-f"><label>Descripción para el control de cambios</label><textarea class="gd-ta" id="fin-t" placeholder="Ej. Se actualiza el alcance y se agrega el paso 4 del procedimiento.">' + E(desc) + '</textarea><div class="gd-cc-st" id="fin-st"></div></div>' +
+    ov.innerHTML = '<div class="gd-mod gd-fin" role="dialog" aria-modal="true">' +
+      '<div class="fn-hd"><span class="fn-ic"><i class="fas ' + (edit ? 'fa-pen-to-square' : 'fa-flag-checkered') + '"></i></span><div><h3>' + (edit ? 'Editar control de cambios' : 'Finalizar elaboración') + '</h3><p>' + E(d.codigo) + ' · ' + E(d.titulo) + '</p></div><span class="fn-v">' + (nv ? pad3(d.version) + ' <i class="fas fa-arrow-right"></i> ' + pad3(nv) : 'Versión 001') + '</span></div>' +
+      (edit ? '' : '<div class="gd-fst"><span data-s="1" class="on"><i>1</i>Control de cambios</span><u></u><span data-s="2"><i>2</i>Enviar a revisión</span></div>') +
+      '<section data-p="1">' +
+      (nv ? '<div class="cc-chs">' + (ops.length ? chip(ST.mod, 'modificado', 'm') + chip(ST.add, 'agregado', 'a') + chip(ST.del, 'eliminado', 'd') : '<span class="cc-ch">Sin diferencias de contenido</span>') + '</div>' +
+        '<div class="gd-seg2" role="tablist"><button type="button" data-m="man" class="on"><i class="fas fa-pen"></i> Redactar a mano</button><button type="button" data-m="ia"><i class="fas fa-wand-magic-sparkles"></i> Sugerencia de la IA</button></div>' : '<p class="sub">Es la primera versión: el control de cambios deja constancia de su creación. Puedes ajustar el texto.</p>') +
+      '<div class="rt-slot"></div><div class="gd-cc-st" id="fin-st"></div>' +
       (ops.length ? '<details class="gd-cc-ls"><summary>Ver cambios detectados (' + ops.length + ')</summary>' + items + (ops.length > 60 ? '<div class="gd-dfi"><small>Y ' + (ops.length - 60) + ' cambios más.</small></div>' : '') + '</details>' : '') + '</section>' +
-      '<section data-p="2" hidden><h3>Enviar a revisión</h3><p class="sub">El documento pasará a <b>' + E(rv) + '</b> para su revisión y tú dejarás de poder editarlo.</p><div class="gd-f"><label>Comentario para quien revisa (opcional)</label><textarea class="gd-ta" id="fin-c" placeholder="Ej. Ajusté los tiempos del paso 3; revisa especialmente el alcance."></textarea></div></section>' +
-      '<div class="ft"><button class="gd-btn" data-x="n">Cancelar</button><button class="gd-btn" data-x="b" hidden>Atrás</button><button class="gd-btn pri" data-x="y">Siguiente</button></div></div>';
+      (edit ? '' : '<section data-p="2" hidden><div class="fn-to"><i class="fas fa-user-check"></i><span>Pasará a <b>' + E(rv) + '</b> para su revisión. Dejarás de poder editarlo.</span></div><div class="fn-pv"><small>Control de cambios que se registrará</small><div class="fn-pvb" id="fin-pv"></div></div><div class="sd-l"><label for="fin-c">Comentario para quien revisa</label><em class="op">Opcional</em></div><textarea id="fin-c" class="gd-ta" maxlength="600" placeholder="Ej. Ajusté los tiempos del paso 3; revisa especialmente el alcance."></textarea></section>') +
+      '<div class="ft"><button class="gd-btn" data-x="n">Cancelar</button><button class="gd-btn" data-x="b" hidden>Atrás</button><button class="gd-btn pri" data-x="y">' + (edit ? 'Guardar control de cambios' : 'Siguiente') + '</button></div></div>';
     document.body.appendChild(ov);
-    const $o = q => ov.querySelector(q), ta = $o('#fin-t'), sd = $o('#fin-st'), by = $o('[data-x=y]'), bb = $o('[data-x=b]'), bn = $o('[data-x=n]');
-    const paint = () => { ov.querySelectorAll('[data-p]').forEach(x => { x.hidden = +x.dataset.p !== pane; }); ov.querySelectorAll('.gd-fst span').forEach(x => x.classList.toggle('on', +x.dataset.s === pane)); bb.hidden = pane === 1; bn.hidden = pane === 2; by.textContent = pane === 1 ? 'Siguiente' : 'Finalizar y enviar a revisión'; };
-    const setMode = m => { mode = m; ov.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x.dataset.m === m)); if (m === 'ia') genIA(); else { sd.textContent = ''; ta.focus(); } };
+    const $o = q => ov.querySelector(q), sd = $o('#fin-st'), by = $o('[data-x=y]'), bb = $o('[data-x=b]'), bn = $o('[data-x=n]');
+    const E1 = rte(init, nv ? 'Describe qué cambió en esta versión. Usa viñetas para varios cambios.' : 'Creación del documento'); $o('.rt-slot').appendChild(E1.el);
+    const paint = () => { ov.querySelectorAll('[data-p]').forEach(x => { x.hidden = +x.dataset.p !== pane; }); ov.querySelectorAll('.gd-fst span').forEach(x => x.classList.toggle('on', +x.dataset.s === pane)); bb.hidden = edit || pane === 1; bn.hidden = !edit && pane === 2; if (!edit) by.textContent = pane === 1 ? 'Siguiente' : 'Finalizar y enviar a revisión'; };
+    const setM = m => { mode = m; ov.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x.dataset.m === m)); };
     const genIA = async () => {
-      if (!ops.length) { sd.textContent = 'No hay diferencias de contenido con la versión anterior; escribe el control de cambios a mano.'; mode = 'man'; ov.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x.dataset.m === 'man')); return; }
-      const my = ++gen; ta.disabled = by.disabled = true; sd.innerHTML = '<span class="gd-ai-dots"><i></i><i></i><i></i></span> La IA está leyendo las dos versiones…';
-      let txt, ok = true;
-      try { txt = await window.GDAI.describeChanges(ops, info); } catch (e) { ok = false; txt = window.GDAI.localSummary(ops); }
-      if (my !== gen || !ov.isConnected) return; ta.value = txt; ta.disabled = by.disabled = false; sd.textContent = ok ? 'Redactado con IA a partir de la comparación. Puedes editarlo antes de continuar.' : 'La IA no respondió; dejé un resumen automático. Edítalo si quieres.'; ta.focus();
+      if (!ops.length) { sd.textContent = 'No hay diferencias de contenido con la versión anterior; redáctalo a mano.'; setM('man'); return; }
+      const my = ++gen; E1.ed.contentEditable = 'false'; by.disabled = true; sd.innerHTML = '<span class="gd-ai-dots"><i></i><i></i><i></i></span> La IA está leyendo las dos versiones…';
+      let txt, ok = true; try { txt = await window.GDAI.describeChanges(ops, info); } catch (e) { ok = false; txt = window.GDAI.localSummary(ops); }
+      if (my !== gen || !ov.isConnected) return; E1.set(ccFromText(txt)); E1.ed.contentEditable = 'true'; by.disabled = false; sd.textContent = ok ? 'Redactado con IA a partir de la comparación. Edítalo con la cinta de formato antes de continuar.' : 'La IA no respondió; dejé un resumen automático. Edítalo si quieres.'; E1.focus();
     };
-    ov.addEventListener('click', e => { const m = e.target.closest('[data-m]'); if (m) { if (m.dataset.m === 'ia') { setMode('ia'); } else { gen++; ta.disabled = by.disabled = false; setMode('man'); } } });
+    ov.addEventListener('click', e => { const m = e.target.closest('[data-m]'); if (!m) return; if (m.dataset.m === 'ia') { setM('ia'); genIA(); } else { gen++; E1.ed.contentEditable = 'true'; by.disabled = false; sd.textContent = ''; setM('man'); E1.focus(); } });
     const off = () => { gen++; ov.remove(); };
-    bn.onclick = off; ov.onmousedown = e => { if (e.target === ov) off(); };
-    ov.addEventListener('keydown', e => { if (e.key === 'Escape') off(); });
+    bn.onclick = off; ov.onmousedown = e => { if (e.target === ov) off(); }; ov.addEventListener('keydown', e => { if (e.key === 'Escape') off(); });
     bb.onclick = () => { pane = 1; paint(); };
+    const need = () => { if (!E1.text().trim()) { E1.ed.focus(); E1.el.classList.add('bad'); setTimeout(() => E1.el.classList.remove('bad'), 1400); sd.textContent = 'Escribe el control de cambios para continuar.'; return false; } return true; };
     by.onclick = async () => {
-      if (pane === 1) { if (!ta.value.trim()) { ta.focus(); ta.style.borderColor = '#D8443A'; return; } desc = ta.value.trim(); pane = 2; paint(); $o('#fin-c').focus(); return; }
-      const c = $o('#fin-c').value.trim(); off(); await move('revision', { c, cc: desc });
+      if (pane === 1) {
+        if (!need()) return;
+        if (!edit) { pane = 2; paint(); $o('#fin-pv').innerHTML = E1.html(); $o('#fin-c').focus(); return; }
+        const ch = E1.html(), cc = E1.text(); off(); await saveCC(vNew, ch, cc, !!nv); return;
+      }
+      const c = $o('#fin-c').value.trim(), ch = E1.html(), cc = E1.text(); off(); await move('revision', { c, cc, ch });
     };
-    paint(); ta.focus();
+    paint(); E1.focus();
+  }
+  async function saveCC(ver, ch, cc, isNv){
+    if (!st || st.busy) return; const S = st, d = S.d, yo = A.me(); st.busy = true;
+    const P = prog('Guardando control de cambios', ['Actualizando el documento', 'Registrando en el historial', 'Listo']);
+    try {
+      const b = A.base(S.i), id = S.id, p = b + '/docs/' + id, up = {}, now = Date.now();
+      let html = S.ed ? S.ed.getContent() : S.html; html = putChange(html, A.iso(now), ch, ver);
+      up[b + '/content/' + id] = html;
+      if (isNv) { const key = Object.keys(d.cambios || {}).find(k => (d.cambios[k] || {}).version === ver); if (key) { up[p + '/cambios/' + key + '/descripcion'] = cc; up[p + '/cambios/' + key + '/descHtml'] = ch; } else up[p + '/cambios/' + db.ref().push().key] = { version: ver, fecha: A.TS(), descripcion: cc, descHtml: ch, autor: yo.nombre, uid: yo.uid }; }
+      else { up[p + '/ccv1'] = cc; up[p + '/ccv1h'] = ch; }
+      up[p + '/actualizado'] = A.TS();
+      up[b + '/log/' + id + '/' + db.ref().push().key] = { uid: yo.uid, nombre: yo.nombre, accion: 'Control de cambios editado', comentario: cc, fecha: A.TS() };
+      P.step(1); await db.ref().update(up); P.step(2);
+      if (st === S) { st.html = html; st.d = { ...st.d, ...(isNv ? {} : { ccv1: cc, ccv1h: ch }) }; if (isNv) { const cs = { ...(d.cambios || {}) }; const k = Object.keys(cs).find(x => (cs[x] || {}).version === ver); if (k) cs[k] = { ...cs[k], descripcion: cc, descHtml: ch }; st.d.cambios = cs; } st.busy = false; st.dirty = false; st.sig = sig(st.d); await remount(); }
+      P.end(); toast('Control de cambios guardado', 'success');
+    } catch (e) { P.fail(); if (st) st.busy = false; toast('No se pudo guardar: ' + e.message, 'error'); }
   }
 
   async function reassign(){
@@ -24638,6 +24740,53 @@ html.qs-dark .gd-pgm li{color:#7C89A3}html.qs-dark .gd-pgm li.run{color:#E8EDF8}
 @media(max-width:640px){.gd-fin .ft{flex-wrap:wrap}.gd-fin .ft .gd-btn{flex:1 1 auto}}
 .gd-pill.eliminado{background:#FDE8E6;color:#A3261C}
 .gd-fin [hidden]{display:none!important}
+/* ── Flujo documental: diálogo de paso, control de cambios y cinta de formato ── */
+.gd-sd{max-width:480px!important;padding:24px 24px 20px!important}
+.gd-sd .sd-h{display:flex;gap:14px;align-items:flex-start}
+.gd-sd .sd-h h3{margin:0 0 3px}.gd-sd .sd-h p{margin:0;font-size:13.5px;line-height:1.5;color:#5B6B84}
+.sd-ic{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:17px}
+.sd-ic.blue{background:#E6EDFF;color:#2447C8}.sd-ic.green{background:#DDF4E7;color:#14804F}.sd-ic.red{background:#FDE8E6;color:#B3261E}
+.sd-flow{display:flex;align-items:center;gap:10px;margin:16px 0 12px;padding:10px 12px;border-radius:14px;background:#F3F6FC;font-size:12px;color:#8A96AB}
+.sd-st{padding:4px 11px;border-radius:99px;font:700 12px var(--fnt);background:#E6ECF7;color:#42527A}
+.sd-st.revision{background:#FFF1D6;color:#8A5A00}.sd-st.aprobacion{background:#E6EDFF;color:#2447C8}.sd-st.publicado{background:#DDF4E7;color:#14804F}.sd-st.elaboracion{background:#EDE7FF;color:#5A3CC4}
+.sd-sg{display:flex;gap:11px;align-items:center;margin:0 0 14px;padding:10px 12px;border:1px dashed #C9D4EC;border-radius:14px;font-size:13px;color:#33415E}
+.sd-sg i{color:#2447C8}.sd-sg small{display:block;color:#8A96AB;font-size:11.5px;margin-top:1px}
+.sd-l{display:flex;align-items:center;justify-content:space-between;margin:0 0 7px}
+.sd-l label{font:700 11.5px var(--fnt);letter-spacing:.06em;text-transform:uppercase;color:#6A7894}
+.sd-l em{font:700 10.5px var(--fnt);font-style:normal;padding:3px 8px;border-radius:99px}
+.sd-l em.op{background:#EEF2FA;color:#6A7894}.sd-l em.rq{background:#FDE8E6;color:#B3261E}
+.gd-sd textarea.gd-ta{min-height:92px;width:100%;box-sizing:border-box}
+.sd-q{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.sd-q button{all:unset;cursor:pointer;padding:5px 11px;border-radius:99px;border:1px solid #D4DCEC;font:600 12px var(--fnt);color:#42527A;background:#fff;transition:.15s}
+.sd-q button:hover{border-color:#2447C8;color:#2447C8;background:#F1F5FF}
+.sd-n{margin-left:auto;font:600 11px var(--fnt);color:#9AA5BB}
+/* Finalizar / editar control de cambios */
+.gd-fin{padding:22px 24px 20px!important}
+.fn-hd{display:flex;align-items:center;gap:13px;margin:0 0 16px}
+.fn-hd h3{margin:0}.fn-hd p{margin:1px 0 0;font-size:12.5px;color:#6A7894;max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fn-ic{flex:none;width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#2447C8,#5B8BFF);color:#fff;display:grid;place-items:center;font-size:17px}
+.fn-v{margin-left:auto;flex:none;padding:6px 11px;border-radius:99px;background:#F1F5FF;color:#1B3AA8;font:800 12px var(--fnt);display:flex;gap:6px;align-items:center}.fn-v i{font-size:10px}
+.cc-chs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cc-ch{padding:4px 10px;border-radius:99px;background:#EEF2FA;color:#53627F;font:600 12px var(--fnt)}
+.cc-ch.m{background:#FFF1D6;color:#8A5A00}.cc-ch.a{background:#DDF4E7;color:#14804F}.cc-ch.d{background:#FDE8E6;color:#B3261E}
+.gd-rte{border:1px solid #D4DCEC;border-radius:14px;background:#fff;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.gd-rte:focus-within{border-color:#2447C8;box-shadow:0 0 0 3px rgba(36,71,200,.14)}
+.gd-rte.bad{border-color:#D8443A;box-shadow:0 0 0 3px rgba(216,68,58,.14)}
+.rt-bar{display:flex;align-items:center;gap:2px;padding:6px 8px;background:#F5F8FD;border-bottom:1px solid #E3E9F5;flex-wrap:wrap}
+.rt-bar button{all:unset;cursor:pointer;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#42527A;font-size:13px;transition:background .12s}
+.rt-bar button:hover{background:#E6ECF7}.rt-bar button.on{background:#2447C8;color:#fff}
+.rt-bar u{width:1px;height:18px;background:#D4DCEC;margin:0 5px;text-decoration:none}
+.rt-n{margin-left:auto;font:600 11px var(--fnt);color:#9AA5BB;padding-right:4px}
+.rt-ed{min-height:140px;max-height:300px;overflow:auto;padding:13px 15px;font:14px/1.6 var(--fnt);color:#14213D;outline:none}
+.rt-ed:empty:before{content:attr(data-ph);color:#9AA5BB;pointer-events:none}
+.rt-ed ul,.rt-ed ol{margin:4px 0;padding-left:22px}
+.gd-cc-st{min-height:18px;margin:8px 2px 0;font-size:12.5px;color:#5B6B84}
+.fn-to{display:flex;gap:11px;align-items:center;padding:12px 14px;border-radius:14px;background:#F1F5FF;color:#1B3AA8;font-size:13.5px;margin:0 0 14px}
+.fn-pv{border:1px solid #E3E9F5;border-radius:14px;padding:11px 14px;margin:0 0 14px;background:#FAFBFE}
+.fn-pv small{font:700 10.5px var(--fnt);letter-spacing:.06em;text-transform:uppercase;color:#8A96AB}
+.fn-pvb{margin-top:5px;font-size:13.5px;line-height:1.55;color:#14213D;max-height:120px;overflow:auto}
+.gd-fin textarea.gd-ta{min-height:92px;width:100%;box-sizing:border-box}
+html.qs-dark .gd-rte,html.qs-dark .rt-ed{background:#171E2C;color:#E8EDF8}html.qs-dark .rt-bar{background:#1D2536;border-color:#2A3550}html.qs-dark .rt-bar button{color:#B8C4DE}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
