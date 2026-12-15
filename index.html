@@ -20097,7 +20097,7 @@ window.GDL = (function(){
 window.DOCS = (function(){
   const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const $ = id => document.getElementById(id);
-  const EST = { elaboracion:'Elaboración', revision:'Revisión', aprobacion:'Aprobación', publicado:'Activo', obsoleto:'Obsoleto', inactivo:'Inactivo' };
+  const EST = { elaboracion:'Elaboración', revision:'Revisión', aprobacion:'Aprobación', publicado:'Activo', obsoleto:'Obsoleto', inactivo:'Inactivo', eliminado:'Eliminado' };
   const FLOW = ['elaboracion','revision','aprobacion','publicado'];
   const KC = { elaboracion:'#5470B8', revision:'#B7862F', aprobacion:'#3E8696', publicado:'#3E8A67', obsoleto:'#9A958D' };
   const TIPOS_PLANTILLA = { procedimiento:'Procedimiento (Qué / Cómo / Quién / Registro)', caracterizacion:'Caracterización de proceso', manual:'Manual (con tabla de contenido)', guia:'Guía / Protocolo / Plan / Política', programa:'Programa', libre:'Formato / Ficha / Instructivo (libre)' };
@@ -20125,6 +20125,8 @@ window.DOCS = (function(){
   const base = i => 'gdoc/inst/' + (i || inst);
   const CFG = i => cfgBy[i || inst] || {};
   const CNT = i => cntBy[i || inst] || {};
+  let cntShared = {}; const SH = 'gdoc/inst/_comun/counters/';
+  const nextNum = () => (cntShared[CK] != null ? cntShared[CK] : Math.max(0, ...IK.map(x => (CNT(x) || {})[CK] || 0))) + 1;
   const docs = i => docsBy[i || inst] || {};
   const meta = i => ({ nombre: (CFG(i).nombre || INSTS[i].nombre), logo: (CFG(i).logo || INSTS[i].logo), c: INSTS[i].c });
   const isAdmin = () => !!uid() && (admins[uid()] === true || !!(window.QA && window.QA.isAdmin));
@@ -20148,6 +20150,7 @@ window.DOCS = (function(){
   const av = (uid, nombre, cls) => { const u = users[uid] || {}, n = nombre || u.nombre; return '<span class="gd-av' + (cls ? ' ' + cls : '') + '">' + E(ini(n)) + (u.avatarUrl ? '<img src="' + E(u.avatarUrl) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>'; };
   const who = (n, extra) => n ? '<span class="gd-who"><span class="gd-av">' + E(ini(n)) + '</span>' + E(n) + (extra || '') + '</span>' : '—';
   const all = () => { const L = []; IK.forEach(i => Object.entries(docsBy[i] || {}).forEach(([id, d]) => {
+    if (d.eliminado) { if (F.estado === 'eliminado') L.push({ ...d, id, _i: i, estado: 'eliminado', _prev: d.estado }); return; }
     if (d.nv && d.version && d.estado !== 'publicado' && d.estado !== 'obsoleto') { L.push({ ...d, id, _i: i, estado: 'publicado', actual: null, nv: null, _v: 'act' }); L.push({ ...d, id, _i: i, version: d.nv, fechaPub: null, _v: 'nv' }); }
     else L.push({ ...d, id, _i: i });
   })); return L; };
@@ -20174,6 +20177,7 @@ window.DOCS = (function(){
     db.ref('gdoc/admins').on('value', s => { admins = s.val() || {}; adminsLoaded = true; schedule(); }, onErr);
     db.ref('gdoc/grupos').on('value', s => { grupos = s.val() || {}; schedule(); }, onErr);
     IK.forEach(attach);
+    db.ref('gdoc/inst/_comun/counters').on('value', s => { cntShared = s.val() || {}; schedule(); }, onErr);
     db.ref('gdoc/instituciones').on('value', s => {
       const m = s.val() || {};
       Object.keys(INSTS).forEach(k => { if (!INSTS[k].oficial) delete INSTS[k]; });
@@ -20199,6 +20203,7 @@ window.DOCS = (function(){
   }
   function reset(){
     IK.forEach(i => { ['docs', 'config', 'counters'].forEach(n => db.ref(base(i) + '/' + n).off()); });
+    db.ref('gdoc/inst/_comun/counters').off(); cntShared = {};
     db.ref('gdoc/admins').off(); db.ref('gdoc/grupos').off(); db.ref('gdoc/instituciones').off(); grupos = {}; attached = {}; Object.keys(INSTS).forEach(k => { if (!INSTS[k].oficial) delete INSTS[k]; }); IK.length = 0; Object.keys(INSTS).forEach(k => IK.push(k)); admInst = 'foca'; inst = 'foca'; booted = false; active = false; dLoaded = { foca:false, viu:false }; slow = false; clearTimeout(slowT);
     docsBy = { foca:{}, viu:{} }; cfgBy = { foca:{}, viu:{} }; cntBy = { foca:{}, viu:{} }; admins = {}; adminsLoaded = false;
     if (typeof GDS !== 'undefined') GDS.close(true);
@@ -20247,7 +20252,7 @@ window.DOCS = (function(){
     else if (view === 'admin') vAdmin(b);
     else if (view === 'nuevo') vNuevo(b);
   }
-  function go(v){ view = v; F.page = 1; if (v === 'mis') F.estado = ''; render(); window.scrollTo({ top: 0 }); }
+  function go(v){ view = v; F.page = 1; if (v === 'mis' || (v !== 'todos' && F.estado === 'eliminado')) F.estado = ''; render(); window.scrollTo({ top: 0 }); }
   function setF(k, v){ F[k] = v; F.page = 1; }
   function destroyCharts(){ charts.forEach(c => { try { c.destroy(); } catch(e){} }); charts = []; }
 
@@ -20301,7 +20306,7 @@ window.DOCS = (function(){
     const pn = [...new Set(all().map(d => d.procesoNombre).filter(Boolean))].sort((a, c) => a.localeCompare(c, 'es'));
     b.innerHTML = '<div class="gd-bar"><div class="gd-search"><i class="fas fa-search"></i><input id="gd-q" placeholder="Buscar por código, título o responsable" value="' + E(F.q) + '" oninput="DOCS.setF(\'q\',this.value);DOCS.draw()"></div>' +
       '<select class="gd-sel' + (F.inst ? ' on' : '') + '" onchange="DOCS.setF(\'inst\',this.value);DOCS.draw();this.classList.toggle(\'on\',!!this.value)"><option value="">Institución</option>' + IK.map(i => '<option value="' + i + '"' + (F.inst === i ? ' selected' : '') + '>' + INSTS[i].c + '</option>').join('') + '</select>' +
-      (view === 'mis' || view === 'todos' ? '<select class="gd-sel' + (F.estado ? ' on' : '') + '" onchange="DOCS.setF(\'estado\',this.value);DOCS.draw();this.classList.toggle(\'on\',!!this.value)"><option value="">Estado</option>' + Object.keys(EST).filter(e => view === 'todos' || e !== 'inactivo' && e !== 'publicado' && e !== 'obsoleto').map(e => '<option value="' + e + '"' + (F.estado === e ? ' selected' : '') + '>' + EST[e] + '</option>').join('') + '</select>' : '') +
+      (view === 'mis' || view === 'todos' ? '<select class="gd-sel' + (F.estado ? ' on' : '') + '" onchange="DOCS.setF(\'estado\',this.value);DOCS.draw();this.classList.toggle(\'on\',!!this.value)"><option value="">Estado</option>' + Object.keys(EST).filter(e => (e !== 'eliminado' || isAdmin()) && (view === 'todos' || e !== 'inactivo' && e !== 'publicado' && e !== 'obsoleto')).map(e => '<option value="' + e + '"' + (F.estado === e ? ' selected' : '') + '>' + EST[e] + '</option>').join('') + '</select>' : '') +
       '<select class="gd-sel' + (F.tipo ? ' on' : '') + '" onchange="DOCS.setF(\'tipo\',this.value);DOCS.draw();this.classList.toggle(\'on\',!!this.value)"><option value="">Tipo</option>' + tn.map(t => '<option' + (F.tipo === t ? ' selected' : '') + '>' + E(t) + '</option>').join('') + '</select>' +
       '<select class="gd-sel' + (F.proceso ? ' on' : '') + '" onchange="DOCS.setF(\'proceso\',this.value);DOCS.draw();this.classList.toggle(\'on\',!!this.value)"><option value="">Proceso</option>' + pn.map(t => '<option' + (F.proceso === t ? ' selected' : '') + '>' + E(t) + '</option>').join('') + '</select>' +
       (F.rev ? '<button type="button" class="gd-fchip" onclick="DOCS.setF(\'rev\',0);DOCS.render()" title="Quitar filtro">Más de 2 años de vigencia <i>×</i></button>' : '') +
@@ -20435,7 +20440,7 @@ window.DOCS = (function(){
   };
   const CK = 'DOC';
   const codeOf = (k, n) => k.replace('_', '/') + '-' + n;
-  const codePrev = () => { const k = cKey(); return k ? codeOf(k, ((CNT(N.i) || {})[CK] || 0) + 1) : 'XX-XXX-0'; };
+  const codePrev = () => { const k = cKey(); return k ? codeOf(k, nextNum()) : 'XX-XXX-0'; };
   const sortedUsers = () => Object.keys(users).sort((a, c) => (users[a].nombre || '').localeCompare(users[c].nombre || '', 'es'));
   const wOk = s => {
     const c = N.i ? CFG(N.i) : {};
@@ -20597,7 +20602,8 @@ window.DOCS = (function(){
     N.busy = true; wLight();
     try {
       const key = cKey();
-      const tr = await db.ref(base(i) + '/counters/' + CK).transaction(c => (c || 0) + 1);
+      const seed = Math.max(0, ...IK.map(x => (CNT(x) || {})[CK] || 0));
+      const tr = await db.ref(SH + CK).transaction(c => (c == null ? seed : c) + 1);
       if (!tr.committed) throw new Error('No se pudo reservar el consecutivo');
       const codigo = codeOf(key, tr.snapshot.val());
       const id = db.ref(base(i) + '/docs').push().key, lk = db.ref().push().key, lk2 = db.ref().push().key, yo = me();
@@ -20798,11 +20804,12 @@ window.DOCS = (function(){
     cset('procesos/' + p + '/subs/' + s, null);
   }
   function aCons(x){
-    const v = (CNT(admInst) || {})[CK] || 0;
-    x.innerHTML = card('<div class="gd-ch"><div><h3>Consecutivo de documentos</h3><div class="cs">Cada documento nuevo recibe el siguiente número de la institución, sin importar su tipo ni su proceso (ej. P-FAA-12, luego PR-GH-13). Para continuar una numeración existente escribe el último número usado: el próximo documento será ese número + 1.</div></div></div>' +
-      '<div class="gd-row" style="grid-template-columns:1fr 130px"><b style="color:var(--blue)">Último número usado</b><input class="gd-in" type="number" min="0" value="' + v + '" onchange="DOCS.setCounter(\'' + CK + '\',this.value)"></div>');
+    const sh = cntShared[CK], prev = IK.map(i => INSTS[i].c + ': ' + ((CNT(i) || {})[CK] || 0)).join(' · '), v = sh != null ? sh : Math.max(0, ...IK.map(i => (CNT(i) || {})[CK] || 0));
+    x.innerHTML = card('<div class="gd-ch"><div><h3>Consecutivo único de documentos</h3><div class="cs">Todas las instituciones comparten una sola numeración: cada documento nuevo recibe el siguiente número, sin importar si es de FOCA, de VIU, su tipo o su proceso (ej. P-FAA-12 en FOCA y luego PR-GH-13 en VIU). Para continuar una numeración existente escribe el último número usado: el próximo documento será ese número + 1.</div></div></div>' +
+      '<div class="gd-row" style="grid-template-columns:1fr 130px"><b style="color:var(--blue)">Último número usado' + (sh == null ? ' <small style="font-weight:500;color:#68758E">(aún no se usa el consecutivo único; parte del más alto)</small>' : '') + '</b><input class="gd-in" type="number" min="0" value="' + v + '" onchange="DOCS.setCounter(\'' + CK + '\',this.value)"></div>' +
+      '<div class="cs" style="margin-top:10px">Siguiente código: número <b>' + nextNum() + '</b>. Numeración anterior por institución (solo referencia): ' + prev + '.</div>');
   }
-  const setCounter = (k, v) => db.ref(base(admInst) + '/counters/' + k).set(Math.max(0, parseInt(v, 10) || 0)).catch(e => toast(e.message, 'error'));
+  const setCounter = (k, v) => db.ref(k === CK ? SH + k : base(admInst) + '/counters/' + k).set(Math.max(0, parseInt(v, 10) || 0)).catch(e => toast(e.message, 'error'));
   function addCounter(){
     const k = $('gd-nc-k').value.trim().toUpperCase().replace(/\//g, '_').replace(/[^A-Z0-9+_-]/g, ''), v = parseInt($('gd-nc-v').value, 10);
     if (!k || isNaN(v)) return toast('Indica el prefijo y el último número usado', 'error');
@@ -20878,7 +20885,7 @@ window.GDS = (function(){
       sc + ' td,' + sc + ' th{border:1px solid #000;padding:4px 6px;vertical-align:top}' +
       sc + ' th{background:#eef1f7;font-weight:700}' +
       sc + ' img{max-width:100%;height:auto}' +
-      sc + ' a.gd-dref{color:#1B4FBF;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;font-weight:600}' +
+      sc + ' a.gd-dref,' + sc + ' a.gd-file{color:#1B4FBF;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;font-weight:600}' +
       sc + ' ul,' + sc + ' ol{margin:0 0 ' + sp + 'pt;padding-left:26px}' +
       sc + ' blockquote{margin:6pt 0;padding:4pt 12pt;border-left:3px solid #c3cfe6;color:#38455f}' +
       sc + ' p.gd-cap{text-align:center;font-size:' + Math.max(8, pg.fs - 2) + 'pt;color:#38455f;margin:4pt 0 10pt}' +
@@ -20895,9 +20902,9 @@ window.GDS = (function(){
   const flCss = sc => sc + ' td,' + sc + ' th{padding:3px 4px}';
   const fluidOn = () => !!st && (st.fluid == null ? window.innerWidth <= 700 : st.fluid);
   const isOpen = () => !!st;
-  const canEdit = () => st && !st.snapView && (st.mode === 'tpl' || st.forma || ((st.d.actual === A.uid() || A.can('editar')) && FLOW.slice(0, 3).includes(st.d.estado)));
-  const canFlow = () => st && !st.snapView && st.mode !== 'tpl' && !st.forma && FLOW.slice(0, 3).includes(st.d.estado) && (st.d.actual === A.uid() || A.can('flujo'));
-  const sig = d => [d.estado, d.actual, d.version, d.titulo].join('|');
+  const canEdit = () => st && !st.snapView && !st.d.eliminado && (st.mode === 'tpl' || st.forma || ((st.d.actual === A.uid() || A.can('editar')) && FLOW.slice(0, 3).includes(st.d.estado)));
+  const canFlow = () => st && !st.snapView && !st.d.eliminado && st.mode !== 'tpl' && !st.forma && FLOW.slice(0, 3).includes(st.d.estado) && (st.d.actual === A.uid() || A.can('flujo'));
+  const sig = d => [d.estado, d.actual, d.version, d.titulo, d.eliminado ? 1 : 0].join('|');
 
   async function openDoc(i, id, v){
     const d = A.docs(i)[id]; if (!d) return;
@@ -20974,7 +20981,7 @@ window.GDS = (function(){
     else if (st.mode === 'tpl') wf.push('<button class="gd-btn pri" data-a="savetpl"><i class="fas fa-floppy-disk"></i><span>Guardar plantilla</span></button>');
     else {
       if (ed) wf.push('<button class="gd-btn" data-a="save"><i class="fas fa-floppy-disk"></i><span>Guardar</span></button>');
-      if (fl && d.estado === 'elaboracion') wf.push('<button class="gd-btn pri" data-a="mv:revision"><i class="fas fa-paper-plane"></i><span>Enviar a revisión</span></button>');
+      if (fl && d.estado === 'elaboracion') wf.push('<button class="gd-btn pri" data-a="fin"><i class="fas fa-flag-checkered"></i><span>Finalizar elaboración</span></button>');
       if (fl && d.estado === 'revision') wf.push('<button class="gd-btn dng" data-a="mv:elaboracion"><i class="fas fa-rotate-left"></i><span>Devolver</span></button>', '<button class="gd-btn pri" data-a="mv:aprobacion"><i class="fas fa-check"></i><span>Aprobar revisión</span></button>');
       if (st.forma) wf.push('<button class="gd-btn" data-a="formacancel"><i class="fas fa-xmark"></i><span>Cancelar</span></button>', '<button class="gd-btn ok" data-a="formasave"><i class="fas fa-check"></i><span>Guardar cambio de forma</span></button>');
       else if (d.estado === 'publicado' && ((d.elaborador || {}).uid === A.uid() || A.can('versionar'))) wf.push('<button class="gd-btn" data-a="forma" title="Corrección editorial: no cambia la versión ni pasa por revisión"><i class="fas fa-pen"></i><span>Cambio de forma</span></button>', '<button class="gd-btn pri" data-a="nuevaver" title="Modificación de fondo: genera una nueva versión con control de cambios"><i class="fas fa-code-branch"></i><span>Nueva versión</span></button>');
@@ -20987,17 +20994,18 @@ window.GDS = (function(){
     setSv();
   }
   function setSv(msg, cls){ const el = $('gd-sv'); if (!el) return; el.className = 'sv ' + (cls || ''); el.textContent = msg !== undefined ? msg : (canEdit() ? (st.dirty ? 'Cambios sin guardar' : 'Todo guardado') : ''); }
-  const viewOnly = () => st.mode === 'doc' && !st.forma && (!!st.snapView || ['publicado', 'obsoleto'].includes(st.d.estado));
+  const viewOnly = () => st.mode === 'doc' && !st.forma && (!!st.snapView || !!st.d.eliminado || ['publicado', 'obsoleto'].includes(st.d.estado));
   function paintGuide(){
     const d = st.d, el = $('gd-guid'); if (!el) return;
     if (st.mode === 'tpl') { el.innerHTML = '<div class="gd-hint"><i class="fas fa-circle-info"></i><span><b>Editando la plantilla</b> de ' + E(d.titulo) + '. Se usará como contenido inicial de los documentos nuevos de este tipo.</span></div>'; return; }
+    if (d.eliminado && !st.snapView) { el.style.display = ''; const pr = d.eliminado || {}; el.innerHTML = '<div class="gd-hint" style="align-items:center"><i class="fas fa-trash-can" style="color:#B3261E"></i><span><b>Documento eliminado</b>' + (pr.nombre ? ' por ' + E(pr.nombre) : '') + (pr.fecha ? ' el ' + A.iso(pr.fecha) : '') + (pr.motivo ? ' · ' + E(pr.motivo) : '') + '. No aparece en los listados.</span>' + ((A.isAdmin() || pr.uid === A.uid()) ? '<button class="gd-btn pri sm" data-a="restaurar"><i class="fas fa-rotate-left"></i><span>Restaurar</span></button>' : '') + '</div>'; return; }
     if (st.snapView) { const n = st.snapView.n, old = n < (d.version || 0) || d.estado === 'obsoleto'; if (!old) { el.style.display = 'none'; return; } el.style.display = ''; el.innerHTML = '<div class="gd-hint"><i class="fas fa-' + (old ? 'triangle-exclamation' : 'circle-check') + '" style="color:' + (old ? '#B36A00' : '#14915B') + '"></i><span>' + (old ? '<b>Versión ' + pad3(n) + ' desactualizada.</b> Se conserva solo para consulta' + (d.estado === 'obsoleto' ? '; el documento está obsoleto.' : '; la versión activa es la ' + pad3(d.version) + '.') : '<b>Versión ' + pad3(n) + ' activa.</b>' + (d.nv ? ' La versión ' + pad3(d.nv) + ' está en elaboración y reemplazará a esta al activarse.' : '')) + '</span></div>'; return; }
     if (viewOnly() && !st.forma) { const nvp = d.nv && d.estado !== 'publicado'; el.style.display = d.estado === 'obsoleto' ? '' : 'none'; if (d.estado === 'obsoleto') el.innerHTML = '<div class="gd-hint"><i class="fas fa-box-archive" style="color:#68758E"></i><span>Este documento es <b>obsoleto</b> y solo se consulta.</span></div>'; return; }
     el.style.display = '';
     const idx = FLOW.indexOf(d.estado), ed = canEdit(), nm = x => E((d[x] || {}).nombre || 'la persona asignada');
     const steps = FLOW.map((e, k) => '<span class="' + (d.estado === 'obsoleto' || k < idx ? 'done' : k === idx ? 'cur' : '') + '"><i>' + (k < idx ? '<i class="fas fa-check" style="background:none;font-size:11px"></i>' : k + 1) + '</i>' + EST[e] + '</span>').join('<u class="' + '' + '"></u>');
     let msg = {
-      elaboracion: ed ? '<b>Tu turno: redactar.</b> Escribe el contenido y, cuando esté listo, pulsa <b>Enviar a revisión</b> (revisa ' + nm('revisor') + ').' : 'En <b>elaboración</b> por ' + nm('elaborador') + '. Solo esa persona puede editarlo ahora.',
+      elaboracion: ed ? '<b>Tu turno: redactar.</b> Escribe el contenido y, cuando esté listo, pulsa <b>Finalizar elaboración</b>: registrarás el control de cambios y el documento pasará a revisión (revisa ' + nm('revisor') + ').' : 'En <b>elaboración</b> por ' + nm('elaborador') + '. Solo esa persona puede editarlo ahora.',
       revision: ed ? '<b>Tu turno: revisar.</b> Si hay ajustes, usa <b>Devolver</b> con un motivo; si está bien, <b>Aprobar revisión</b> para pasarlo a ' + nm('aprobador') + '.' : 'En <b>revisión</b> por ' + nm('revisor') + '.',
       aprobacion: ed ? '<b>Tu turno: aprobar.</b> Al activar queda vigente como versión ' + String((d.version || 0) + 1).padStart(3, '0') + ' con las tres firmas.' : 'Pendiente de <b>aprobación</b> por ' + nm('aprobador') + '.',
       publicado: '<b>Documento activo</b> desde ' + A.iso(d.fechaPub) + ' · versión ' + String(d.version || 1).padStart(3, '0') + '. Está bloqueado: para modificarlo se creará una nueva versión.',
@@ -21086,6 +21094,7 @@ window.GDS = (function(){
             if (miss) toast(miss + ' imagen' + (miss > 1 ? 'es' : '') + ' de Word no se pudo' + (miss > 1 ? 'ieron' : '') + ' copiar; pégala' + (miss > 1 ? 's' : '') + ' aparte o usa «Importar Word».', 'error'); else toast('Texto e imágenes pegados desde Word.', 'success');
           } catch (x) { st.pasteImgs = null; console.error(x); } }, true);
           ed.on('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'b') { e.preventDefault(); e.stopImmediatePropagation(); boldToggle(); } }, true);
+          ed.on('dblclick', e => { const p = e.target && e.target.closest && e.target.closest('p.gd-cap'); if (p && e.target.closest('.gd-lab')) { e.preventDefault(); editCaption(p); } });
           ed.on('mousedown', () => { if (st.rcol && st.rbOpen) { st.rbOpen = false; paintRibbon(); } });
         }
       });
@@ -21174,7 +21183,19 @@ window.GDS = (function(){
       b.querySelectorAll('a.gd-ref').forEach(a => { const c = b.querySelector('#' + a.getAttribute('data-ref')); const t = c ? LAB[c.getAttribute('data-k')] + ' ' + c.getAttribute('data-n') : 'Referencia no válida'; if (a.textContent !== t) a.textContent = t; });
     });
   }
+  function capAt(){ try { return st.ed.dom.getParent(st.ed.selection.getNode(), 'p.gd-cap'); } catch (e) { return null; } }
+  async function editCaption(p){
+    const ed = st.ed; if (!ed || !p) return toast('Coloca el cursor dentro de un rótulo para editarlo.', 'info');
+    const k0 = p.getAttribute('data-k') || 'figura', cl = p.cloneNode(true), lb = cl.querySelector('.gd-lab'); if (lb) lb.remove();
+    const v = await dlg({ title: 'Editar rótulo', text: 'El número se actualiza solo y las referencias se corrigen.', ok: 'Guardar', fields: [
+      { id: 'k', label: 'Tipo de rótulo', type: 'select', value: k0, options: Object.keys(LAB).map(k => [k, LAB[k]]) },
+      { id: 't', label: 'Texto del rótulo', type: 'area', value: cl.textContent.replace(/\u00a0/g, ' ').trim(), req: true }] });
+    if (!v) return;
+    ed.undoManager.transact(() => { p.setAttribute('data-k', v.k); ed.dom.setHTML(p, '<span class="gd-lab" contenteditable="false"><strong>' + LAB[v.k] + ' <span class="gd-n">0</span></strong>.</span> ' + E(v.t)); });
+    renumber(); mark(); toast('Rótulo actualizado', 'success');
+  }
   async function captionDlg(kind){
+    const cp = !kind && capAt(); if (cp) return editCaption(cp);
     const im = curImg(), tb = curTbl();
     const k0 = kind || (tb && !im ? 'tabla' : 'figura');
     const v = await dlg({ title: 'Insertar rótulo', text: im ? 'Se colocará junto a la imagen seleccionada.' : tb ? 'Se colocará junto a la tabla seleccionada.' : 'Se insertará en la posición del cursor.', ok: 'Insertar', fields: [
@@ -21239,7 +21260,7 @@ window.GDS = (function(){
     const S = await pdfSpec(c.i, c.id, '', undefined, true); if (!PK || PK.cur !== c || PK.tab !== 'doc' || !$('pk-bd')) return;
     if (!S) { $('pk-bd').innerHTML = '<div class="pk-em"><b>Este documento todavía no tiene contenido</b><span>Cuando se redacte aparecerá aquí.</span></div>'; return; }
     const W = dims(S.pg).w, mx = dims(S.pg).mx, fr = document.createElement('iframe'); fr.className = 'pk-fr'; fr.title = 'Contenido de ' + d.codigo; fr.setAttribute('sandbox', 'allow-same-origin');
-    fr.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html{background:#EEF1F7}body{margin:0;padding:22px 0 40px;overflow-x:hidden}.pp{width:' + W + 'px;margin:0 auto;background:#fff;padding:' + Math.min(mx, 68) + 'px ' + mx + 'px 56px;box-shadow:0 0 0 1px #DDE3EE,0 14px 40px rgba(20,30,60,.10);border-radius:3px;min-height:520px;position:relative}' + HDCSS + docCss(S.pg, '.bd') + '.bd{overflow-wrap:anywhere}.bd img{max-width:100%}a{cursor:pointer}a.gd-dref{color:#1B4FBF;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;font-weight:600}</style></head><body><div class="pp" id="pp">' + S.head + '<div style="height:14px"></div><div class="bd">' + S.html + '</div><div style="height:14px"></div>' + S.foot + '</div></body></html>';
+    fr.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html{background:#EEF1F7}body{margin:0;padding:22px 0 40px;overflow-x:hidden}.pp{width:' + W + 'px;margin:0 auto;background:#fff;padding:' + Math.min(mx, 68) + 'px ' + mx + 'px 56px;box-shadow:0 0 0 1px #DDE3EE,0 14px 40px rgba(20,30,60,.10);border-radius:3px;min-height:520px;position:relative}' + HDCSS + docCss(S.pg, '.bd') + '.bd{overflow-wrap:anywhere}.bd img{max-width:100%}a{cursor:pointer}a.gd-dref,a.gd-file{color:#1B4FBF;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;font-weight:600}</style></head><body><div class="pp" id="pp">' + S.head + '<div style="height:14px"></div><div class="bd">' + S.html + '</div><div style="height:14px"></div>' + S.foot + '</div></body></html>';
     bd.innerHTML = ''; bd.appendChild(fr);
     const fit = () => { try { const dc = fr.contentDocument; if (!dc || !dc.body) return; const z = Math.min(1, (fr.clientWidth - 28) / W); dc.body.style.zoom = z > 0 ? z : 1; } catch (e) {} };
     fr.onload = () => { fit(); try { fr.contentDocument.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a'); if (!a) return; const q = a.getAttribute('data-qsdoc'), h = a.getAttribute('href') || ''; if (q) { e.preventDefault(); peek(q); } else if (/^https?:/i.test(h)) { e.preventDefault(); window.open(h, '_blank', 'noopener'); } else if (/^#doc=/i.test(h)) e.preventDefault(); }); } catch (x) {} };
@@ -21346,7 +21367,7 @@ window.GDS = (function(){
   async function docRefDlg(){
     const ed = st.ed, sel = (ed.selection.getContent({ format: 'text' }) || '').trim(), list = [];
     const RK = { publicado: 0, aprobacion: 1, revision: 2, elaboracion: 3, obsoleto: 4 };
-    A.IK.forEach(i => { const D = A.docs(i) || {}; Object.keys(D).forEach(id => { if (i === st.i && id === st.id) return; list.push({ i, id, d: D[id] }); }); });
+    A.IK.forEach(i => { const D = A.docs(i) || {}; Object.keys(D).forEach(id => { if ((i === st.i && id === st.id) || (D[id] || {}).eliminado) return; list.push({ i, id, d: D[id] }); }); });
     if (!list.length) return toast('Todavía no hay otros documentos en la plataforma para referenciar.', 'info');
     list.sort((a, b) => (RK[a.d.estado] ?? 5) - (RK[b.d.estado] ?? 5) || String(a.d.codigo).localeCompare(String(b.d.codigo), 'es', { numeric: true }));
     const bm = ed.selection.getBookmark(2), nz = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -21444,7 +21465,7 @@ window.GDS = (function(){
       GC('Párrafo', '<div class="row"><span class="rl" style="width:70px">Sangría izq.</span>' + IN('indl', '', 54, 'px') + '<span class="rl" style="width:60px">der.</span>' + IN('indr', '', 54, 'px') + '</div><div class="row"><span class="rl" style="width:70px">Antes</span>' + IN('spb', '', 54, 'pt') + '<span class="rl" style="width:60px">Después</span>' + IN('spa', '', 54, 'pt') + '</div>') +
       G('Organizar', BB('cmd:mcePageBreak', 'fa-file-circle-plus', 'Salto de página') + BB('cmd:InsertHorizontalRule', 'fa-minus', 'Separador')),
     referencias: () =>
-      G('Rótulos', BB('caption', 'fa-closed-captioning', 'Insertar rótulo', 'Figura, Tabla, Anexo o Ilustración con numeración automática') + BB('refresh', 'fa-arrows-rotate', 'Actualizar numeración')) +
+      G('Rótulos', BB('caption', 'fa-closed-captioning', 'Insertar rótulo', 'Figura, Tabla, Anexo o Ilustración con numeración automática') + BB('capedit', 'fa-pen-to-square', 'Editar rótulo', 'Cambiar el texto o el tipo del rótulo donde está el cursor (también: doble clic sobre «Figura N»)') + BB('refresh', 'fa-arrows-rotate', 'Actualizar numeración')) +
       G('Contenido', BB('toc', 'fa-list-ol', 'Tabla de contenido') + BB('idx', 'fa-list', 'Índice de figuras o tablas') + BB('xref', 'fa-quote-right', 'Referencia cruzada')) +
       G('Citas', BB('docref', 'fa-file-circle-check', 'Referenciar documento', 'Citar otro documento de Qualisig con un vínculo interno') + BB('bib', 'fa-book', 'Bibliografía', 'Inserta una referencia con el formato institucional')),
     revisar: () =>
@@ -21635,15 +21656,19 @@ window.GDS = (function(){
     const html = () => '<div class="tp-h">' + ttl + '</div><div class="tp-sc" role="tablist">' + sc.map(x => '<button type="button" data-s="' + x + '" class="' + (T.scope === x ? 'on' : '') + '">' + cap(x) + '</button>').join('') + '</div>' +
       (mode === 'bd' ? '<div class="tp-r"><span>Grosor</span>' + [0, 1, 2, 3].map(w => '<button type="button" data-w="' + w + '" class="tp-ch ' + (T.w === w ? 'on' : '') + '">' + (w ? w + ' px' : 'Ninguno') + '</button>').join('') + '</div><div class="tp-r"><span>Estilo</span>' + [['solid', 'Continuo'], ['dashed', 'Guiones'], ['dotted', 'Puntos']].map(x => '<button type="button" data-st="' + x[0] + '" class="tp-ch ' + (T.s === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div><div class="tp-t">Color del borde</div>' : '') +
       '<div class="tp-g">' + TPAL.map(c => '<button type="button" class="tp-sw' + (mode === 'bd' && T.c.toUpperCase() === c ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + '" title="' + c + '"></button>').join('') + '</div>' +
-      '<div class="tp-f">' + (mode === 'bd' ? '' : '<button type="button" class="tp-b" data-c=""><i class="fas fa-ban"></i>' + (mode === 'bg' ? 'Sin relleno' : 'Automático') + '</button>') + '<label class="tp-b"><i class="fas fa-palette"></i>Otro color<input type="color" id="tp-nat" value="' + (mode === 'bd' ? T.c : '#2A3480') + '"></label></div>';
+      (mode === 'bd' ? '' : '<div class="tp-f"><button type="button" class="tp-b" data-c=""><i class="fas fa-ban"></i>' + (mode === 'bg' ? 'Sin relleno' : 'Automático') + '</button></div>') + (() => { const cur = T.hx || (mode === 'bd' ? T.c : '#2A3480'); return '<div class="tp-t">Código del color</div><div class="tp-hx"><span class="tp-pv" id="tp-pv" style="background:' + cur + '"></span><input id="tp-hex" class="tp-hi" value="' + cur + '" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Código de color (hexadecimal)"><label class="tp-b tp-nat" title="Selector de color"><i class="fas fa-eye-dropper"></i><input type="color" id="tp-nat" value="' + cur + '"></label><button type="button" class="tp-ok" data-ok="1">Aplicar</button></div>'; })();
     const p = popup(btn, html(), 'gd-tpop'); p.addEventListener('mousedown', e => { if (!e.target.closest('input')) e.preventDefault(); });
-    const go = v => { if (mode === 'bd') { if (v) T.c = v; tblApplyStyle('bd', T.scope, { w: T.w, s: T.s, c: T.c }); } else tblApplyStyle(mode, T.scope, v); };
+    const go = v => { if (typeof v === 'string' && v) T.hx = v.toUpperCase(); if (mode === 'bd') { if (v) T.c = v; tblApplyStyle('bd', T.scope, { w: T.w, s: T.s, c: T.c }); } else tblApplyStyle(mode, T.scope, v); };
+    const hv = v => { v = String(v || '').trim(); return /^#?[0-9a-f]{6}$/i.test(v) ? '#' + v.replace('#', '').toUpperCase() : null; };
+    const sync = v => { T.hx = v; const pv = p.querySelector('#tp-pv'), hx = p.querySelector('#tp-hex'), na = p.querySelector('#tp-nat'); if (pv) pv.style.background = v; if (hx && hx !== document.activeElement) hx.value = v; if (na) na.value = v.toLowerCase(); };
     p.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.ok) { const hx = p.querySelector('#tp-hex'), v = hv(hx.value); if (!v) { hx.style.borderColor = '#D8443A'; hx.focus(); return; } sync(v); go(v); if (mode !== 'bd') p.remove(); return; }
       if (b.dataset.s) { T.scope = b.dataset.s; p.innerHTML = html(); return; }
       if (b.dataset.w !== undefined) { T.w = +b.dataset.w; p.innerHTML = html(); tblApplyStyle('bd', T.scope, { w: T.w, s: T.s, c: T.c }); return; }
       if (b.dataset.st) { T.s = b.dataset.st; p.innerHTML = html(); tblApplyStyle('bd', T.scope, { w: T.w, s: T.s, c: T.c }); return; }
       if (b.dataset.c !== undefined) { go(b.dataset.c); if (mode !== 'bd') p.remove(); else { p.innerHTML = html(); } } };
-    p.addEventListener('input', e => { if (e.target.id === 'tp-nat') go(e.target.value); });
+    p.addEventListener('input', e => { if (e.target.id === 'tp-nat') { sync(e.target.value.toUpperCase()); go(e.target.value); } if (e.target.id === 'tp-hex') { const v = hv(e.target.value); e.target.style.borderColor = ''; if (v) { T.hx = v; const pv = p.querySelector('#tp-pv'); if (pv) pv.style.background = v; const na = p.querySelector('#tp-nat'); if (na) na.value = v.toLowerCase(); } } });
+    p.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tp-hex') { e.preventDefault(); e.stopPropagation(); const v = hv(e.target.value); if (v) { sync(v); go(v); if (mode !== 'bd') p.remove(); } else e.target.style.borderColor = '#D8443A'; } });
   }
   // Negrita que también funciona sobre títulos y textos que ya son negrita por estilo de la plantilla
   function boldToggle(){
@@ -21704,7 +21729,9 @@ window.GDS = (function(){
       case 'drawer': st.drawer = arg ? arg : (st.drawer ? null : 'ficha'); if (arg) st.dtab = arg; paintDrawer(); return paintTop();
       case 'save': return save(true);
       case 'savetpl': return saveTpl();
-      case 'mv': return move(arg);
+      case 'mv': return arg === 'revision' ? finalizar() : move(arg);
+      case 'fin': return finalizar();
+      case 'restaurar': return restaurar(st.i, st.id);
       case 'pdf': return exportMenu(el, 'pdf');
       case 'word': return exportMenu(el, 'word');
       case 'reasignar': return reassign();
@@ -21749,6 +21776,7 @@ window.GDS = (function(){
       case 'orientmenu': return menu(el, [['fa-file', 'Vertical', () => setPg('orient', 'portrait')], ['fa-file-lines', 'Horizontal', () => setPg('orient', 'landscape')]]);
       case 'sizemenu': return menu(el, Object.keys(SIZES).map(k => ['fa-file', SIZES[k][2], () => setPg('size', k)]));
       case 'caption': return captionDlg(arg);
+      case 'capedit': return editCaption(capAt());
       case 'refresh': return refreshAll();
       case 'toc': return insTOC();
       case 'idx': return insIdx();
@@ -21810,33 +21838,120 @@ window.GDS = (function(){
 
   // ── Flujo de estados ───────────────────────────
   async function sha(t){ try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } }
-  async function move(to){
+  // ── Progreso visible de cada paso del flujo ──
+  function prog(title, labels){
+    const ov = document.createElement('div'); ov.className = 'gd-ovl gd-pg'; ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'polite');
+    ov.innerHTML = '<div class="gd-mod gd-pgm"><h3>' + E(title) + '</h3><ul>' + labels.map(l => '<li><i class="fas fa-circle"></i><span>' + E(l) + '</span></li>').join('') + '</ul><div class="bar"><u></u></div></div>';
+    document.body.appendChild(ov);
+    const li = [...ov.querySelectorAll('li')], u = ov.querySelector('.bar u');
+    const set = n => { li.forEach((x, j) => { x.className = j < n ? 'ok' : j === n ? 'run' : ''; x.firstChild.className = 'fas ' + (j < n ? 'fa-check' : j === n ? 'fa-spinner fa-spin' : 'fa-circle'); }); u.style.width = Math.round(Math.min(n, li.length) / li.length * 100) + '%'; };
+    set(0);
+    return { step: set, end: () => { set(li.length); setTimeout(() => ov.remove(), 320); }, fail: () => ov.remove() };
+  }
+  const PG = ['Guardando el contenido', 'Registrando firma e historial', 'Actualizando el estado', 'Preparando la vista'];
+
+  async function move(to, pre){
     const d = st.d; if (!canFlow() || st.busy) return;
     const yo = A.me(), from = d.estado, nm = x => (d[x] || {}).nombre || 'la persona asignada';
     const L = { revision: ['Enviar a revisión', 'Enviarás el documento a ' + nm('revisor') + '. Dejarás de poder editarlo.', 'Enviar'], aprobacion: ['Aprobar revisión', 'Quedará tu firma como revisión y pasará a ' + nm('aprobador') + '.', 'Aprobar'], publicado: ['Aprobar y activar', 'Se activará la versión ' + String((d.version || 0) + 1).padStart(3, '0') + ' con fecha de vigencia de hoy. Quedará firmada y bloqueada.', 'Activar'], elaboracion: ['Devolver a elaboración', 'El documento volverá a ' + nm('elaborador') + '. Explica qué debe ajustar.', 'Devolver'] }[to];
-    const r = await dlg({ title: L[0], text: L[1], ok: L[2], fields: to === 'elaboracion' ? [{ id: 'c', label: 'Motivo de la devolución', type: 'area', req: true, ph: 'Ej. Falta el alcance y las definiciones.' }] : [] });
-    if (!r) return;
-    st.busy = true;
+    let r = pre;
+    if (!r) {
+      r = await dlg({ title: L[0], text: L[1], ok: L[2], fields: [to === 'elaboracion' ? { id: 'c', label: 'Motivo de la devolución', type: 'area', req: true, ph: 'Ej. Falta el alcance y las definiciones.' } : { id: 'c', label: 'Comentario (opcional)', type: 'area', req: false, ph: 'Ej. Revisado sin observaciones.' }] });
+      if (!r) return;
+    }
+    const cm = (typeof r === 'object' && r.c ? String(r.c).trim() : '') || null, cc = (pre && pre.cc) || null;
+    clearTimeout(st.saveT); st.busy = true;
+    const P = prog(L[0], PG);
     try {
       let html = st.ed ? st.ed.getContent() : st.html;
       if (to !== 'elaboracion' && !html.replace(/<[^>]*>|&nbsp;|\s/g, '').length) throw new Error('El documento está vacío');
-      const b = A.base(st.i), id = st.id, p = b + '/docs/' + id, up = {}, lk = db.ref().push().key, firma = { uid: yo.uid, nombre: yo.nombre, cargo: yo.cargo, fecha: A.TS() };
-      up[p + '/estado'] = to; up[p + '/actualizado'] = A.TS(); up[p + '/page'] = st.pg; up[b + '/content/' + id] = html;
-      let accion = '';
-      if (to === 'revision') { up[p + '/actual'] = d.revisor.uid; up[p + '/firmas/elaboro'] = firma; accion = 'Enviado a revisión'; }
-      if (to === 'aprobacion') { up[p + '/actual'] = d.aprobador.uid; up[p + '/firmas/reviso'] = firma; accion = 'Revisión aprobada'; }
-      if (to === 'elaboracion') { up[p + '/actual'] = d.elaborador.uid; up[p + '/firmas'] = null; accion = 'Devuelto a elaboración'; }
+      const b = A.base(st.i), id = st.id, p = b + '/docs/' + id, up = {}, lk = db.ref().push().key, now = Date.now();
+      const firma = { uid: yo.uid, nombre: yo.nombre, cargo: yo.cargo, fecha: A.TS() }, fm = { uid: yo.uid, nombre: yo.nombre, cargo: yo.cargo, fecha: now };
+      up[p + '/estado'] = to; up[p + '/actualizado'] = A.TS(); up[p + '/page'] = st.pg;
+      let accion = '', patch = { estado: to, actualizado: now, page: st.pg };
+      P.step(1);
+      if (to === 'revision') {
+        up[p + '/actual'] = d.revisor.uid; up[p + '/firmas/elaboro'] = firma; accion = 'Enviado a revisión';
+        patch.actual = d.revisor.uid; patch.firmas = { ...(d.firmas || {}), elaboro: fm };
+        if (cc) {
+          if (d.nv) {
+            html = (window.GDAI && window.GDAI.setChangeDesc(html, d.nv, cc)) || addChangeRow(html, A.iso(Date.now()), cc.replace(/^[-•*]\s*/gm, '• '), d.nv);
+            const key = Object.keys(d.cambios || {}).find(k => (d.cambios[k] || {}).version === d.nv);
+            if (key) up[p + '/cambios/' + key + '/descripcion'] = cc; else up[p + '/cambios/' + db.ref().push().key] = { version: d.nv, fecha: A.TS(), descripcion: cc, autor: yo.nombre, uid: yo.uid };
+          } else { up[p + '/ccv1'] = cc; patch.ccv1 = cc; }
+        }
+      }
+      if (to === 'aprobacion') { up[p + '/actual'] = d.aprobador.uid; up[p + '/firmas/reviso'] = firma; accion = 'Revisión aprobada'; patch.actual = d.aprobador.uid; patch.firmas = { ...(d.firmas || {}), reviso: fm }; }
+      if (to === 'elaboracion') { up[p + '/actual'] = d.elaborador.uid; up[p + '/firmas'] = null; accion = 'Devuelto a elaboración'; patch.actual = d.elaborador.uid; patch.firmas = null; }
       if (to === 'publicado') {
-        const v = (d.version || 0) + 1; if (v === 1) { html = addChangeRow(html, A.iso(d.vigIni || Date.now()), 'Creación del documento', v); up[b + '/content/' + id] = html; } const firmas = { ...(d.firmas || {}), aprobo: { uid: yo.uid, nombre: yo.nombre, cargo: yo.cargo, fecha: Date.now() } };
-        up[p + '/actual'] = null; up[p + '/nv'] = null; up[p + '/version'] = v; if (v === 1) up[p + '/cambios/' + db.ref().push().key] = { version: 1, fecha: A.TS(), descripcion: 'Creación del documento', autor: yo.nombre, uid: yo.uid }; up[p + '/fechaPub'] = (v === 1 && d.vigIni) ? d.vigIni : A.TS(); up[p + '/firmas/aprobo'] = firma;
+        const v = (d.version || 0) + 1, cd1 = d.ccv1 || 'Creación del documento';
+        if (v === 1) html = addChangeRow(html, A.iso(d.vigIni || Date.now()), cd1, v);
+        const firmas = { ...(d.firmas || {}), aprobo: { uid: yo.uid, nombre: yo.nombre, cargo: yo.cargo, fecha: now } };
+        up[p + '/actual'] = null; up[p + '/nv'] = null; up[p + '/version'] = v;
+        if (v === 1) up[p + '/cambios/' + db.ref().push().key] = { version: 1, fecha: A.TS(), descripcion: cd1, autor: yo.nombre, uid: yo.uid };
+        const fp = (v === 1 && d.vigIni) ? d.vigIni : now; up[p + '/fechaPub'] = (v === 1 && d.vigIni) ? d.vigIni : A.TS(); up[p + '/firmas/aprobo'] = firma;
         up[b + '/snapshots/' + id + '/v' + v] = { version: v, codigo: d.codigo, titulo: d.titulo, html, page: st.pg, hash: await sha(html), firmas, fecha: A.TS() };
         accion = 'Versión ' + String(v).padStart(3, '0') + ' activa';
+        patch.actual = null; patch.nv = null; patch.version = v; patch.fechaPub = fp; patch.firmas = firmas;
       }
-      up[b + '/log/' + id + '/' + lk] = { uid: yo.uid, nombre: yo.nombre, accion, desde: from, hacia: to, comentario: typeof r === 'object' ? r.c : null, fecha: A.TS() };
+      if (html !== st.html || to === 'publicado') up[b + '/content/' + id] = html;
+      up[b + '/log/' + id + '/' + lk] = { uid: yo.uid, nombre: yo.nombre, accion, desde: from, hacia: to, comentario: cm, fecha: A.TS() };
+      P.step(2);
       await db.ref().update(up);
-      st.dirty = false; toast(accion, 'success'); close(true, true); A.setView(to === 'publicado' ? 'activos' : 'mis'); A.rerender();
-    } catch (e) { st.busy = false; toast('No se pudo completar: ' + e.message, 'error'); }
+      P.step(3);
+      if (!st || st.id !== id) { P.end(); toast(accion, 'success'); return; }
+      st.d = { ...st.d, ...patch }; st.html = html; st.dirty = false; st.sig = sig(st.d); st.busy = false;
+      A.setView(to === 'publicado' ? 'activos' : 'mis');
+      await remount(); P.end(); toast(accion, 'success');
+    } catch (e) { P.fail(); if (st) st.busy = false; toast('No se pudo completar: ' + e.message, 'error'); }
   }
+
+  // ── Finalizar elaboración: paso 1 control de cambios (manual o con IA) · paso 2 comentario y envío ──
+  async function finalizar(){
+    if (!st || st.busy || !canFlow() || st.d.estado !== 'elaboracion') return;
+    const d = st.d, html0 = st.ed ? st.ed.getContent() : st.html;
+    if (!String(html0 || '').replace(/<[^>]*>|&nbsp;|\s/g, '').length) return toast('El documento está vacío: escribe el contenido antes de finalizar.', 'error');
+    const nv = d.nv || 0, vNew = nv || 1, base = nv ? snapFor(d.version) : null;
+    let R = null; if (base && window.GDAI) { try { R = window.GDAI.diff(base.html || '', html0 || ''); } catch (e) { R = null; } }
+    const ops = (R && R.ops) || [], rv = (d.revisor || {}).nombre || 'la persona asignada';
+    const prev = ((Object.values(d.cambios || {}).find(c => (c || {}).version === vNew)) || {}).descripcion || '';
+    let desc = nv ? (/^por definir/i.test(prev) ? '' : prev) : (d.ccv1 || prev || 'Creación del documento'), mode = 'man', pane = 1, gen = 0;
+    const info = d.codigo + ' · ' + d.titulo + '. ' + (nv ? 'Versión anterior ' + pad3(d.version) + ', nueva versión ' + pad3(nv) + '.' : 'Primera versión.');
+    const parts = R ? [R.stats.mod ? R.stats.mod + ' modificado' + (R.stats.mod > 1 ? 's' : '') : '', R.stats.add ? R.stats.add + ' agregado' + (R.stats.add > 1 ? 's' : '') : '', R.stats.del ? R.stats.del + ' eliminado' + (R.stats.del > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : '';
+    const items = ops.slice(0, 60).map(o => '<div class="gd-dfi k-' + o.k + '"><span class="b">' + window.GDAI.OPL[o.k] + '</span>' + (o.sec ? '<small>' + E(o.sec.length > 70 ? o.sec.slice(0, 69) + '…' : o.sec) + '</small>' : '') + '<div class="df">' + (o.k === 'mod' ? o.html : o.k === 'add' ? '<ins>' + E(o.after) + '</ins>' : '<del>' + E(o.before) + '</del>') + '</div></div>').join('');
+    const ov = document.createElement('div'); ov.className = 'gd-ovl';
+    ov.innerHTML = '<div class="gd-mod gd-ccm gd-fin"><div class="gd-fst"><span data-s="1" class="on"><i>1</i>Control de cambios</span><u></u><span data-s="2"><i>2</i>Enviar a revisión</span></div>' +
+      '<section data-p="1"><h3>Control de cambios · versión ' + pad3(vNew) + '</h3>' +
+      (nv ? '<p class="sub">Comparado con la versión ' + pad3(d.version) + (ops.length ? ' · ' + ops.length + ' cambio' + (ops.length > 1 ? 's' : '') + ' detectado' + (ops.length > 1 ? 's' : '') + ' (' + parts + ')' : ' · no se detectan diferencias de contenido') + '.</p>' +
+        '<div class="gd-seg2" role="tablist"><button type="button" data-m="man" class="on"><i class="fas fa-pen"></i> Manual</button><button type="button" data-m="ia"><i class="fas fa-wand-magic-sparkles"></i> Sugerencia de la IA</button></div>'
+        : '<p class="sub">Es la primera versión del documento: el control de cambios registra su creación. Puedes ajustar el texto.</p>') +
+      '<div class="gd-f"><label>Descripción para el control de cambios</label><textarea class="gd-ta" id="fin-t" placeholder="Ej. Se actualiza el alcance y se agrega el paso 4 del procedimiento.">' + E(desc) + '</textarea><div class="gd-cc-st" id="fin-st"></div></div>' +
+      (ops.length ? '<details class="gd-cc-ls"><summary>Ver cambios detectados (' + ops.length + ')</summary>' + items + (ops.length > 60 ? '<div class="gd-dfi"><small>Y ' + (ops.length - 60) + ' cambios más.</small></div>' : '') + '</details>' : '') + '</section>' +
+      '<section data-p="2" hidden><h3>Enviar a revisión</h3><p class="sub">El documento pasará a <b>' + E(rv) + '</b> para su revisión y tú dejarás de poder editarlo.</p><div class="gd-f"><label>Comentario para quien revisa (opcional)</label><textarea class="gd-ta" id="fin-c" placeholder="Ej. Ajusté los tiempos del paso 3; revisa especialmente el alcance."></textarea></div></section>' +
+      '<div class="ft"><button class="gd-btn" data-x="n">Cancelar</button><button class="gd-btn" data-x="b" hidden>Atrás</button><button class="gd-btn pri" data-x="y">Siguiente</button></div></div>';
+    document.body.appendChild(ov);
+    const $o = q => ov.querySelector(q), ta = $o('#fin-t'), sd = $o('#fin-st'), by = $o('[data-x=y]'), bb = $o('[data-x=b]'), bn = $o('[data-x=n]');
+    const paint = () => { ov.querySelectorAll('[data-p]').forEach(x => { x.hidden = +x.dataset.p !== pane; }); ov.querySelectorAll('.gd-fst span').forEach(x => x.classList.toggle('on', +x.dataset.s === pane)); bb.hidden = pane === 1; bn.hidden = pane === 2; by.textContent = pane === 1 ? 'Siguiente' : 'Finalizar y enviar a revisión'; };
+    const setMode = m => { mode = m; ov.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x.dataset.m === m)); if (m === 'ia') genIA(); else { sd.textContent = ''; ta.focus(); } };
+    const genIA = async () => {
+      if (!ops.length) { sd.textContent = 'No hay diferencias de contenido con la versión anterior; escribe el control de cambios a mano.'; mode = 'man'; ov.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x.dataset.m === 'man')); return; }
+      const my = ++gen; ta.disabled = by.disabled = true; sd.innerHTML = '<span class="gd-ai-dots"><i></i><i></i><i></i></span> La IA está leyendo las dos versiones…';
+      let txt, ok = true;
+      try { txt = await window.GDAI.describeChanges(ops, info); } catch (e) { ok = false; txt = window.GDAI.localSummary(ops); }
+      if (my !== gen || !ov.isConnected) return; ta.value = txt; ta.disabled = by.disabled = false; sd.textContent = ok ? 'Redactado con IA a partir de la comparación. Puedes editarlo antes de continuar.' : 'La IA no respondió; dejé un resumen automático. Edítalo si quieres.'; ta.focus();
+    };
+    ov.addEventListener('click', e => { const m = e.target.closest('[data-m]'); if (m) { if (m.dataset.m === 'ia') { setMode('ia'); } else { gen++; ta.disabled = by.disabled = false; setMode('man'); } } });
+    const off = () => { gen++; ov.remove(); };
+    bn.onclick = off; ov.onmousedown = e => { if (e.target === ov) off(); };
+    ov.addEventListener('keydown', e => { if (e.key === 'Escape') off(); });
+    bb.onclick = () => { pane = 1; paint(); };
+    by.onclick = async () => {
+      if (pane === 1) { if (!ta.value.trim()) { ta.focus(); ta.style.borderColor = '#D8443A'; return; } desc = ta.value.trim(); pane = 2; paint(); $o('#fin-c').focus(); return; }
+      const c = $o('#fin-c').value.trim(); off(); await move('revision', { c, cc: desc });
+    };
+    paint(); ta.focus();
+  }
+
   async function reassign(){
     const d = st.d, us = A.getUsers(), opts = Object.keys(us).sort((a, c) => (us[a].nombre || '').localeCompare(us[c].nombre || '')).map(u => [u, us[u].nombre || u]);
     const v = await dlg({ title: 'Reasignar responsables', text: 'Solo cambia a las personas; el estado del documento no se modifica.', ok: 'Guardar', fields: [{ id: 'el', label: 'Elabora', type: 'select', options: opts, value: (d.elaborador || {}).uid }, { id: 're', label: 'Revisa', type: 'select', options: opts, value: (d.revisor || {}).uid }, { id: 'ap', label: 'Aprueba', type: 'select', options: opts, value: (d.aprobador || {}).uid }] });
@@ -21895,12 +22010,13 @@ window.GDS = (function(){
     if (st.busy) return; const d = st.d, us = A.getUsers(), nv = (d.version || 1) + 1;
     const opts = Object.keys(us).sort((a, c) => (us[a].nombre || '').localeCompare(us[c].nombre || '')).map(u => [u, us[u].nombre || u]);
     const r = await dlg({ title: 'Nueva versión ' + pad3(nv), text: 'La versión ' + pad3(d.version) + ' sigue activa hasta que se active la nueva. Describe qué cambia: quedará en el control de cambios del documento.', ok: 'Crear nueva versión', fields: [
-      { id: 'c', label: 'Descripción del cambio', type: 'area', req: true, ph: 'Ej. Se actualiza el alcance y se agrega el paso 4 del procedimiento.' },
+      { id: 'c', label: 'Descripción del cambio (opcional)', type: 'area', req: false, ph: 'Puedes dejarlo vacío: lo definirás al finalizar la elaboración, a mano o con ayuda de la IA.' },
       { id: 're', label: 'Revisa', type: 'select', options: opts, value: (d.revisor || {}).uid }, { id: 'ap', label: 'Aprueba', type: 'select', options: opts, value: (d.aprobador || {}).uid }] });
     if (!r) return;
     st.busy = true;
     try {
       const b = A.base(st.i), id = st.id, p = b + '/docs/' + id, yo = A.me(), up = {}, g = u => ({ uid: u, nombre: (us[u] || {}).nombre || '', cargo: (us[u] || {}).cargo || '' });
+      r.c = r.c || 'Por definir al finalizar la elaboración';
       const html = addChangeRow(st.html || '', A.iso(Date.now()), r.c, nv);
       up[p + '/estado'] = 'elaboracion'; up[p + '/actual'] = (d.elaborador || {}).uid; up[p + '/firmas'] = null; up[p + '/nv'] = nv; up[p + '/actualizado'] = A.TS();
       up[p + '/revisor'] = g(r.re); up[p + '/aprobador'] = g(r.ap);
@@ -22070,12 +22186,35 @@ window.GDS = (function(){
   }
   async function eliminar(i, id){
     const d = A.docs(i)[id]; if (!d) return;
-    const r = await dlg({ title: 'Eliminar documento', text: 'Se borran el documento, su contenido, versiones, comentarios e historial. No se puede deshacer. Si solo quieres retirarlo, usa Inactivar u Obsoleto.', ok: 'Eliminar definitivamente', fields: [{ id: 'c', label: 'Escribe el código ' + d.codigo + ' para confirmar', req: true, ph: d.codigo }] });
-    if (!r) return; if ((r.c || '').trim().toUpperCase() !== (d.codigo || '').toUpperCase()) return toast('El código no coincide. No se eliminó nada.', 'error');
+    const r = await dlg({ title: 'Eliminar documento', text: 'El documento ' + d.codigo + ' deja de aparecer en los listados, pero no se borra: queda guardado con el estado «Eliminado» y un administrador puede restaurarlo si fue un error.', ok: 'Eliminar', fields: [{ id: 'c', label: 'Motivo', type: 'area', req: true, ph: 'Ej. Documento duplicado.' }] });
+    if (!r) return;
+    try {
+      const b = A.base(i), p = b + '/docs/' + id, yo = A.me(), up = {}, e = { uid: yo.uid, nombre: yo.nombre, fecha: A.TS(), motivo: r.c, estado: d.estado };
+      up[p + '/eliminado'] = e; up[p + '/actualizado'] = A.TS();
+      up[b + '/log/' + id + '/' + db.ref().push().key] = { uid: yo.uid, nombre: yo.nombre, accion: 'Documento eliminado', comentario: r.c, fecha: A.TS() };
+      await db.ref().update(up); d.eliminado = { ...e, fecha: Date.now() }; gone(); toast('Documento ' + d.codigo + ' eliminado. Puedes restaurarlo desde el listado (filtro Estado → Eliminado).', 'success'); A.setView('todos'); A.rerender();
+    } catch (e) { toast('No se pudo eliminar: ' + e.message, 'error'); }
+  }
+  async function restaurar(i, id){
+    const d = A.docs(i)[id]; if (!d || !d.eliminado) return;
+    const r = await dlg({ title: 'Restaurar documento', text: 'El documento ' + d.codigo + ' vuelve a los listados con el estado que tenía (' + (EST[d.eliminado.estado] || EST[d.estado] || '') + ').', ok: 'Restaurar' });
+    if (!r) return;
+    try {
+      const b = A.base(i), p = b + '/docs/' + id, yo = A.me(), up = {};
+      up[p + '/eliminado'] = null; up[p + '/actualizado'] = A.TS();
+      up[b + '/log/' + id + '/' + db.ref().push().key] = { uid: yo.uid, nombre: yo.nombre, accion: 'Documento restaurado', fecha: A.TS() };
+      await db.ref().update(up); d.eliminado = null; gone(); toast('Documento ' + d.codigo + ' restaurado', 'success');
+      if (st && st.id === id && st.i === i) { st.d = { ...st.d, eliminado: null }; st.sig = sig(st.d); await remount(); } else A.rerender();
+    } catch (e) { toast('No se pudo restaurar: ' + e.message, 'error'); }
+  }
+  async function purgar(i, id){
+    const d = A.docs(i)[id]; if (!d || !A.isAdmin()) return;
+    const r = await dlg({ title: 'Borrar definitivamente', text: 'Se borran el documento, su contenido, versiones, comentarios e historial. No se puede deshacer.', ok: 'Borrar definitivamente', fields: [{ id: 'c', label: 'Escribe el código ' + d.codigo + ' para confirmar', req: true, ph: d.codigo }] });
+    if (!r) return; if ((r.c || '').trim().toUpperCase() !== (d.codigo || '').toUpperCase()) return toast('El código no coincide. No se borró nada.', 'error');
     try {
       const b = A.base(i), up = {}; ['docs', 'content', 'snapshots', 'comments', 'log'].forEach(k => { up[b + '/' + k + '/' + id] = null; });
-      await db.ref().update(up); delete A.docs(i)[id]; gone(); toast('Documento ' + d.codigo + ' eliminado', 'success'); A.setView('todos'); A.rerender();
-    } catch (e) { toast('No se pudo eliminar: ' + e.message, 'error'); }
+      await db.ref().update(up); delete A.docs(i)[id]; gone(); toast('Documento ' + d.codigo + ' borrado definitivamente', 'success'); A.rerender();
+    } catch (e) { toast('No se pudo borrar: ' + e.message, 'error'); }
   }
   async function editFicha(i, id){
     const d = A.docs(i)[id]; if (!d) return; const c = A.CFG(i), T = A.tipos(i), P = A.arr(c.procesos).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
@@ -22103,6 +22242,7 @@ window.GDS = (function(){
     if (adm || el || A.can('obsoleto')) z.push(['fa-eye-slash', d.inactivo ? 'Reactivar' : 'Inactivar', () => inactivar(i, id), 1]);
     if (adm || (el && !d.version && d.estado === 'elaboracion')) z.push(['fa-trash', 'Eliminar documento', () => eliminar(i, id), 2]);
     if (z.length) g.push(z);
+    if (d.eliminado) { g.length = 1; const rm = []; if (adm || d.eliminado.uid === A.uid()) rm.push(['fa-rotate-left', 'Restaurar documento', () => restaurar(i, id)]); if (adm) rm.push(['fa-trash', 'Borrar definitivamente', () => purgar(i, id), 2]); if (rm.length) g.push(rm); }
     document.querySelectorAll('.gd-am').forEach(x => x.remove());
     const box = document.createElement('div'); box.className = 'gd-am'; box.setAttribute('role', 'menu');
     box.innerHTML = g.map(gr => '<div class="g">' + gr.map((x, k) => '<button type="button" role="menuitem" class="' + (x[3] === 2 ? 'dn' : x[3] === 1 ? 'wn' : '') + '" data-k="' + k + '"><i class="fas ' + x[0] + '"></i>' + x[1] + '</button>').join('') + '</div>').join('');
@@ -24467,6 +24607,37 @@ html.qs-navidad .qcf-nav{--nvs:#fff;isolation:isolate;background:linear-gradient
 html.qs-navidad .qcf-nav::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.75;background-image:radial-gradient(circle,var(--nvs) 1.1px,transparent 1.9px),radial-gradient(circle,var(--nvs) 1px,transparent 1.7px),radial-gradient(circle,var(--nvs) 1.7px,transparent 2.5px);background-size:84px 104px,134px 164px,206px 236px;background-position:0 0,38px 58px,86px 22px;animation:nvSnowSide 46s linear infinite}
 html.qs-dark.qs-navidad .qcf-nav{--nvs:rgba(170,198,255,.6);background:linear-gradient(180deg,#0F1C36 0%,#0C1730 55%,#0E1A33 100%);border-right-color:#21365E}
 }
+/* Documentos: color de celdas, progreso del flujo, finalizar elaboración */
+.gd-tpop .tp-hx{display:flex;align-items:center;gap:6px}
+.gd-tpop .tp-pv{flex:none;width:34px;height:34px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(20,33,61,.22)}
+.gd-tpop .tp-hi{flex:1 1 auto;min-width:0;height:34px;box-sizing:border-box;border:1px solid #D4DCEC;border-radius:9px;padding:0 10px;font:700 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase;color:#14213D;background:#fff;outline:none}
+.gd-tpop .tp-hi:focus{border-color:#2447C8;box-shadow:0 0 0 3px rgba(36,71,200,.15)}
+.gd-tpop .tp-b.tp-nat{flex:none;width:34px;height:34px;border-radius:9px;box-shadow:inset 0 0 0 1px #D4DCEC;padding:0;justify-content:center}
+.gd-tpop .tp-ok{all:unset;cursor:pointer;flex:none;padding:0 12px;height:34px;box-sizing:border-box;border-radius:9px;background:#2447C8;color:#fff;font:700 12.5px var(--fnt);display:grid;place-items:center}
+.gd-tpop .tp-ok:hover{background:#1B3AA8}
+.gd-cp .cp-row{flex-wrap:nowrap}.gd-cp #cp-hex{min-width:96px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.gd-pgm{width:min(92vw,360px)!important}
+.gd-pgm ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.gd-pgm li{display:flex;align-items:center;gap:10px;font:600 13.5px var(--fnt);color:#8A96AB;transition:color .2s}
+.gd-pgm li i{width:16px;text-align:center;font-size:12px}
+.gd-pgm li.run{color:#14213D}.gd-pgm li.run i{color:#2447C8}.gd-pgm li.ok{color:#2B6B4A}.gd-pgm li.ok i{color:#14915B}
+.gd-pgm .bar{height:4px;background:#E6ECF7;border-radius:4px;margin-top:18px;overflow:hidden}
+.gd-pgm .bar u{display:block;height:100%;width:0;background:linear-gradient(90deg,#2447C8,#5B8BFF);transition:width .35s ease}
+html.qs-dark .gd-pgm li{color:#7C89A3}html.qs-dark .gd-pgm li.run{color:#E8EDF8}html.qs-dark .gd-pgm .bar{background:#232C3D}
+.gd-fin{width:min(94vw,600px)!important;max-height:90vh;overflow:auto}
+.gd-fin .gd-fst{display:flex;align-items:center;gap:10px;margin:0 0 14px;font:700 12px var(--fnt);color:#8A96AB}
+.gd-fin .gd-fst span{display:flex;align-items:center;gap:7px}.gd-fin .gd-fst span i{font-style:normal;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#E6ECF7;color:#53627F}
+.gd-fin .gd-fst span.on{color:#14213D}.gd-fin .gd-fst span.on i{background:#2447C8;color:#fff}
+.gd-fin .gd-fst u{flex:1;height:2px;background:#E6ECF7;text-decoration:none}
+.gd-fin .sub{margin:2px 0 12px;font-size:13px;color:#5B6B84}
+.gd-fin textarea.gd-ta{min-height:130px}
+.gd-fin .gd-seg2{display:inline-flex;gap:3px;padding:3px;border-radius:11px;background:#E9EEF8;margin:0 0 12px}
+.gd-fin .gd-seg2 button{all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:9px;font:700 12.5px var(--fnt);color:#53627F}
+.gd-fin .gd-seg2 button.on{background:#fff;color:#1B3AA8;box-shadow:0 1px 3px rgba(20,33,61,.16)}
+.gd-fin details.gd-cc-ls{margin-top:8px}.gd-fin details summary{cursor:pointer;font:700 12.5px var(--fnt);color:#1B3AA8;padding:4px 0}
+@media(max-width:640px){.gd-fin .ft{flex-wrap:wrap}.gd-fin .ft .gd-btn{flex:1 1 auto}}
+.gd-pill.eliminado{background:#FDE8E6;color:#A3261C}
+.gd-fin [hidden]{display:none!important}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
@@ -25092,7 +25263,7 @@ function dialog(ed,inst,mark){
   busy=true;ok.disabled=true;ok.textContent='Subiendo…';
   try{const r=await subir(f,inst);const sel=(ed.selection&&ed.selection.getContent({format:'text'}))||'';const t=tx.value.trim()||sel.trim()||f.name;
    const href=R2_CONFIG.publicUrlBase+'/'+r.key.split('/').map(encodeURIComponent).join('/');
-   ed.focus();ed.insertContent('<a class="gd-file" href="'+esc(href)+'" target="_blank" rel="noopener" data-r2key="'+esc(r.key)+'" data-fname="'+esc(r.nombre)+'" data-size="'+r.size+'" title="Descargar '+esc(f.name)+' ('+mb(r.size)+')">'+esc(t)+'</a>&nbsp;');
+   ed.focus();ed.insertContent('<a class="gd-dref gd-file" href="'+esc(href)+'" target="_blank" rel="noopener" data-r2key="'+esc(r.key)+'" data-fname="'+esc(r.nombre)+'" data-size="'+r.size+'" title="Descargar '+esc(f.name)+' ('+mb(r.size)+')">'+esc(t)+'</a>&nbsp;');
    mark&&mark();done();toastx(r.dedup?'Insertado (el archivo ya existía, no se duplicó)':'Documento insertado','success');}
   catch(e){busy=false;ok.disabled=false;ok.textContent='Insertar';info.style.color='#B3261E';info.textContent=(e&&e.message)||'No se pudo subir el archivo.';}};
 }
