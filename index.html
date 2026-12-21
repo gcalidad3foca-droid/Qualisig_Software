@@ -5359,7 +5359,7 @@ body.gd-lock{overflow:hidden}
   .gd-guid,.gd-steps{display:none!important}
   .gd-cv{padding:10px 6px}
   .gd-sbar{padding:0 10px;gap:8px;flex-wrap:nowrap;overflow:hidden}
-  .gd-sbar>span:not(.sp):not(#gd-zl),.gd-sbar i{display:none}
+  .gd-sbar>span:not(.sp):not(.zm),.gd-sbar>i{display:none}
   .gd-sbar input[type=range]{width:90px}
   .gd-dr{width:100%!important;max-width:100%}
   .gd-rb{max-width:100vw}
@@ -6015,7 +6015,7 @@ mark{background:#FFF1B8;color:inherit;border-radius:3px;padding:0 1px}
   .gd-sbar .sp{display:none}
   /* ficha / comentarios / historial a pantalla completa */
   .gd-dr{position:fixed!important;inset:0;width:100%!important;max-width:100%;z-index:9300;border-left:0}
-  .gd-dr-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 4px 18px}
+  .gd-dr-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 4px 16px}
   .gd-dr-hd b{font-size:16px;font-weight:700;color:var(--ink)}
   .gd-dr-hd button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink2);cursor:pointer}
   .gd-dr .tabs{overflow-x:auto;scrollbar-width:none}
@@ -21040,7 +21040,7 @@ window.GDS = (function(){
   function paintStatus(){
     const el = $('gd-sbar'); if (!el) return;
     const s = SIZES[st.pg.size] || SIZES.letter;
-    el.innerHTML = '<span>' + s[2] + ' · ' + (st.pg.orient === 'landscape' ? 'horizontal' : 'vertical') + ' · márgenes ' + (MARG[st.pg.margin] || MARG.normal)[1].toLowerCase() + '</span><span id="gd-wc"></span><span class="sp"></span><i class="fas fa-magnifying-glass-minus"></i><input type="range" min="30" max="200" step="10" value="' + st.zoom + '" data-i="zoom"><i class="fas fa-magnifying-glass-plus"></i><span id="gd-zl" style="min-width:42px;text-align:right">' + st.zoom + '%</span>' + (window.innerWidth <= 700 ? '<button type="button" class="gd-fl" data-a="fluid"><i class="fas ' + (fluidOn() ? 'fa-file-lines' : 'fa-mobile-screen') + '"></i> ' + (fluidOn() ? 'Vista de página' : 'Ajustar a pantalla') + '</button>' : ''); el.classList.toggle('fl', fluidOn());
+    el.innerHTML = '<span>' + s[2] + ' · ' + (st.pg.orient === 'landscape' ? 'horizontal' : 'vertical') + ' · márgenes ' + (MARG[st.pg.margin] || MARG.normal)[1].toLowerCase() + '</span><span id="gd-wc"></span><span class="sp"></span><span class="zm"><button type="button" class="zm-b" data-a="zm:-10" title="Alejar" aria-label="Alejar"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.800-3.800M8 11h6"/></svg></button><input type="range" min="30" max="200" step="1" value="' + st.zoom + '" data-i="zoom" aria-label="Zoom"><button type="button" class="zm-b" data-a="zm:10" title="Acercar" aria-label="Acercar"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.800-3.800M8 11h6M11 8v6"/></svg></button><label class="zm-v" title="Escribe el porcentaje y pulsa Enter"><input id="gd-zl" type="text" inputmode="numeric" maxlength="3" value="' + st.zoom + '" aria-label="Porcentaje de zoom" onfocus="this.select()" onchange="window.GDZ.zoom(this.value)" onkeydown="window.GDZ.zoomKey(event)"><span>%</span></label></span>' + (window.innerWidth <= 700 ? '<button type="button" class="gd-fl" data-a="fluid"><i class="fas ' + (fluidOn() ? 'fa-file-lines' : 'fa-mobile-screen') + '"></i> ' + (fluidOn() ? 'Vista de página' : 'Ajustar a pantalla') + '</button>' : ''); el.classList.toggle('fl', fluidOn());
     wc();
   }
   function wc(){
@@ -21715,11 +21715,23 @@ window.GDS = (function(){
   }
   function setPg(k, v){ st.pg[k] = v; applyPage(); paintRibbon(); paintFrame(); mark(); }
 
+  function setZoom(v){
+    if (!st) return; const n = parseInt(v, 10); st.zoom = Math.max(30, Math.min(200, n || st.zoom));
+    const z = $('gd-zoom'); if (z) z.style.zoom = st.zoom / 100;
+    const i = $('gd-zl'); if (i) i.value = st.zoom; const r = document.querySelector('.gd-sbar input[data-i="zoom"]'); if (r) r.value = st.zoom;
+  }
+  function zoomKey(e){
+    e.stopPropagation(); const k = e.key;
+    if (k === 'Enter') { e.preventDefault(); setZoom(e.target.value); e.target.blur(); }
+    else if (k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); setZoom(st.zoom + (k === 'ArrowUp' ? 10 : -10)); }
+    else if (k === 'Escape') { e.target.value = st.zoom; e.target.blur(); }
+  }
   function onClick(e){
     const el = e.target.closest('[data-a]'); if (!el) return;
     const [a, arg] = el.dataset.a.split(':'), ed = st.ed;
     const need = () => { if (!ed) { toast('El editor aún se está cargando', 'info'); return false; } return true; };
     switch (a) {
+      case 'zm': return setZoom(arg > 0 ? Math.floor(st.zoom / 10) * 10 + 10 : Math.ceil(st.zoom / 10) * 10 - 10);
       case 'close': return close();
       case 'tab': if (st.rcol) { st.rbOpen = !(st.rbOpen && st.tab === arg); } st.tab = arg; return paintRibbon();
       case 'fluid': st.fluid = !fluidOn(); applyPage(); return;
@@ -21825,7 +21837,7 @@ window.GDS = (function(){
   }
   function onInput(e){
     const t = e.target, ed = st && st.ed; if (!t.dataset) return;
-    if (t.dataset.i === 'zoom') { st.zoom = +t.value; $('gd-zoom').style.zoom = st.zoom / 100; const z = $('gd-zl'); if (z) z.textContent = st.zoom + '%'; return; }
+    if (t.dataset.i === 'zoom') { setZoom(t.value); return; }
     if (!ed) return;
     if (t.dataset.c) {
       const c = t.dataset.c, v = t.value; t.parentNode.style.setProperty('--c', v);
@@ -21858,8 +21870,18 @@ window.GDS = (function(){
     box.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
     return box.textContent.replace(/\n{2,}/g, '\n').trim();
   }
+  function ccLines(t){
+    let L = String(t || '').split('\n').map(l => l.trim()).filter(Boolean);
+    if (L.length === 1) { const x = L[0]; if (/^[-•*]\s/.test(x) || (x.match(/[.;:]\s+[-•]\s+(?=[A-ZÁÉÍÓÚÑ])/g) || []).length > 1) L = x.split(/(?:^|\s+)[-•]\s+(?=[A-ZÁÉÍÓÚÑ¿])/).map(l => l.trim()).filter(Boolean).map(l => '- ' + l); }
+    return L;
+  }
+  function ccView(c){
+    const h = c.descHtml || ''; if (/<(ul|ol|br)\b/i.test(h)) return ccClean(h);
+    if (h && ccLines(ccText(h)).length < 2) return ccClean(h);
+    return ccFromText(c.descripcion || ccText(h));
+  }
   function ccFromText(t){
-    const L = String(t || '').split('\n').map(l => l.trim()).filter(Boolean); if (!L.length) return '';
+    const L = ccLines(t); if (!L.length) return '';
     const hasB = L.some(l => /^[-•*]\s/.test(l));
     if (L.length === 1 && !hasB) return E(L[0]);
     return '<ul style="margin:0;padding-left:18px">' + L.map(l => '<li>' + E(l.replace(/^[-•*]\s*/, '')) + '</li>').join('') + '</ul>';
@@ -21900,18 +21922,16 @@ window.GDS = (function(){
 
   // ── Flujo documental con comentarios por paso (ficha) ──
   function flujoTl(d, log){
-    const f = d.firmas || {}, L = (log || []).slice().sort((a, c) => (c.fecha || 0) - (a.fecha || 0));
-    const stepOf = l => l.desde || ({ 'Enviado a revisión': 'elaboracion', 'Revisión aprobada': 'revision', 'Devuelto a elaboración': 'revision' }[l.accion] || (/^Versión .* activa/.test(l.accion || '') ? 'aprobacion' : ''));
-    const S = [['elaboracion', 'Elabora', d.elaborador, 'elaboro'], ['revision', 'Revisa', d.revisor, 'reviso'], ['aprobacion', 'Aprueba', d.aprobador, 'aprobo']];
+    const f = d.firmas || {}, L = (log || []).slice().sort((a, c) => (a.fecha || 0) - (c.fecha || 0));
     const pubd = d.estado === 'publicado' || d.estado === 'obsoleto';
-    const li = S.map(([k, lab, p, fk], n) => {
+    const li = [['elaboracion', 'Elabora', d.elaborador, 'elaboro'], ['revision', 'Revisa', d.revisor, 'reviso'], ['aprobacion', 'Aprueba', d.aprobador, 'aprobo']].map(([k, lab, p, fk]) => {
       p = p || {}; const x = f[fk], turn = !x && !pubd && d.estado === k, cg = p.cargo || (A.getUsers()[p.uid] || {}).cargo || '';
-      const cs = L.filter(l => l.comentario && stepOf(l) === k && /^(Enviado|Revisión|Devuelto|Versión)/.test(l.accion || '')).slice(0, 4);
-      const stt = x ? '<span class="fl-b y"><i class="fas fa-check"></i>Firmó</span>' : turn ? '<span class="fl-b t">En turno</span>' : '<span class="fl-b p">Pendiente</span>';
-      return '<li class="fl-s ' + (x ? 'ok' : turn ? 'now' : '') + '"><span class="fl-m">' + (x ? '<i class="fas fa-check"></i>' : n + 1) + '</span><div class="fl-b2"><div class="fl-h"><div>' + A.av(p.uid, p.nombre) + '<span><small>' + lab + '</small><b>' + (p.nombre ? E(p.nombre) : '<em>Sin asignar</em>') + '</b>' + (cg ? '<i>' + E(cg) + '</i>' : '') + '</span></div><div class="fl-r">' + stt + (x ? '<em>' + A.fmtT(x.fecha) + '</em>' : '') + '</div></div>' +
-        (cs.length ? cs.map(l => '<div class="fl-c' + (/^Devuelto/.test(l.accion || '') ? ' ret' : '') + '"><div><b>' + E(l.nombre || '') + '</b><span>' + E(l.accion || '') + '</span><em>' + A.fmtT(l.fecha) + '</em></div><p>' + E(l.comentario) + '</p></div>').join('') : '<div class="fl-n">Sin comentarios en este paso</div>') + '</div></li>';
+      return '<li class="' + (x ? 'ok' : turn ? 'now' : '') + '">' + A.av(p.uid, p.nombre) + '<div class="rs-t"><small>' + lab + '</small><b>' + (p.nombre ? E(p.nombre) : '<em>Sin asignar</em>') + '</b>' + (cg ? '<span>' + E(cg) + '</span>' : '') +
+        '<div class="rs-s"><i></i>' + (x ? 'Firmó · ' + A.fmtT(x.fecha) : turn ? 'En turno' : 'Pendiente') + '</div></div></li>';
     }).join('');
-    return '<h5 class="fx-h">Flujo documental y comentarios</h5><ol class="fl-tl">' + li + '</ol>';
+    const cs = L.filter(l => l.comentario && /^(Enviado|Revisión|Devuelto|Versión|Aprob)/.test(l.accion || ''));
+    const cm = cs.map(l => '<li' + (/^Devuelto/.test(l.accion || '') ? ' class="ret"' : '') + '><div class="cm-h"><b>' + E(l.nombre || '') + '</b><time>' + A.fmtT(l.fecha) + '</time></div><div class="cm-a">' + E(l.accion || '') + '</div><p>' + E(l.comentario) + '</p></li>').join('');
+    return '<h5 class="fx-h">Responsables y firmas</h5><ul class="rs-l">' + li + '</ul><h5 class="fx-h">Comentarios del flujo</h5>' + (cm ? '<ol class="cm-l">' + cm + '</ol>' : '<p class="fx-none">Todavía no hay comentarios.</p>');
   }
   // ── Menú ⋯ de acciones secundarias ──
   function moreItems(){
@@ -22006,7 +22026,7 @@ window.GDS = (function(){
     let R = null; if (base && window.GDAI) { try { R = window.GDAI.diff(base.html || '', html0 || ''); } catch (e) { R = null; } }
     const ops = (R && R.ops) || [], ST = (R && R.stats) || {}, rv = (d.revisor || {}).nombre || 'la persona asignada';
     const cur = getChange(html0, vNew), emptyish = h => !h || /^por definir/i.test(ccText(h));
-    let init = st.ccDraft && st.ccDraft.v === vNew ? st.ccDraft.h : (!emptyish(cur) ? cur : (nv ? '' : ccFromText(d.ccv1 || 'Creación del documento')));
+    let init = st.ccDraft && st.ccDraft.v === vNew ? st.ccDraft.h : (!emptyish(cur) ? ccView({ descHtml: cur }) : (nv ? '' : ccFromText(d.ccv1 || 'Creación del documento')));
     const info = d.codigo + ' · ' + d.titulo + '. ' + (nv ? 'Versión anterior ' + pad3(d.version) + ', nueva versión ' + pad3(nv) + '.' : 'Primera versión.');
     const hist = Object.values(d.cambios || {}).filter(c => c && c.version !== vNew).sort((a, c) => (c.version || 0) - (a.version || 0));
     const items = ops.slice(0, 60).map(o => '<div class="gd-dfi k-' + o.k + '"><span class="b">' + window.GDAI.OPL[o.k] + '</span>' + (o.sec ? '<small>' + E(o.sec.length > 70 ? o.sec.slice(0, 69) + '…' : o.sec) + '</small>' : '') + '<div class="df">' + (o.k === 'mod' ? o.html : o.k === 'add' ? '<ins>' + E(o.after) + '</ins>' : '<del>' + E(o.before) + '</del>') + '</div></div>').join('');
@@ -22016,7 +22036,7 @@ window.GDS = (function(){
       '<section class="cc-s"><div class="cc-sh"><h6>Descripción del cambio</h6>' + (can && nv ? '<div class="cc-seg" role="tablist"><button type="button" data-m="man" class="on">Redactar</button><button type="button" data-m="ia">Sugerida por IA</button></div>' : '') + '</div>' +
       (can ? '<div class="cc-slot"></div><p class="cc-st" id="cc-st" aria-live="polite"></p>' : '<div class="cc-ro">' + (cur && !emptyish(cur) ? cur : '<em>Aún no se ha registrado.</em>') + '</div>') + '</section>' +
       (fin ? '<section class="cc-s"><h6>Envío a revisión</h6><p class="cc-p">Pasará a <b>' + E(rv) + '</b>. Dejarás de poder editar el documento.</p><label class="cc-l" for="cc-c">Nota para quien revisa <em>Opcional</em></label><textarea id="cc-c" class="gd-ta" maxlength="600" placeholder="Ej. Ajusté los tiempos del paso 3; revisa el alcance."></textarea></section>' : '') +
-      (hist.length ? '<section class="cc-s"><h6>Historial de cambios</h6><ol class="cc-h">' + hist.map(c => '<li><div><b>Versión ' + pad3(c.version || 1) + '</b><span>' + (c.fecha ? A.iso(c.fecha) : '') + '</span></div><p>' + E(c.descripcion || '') + '</p>' + (c.autor ? '<small>' + E(c.autor) + '</small>' : '') + '</li>').join('') + '</ol></section>' : '') +
+      (hist.length ? '<section class="cc-s"><h6>Historial de cambios</h6><ol class="cc-h">' + hist.map(c => '<li><div><b>Versión ' + pad3(c.version || 1) + '</b><span>' + (c.fecha ? A.iso(c.fecha) : '') + '</span></div><div class="vc-b">' + ccView(c) + '</div>' + (c.autor ? '<small>' + E(c.autor) + '</small>' : '') + '</li>').join('') + '</ol></section>' : '') +
       (can ? '<div class="cc-f">' + (fin ? '<button class="gd-btn" data-k="save">Guardar borrador</button><button class="gd-btn pri" data-k="go">Finalizar y enviar a revisión</button>' : '<button class="gd-btn pri" data-k="save">Guardar control de cambios</button>') + '</div>' : '') + '</div>';
     st.ccDom = pn.firstChild; if (!can) return;
     const E1 = rte(init, nv ? 'Describe qué cambió en esta versión. Usa viñetas si son varios cambios.' : 'Creación del documento'); pn.querySelector('.cc-slot').appendChild(E1.el);
@@ -22219,7 +22239,7 @@ window.GDS = (function(){
     let h;
     if (t === 'ficha') {
       const x = fichaParts(d, { i: st.i, snaps: st.snaps, log: st.log, snapView: st.snapView, drawer: true });
-      h = x.datos + x.firmas + x.vers + x.cambios + ((A.isAdmin() || A.can('reasignar')) && FLOW.slice(0, 3).includes(d.estado) ? '<button class="gd-btn sm fc-re" data-a="reasignar"><i class="fas fa-user-gear"></i> Reasignar responsables</button>' : '');
+      h = x.datos + x.firmas + x.cambios + x.vers + ((A.isAdmin() || A.can('reasignar')) && FLOW.slice(0, 3).includes(d.estado) ? '<button class="gd-btn sm fc-re" data-a="reasignar"><i class="fas fa-user-gear"></i> Reasignar responsables</button>' : '');
     } else if (t === 'cc') {
       h = '';
     } else if (t === 'coment') {
@@ -22369,6 +22389,13 @@ window.GDS = (function(){
     return '<h5 class="fx-h">Versiones</h5><table class="fx-t fx-v">' + r + '</table>';
   }
   function cambiosTbl(d, c){
+    const lg0 = c ? c.log : st.log, cs0 = Object.values(d.cambios || {}).sort((a, c) => (c.version - a.version) || (c.fecha - a.fecha)), fm0 = (lg0 || []).filter(l => /^Cambio de forma/.test(l.accion || '')).reverse();
+    const item = (now, tit, fecha, body, autor) => '<li' + (now ? ' class="now"' : '') + '><div class="vc-h"><b>' + tit + '</b>' + (now ? '<em>En proceso</em>' : '') + '<time>' + A.iso(fecha) + '</time></div><div class="vc-b">' + body + '</div>' + (autor ? '<div class="vc-a">Registrado por ' + E(autor) + '</div>' : '') + '</li>';
+    const li = cs0.map(x => item(d.nv === x.version && d.estado !== 'publicado', 'Versión ' + pad3(x.version), x.fecha, ccView(x), x.autor)).join('') +
+      fm0.map(l => item(false, E(l.accion.replace('Cambio de forma ', 'Cambio de forma ')), l.fecha, E(l.comentario || ''), l.nombre)).join('');
+    return '<h5 class="fx-h">Control de cambios</h5>' + (li ? '<ol class="vc-l">' + li + '</ol>' : '<p class="fx-none">Sin cambios registrados todavía. Aquí aparecerá cada versión con su descripción.</p>');
+  }
+  function cambiosTbl0(d, c){
     const lg = c ? c.log : st.log, cs = Object.values(d.cambios || {}).sort((a, c) => (c.version - a.version) || (c.fecha - a.fecha)), fm = (lg || []).filter(l => /^Cambio de forma/.test(l.accion || '')).reverse();
     const r = (!cs.length && !fm.length) ? '<tr class="emp"><td colspan="2">Sin cambios registrados todavía. Aquí aparecerá cada versión con su descripción y los cambios de forma.</td></tr>' : cs.map(c => '<tr' + (d.nv === c.version && d.estado !== 'publicado' ? ' class="now"' : '') + '><th>' + pad3(c.version) + '<small>' + A.iso(c.fecha) + '</small></th><td>' + E(c.descripcion) + (c.autor ? '<small class="au">' + E(c.autor) + '</small>' : '') + '</td></tr>').join('') +
       fm.map(l => '<tr><th>Forma<small>' + A.iso(l.fecha) + '</small></th><td><b>' + E(l.accion.replace('Cambio de forma ', '')) + '</b>' + (l.comentario ? ' · ' + E(l.comentario) : '') + (l.nombre ? '<small class="au">' + E(l.nombre) + '</small>' : '') + '</td></tr>').join('');
@@ -22385,6 +22412,7 @@ window.GDS = (function(){
       (fm.length ? '<h5>Cambios de forma</h5>' + fm.map(l => '<div class="it"><b>' + E(l.accion.replace('Cambio de forma ', '')) + '</b><em>' + A.iso(l.fecha) + '</em><p>' + E(l.comentario || '') + '</p><small>' + E(l.nombre || '') + '</small></div>').join('') : '') + '</div>';
   }
   function dtab(t){ st.dtab = t; paintDrawer(); }
+  window.GDZ = { zoom: setZoom, zoomKey };
   async function addComment(){
     const t = $('gd-cm-t'); if (!t || !t.value.trim()) return;
     const yo = A.me();
@@ -24871,6 +24899,75 @@ html.qs-dark .gd-rte,html.qs-dark .rt-ed{background:#171E2C;color:#E8EDF8}html.q
 .cc-f{position:sticky;bottom:-16px;display:flex;gap:8px;justify-content:flex-end;padding:12px 0 14px;margin-top:4px;background:linear-gradient(#fff0,#fff 22%);border-top:1px solid #E3E7EF}
 .cc-f .gd-btn{min-height:36px}
 @media(max-width:640px){.cc-meta{grid-template-columns:1fr 1fr}.cc-f{flex-wrap:wrap}.cc-f .gd-btn{flex:1 1 auto}}
+
+/* ── Zoom ── */
+.gd-sbar .zm{display:flex;align-items:center;gap:6px;flex:none}
+.gd-sbar .zm-b{all:unset;box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:#52607A;cursor:pointer;transition:background .15s,color .15s}
+.gd-sbar .zm-b:hover{background:#EDF1F8;color:#14213D}.gd-sbar .zm-b:active{background:#E1E8F5}
+.gd-sbar .zm-b:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.gd-sbar .zm input[type=range]{cursor:pointer}
+.gd-sbar .zm-v{display:flex;align-items:center;gap:1px;height:28px;padding:0 8px;margin-left:4px;border:1px solid #DDE3EE;border-radius:8px;background:#fff;cursor:text;transition:border-color .15s,box-shadow .15s}
+.gd-sbar .zm-v:hover{border-color:#C3CDE0}
+.gd-sbar .zm-v:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(36,71,200,.14)}
+.gd-sbar .zm-v input{width:3ch;border:0;outline:0;padding:0;background:transparent;text-align:right;font:600 12.5px var(--fnt);font-variant-numeric:tabular-nums;color:#14213D}
+.gd-sbar .zm-v span{font:600 12.5px var(--fnt);color:#7A8499}
+.gd-sbar.fl .zm{display:none}
+/* Sin guirnalda sobre la barra del editor */
+body:has(.gd-st) #qs-nv-g{display:none}
+
+/* ── Ficha: secciones limpias ── */
+.gd-dr .tabs:has(>button:only-child){display:none}
+.gd-dr .pn>.fx-h:first-child{margin-top:2px}
+.gd-dr .fx-h,.gd-fm .fx-h{margin:26px 0 10px;font:700 13.5px var(--fnt);letter-spacing:-.005em;text-transform:none;color:#14213D}
+.gd-dr .fx-d{border:0;border-radius:0}
+.gd-dr .fx-d th,.gd-dr .fx-d td{padding:8px 0;border-top:1px solid #EDF0F5;background:none;vertical-align:baseline}
+.gd-dr .fx-d tr:first-child>*{border-top:0}
+.gd-dr .fx-d th{width:34%;padding-right:10px;font-weight:500;color:#748096}
+.fx-none{margin:0;font-size:13px;line-height:1.5;color:#8A93A7}
+
+.rs-l,.cm-l,.vc-l{list-style:none;margin:0;padding:0}
+.rs-l li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid #EDF0F5}
+.rs-l li:first-child{border-top:0;padding-top:2px}
+.rs-l .gd-av{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;overflow:hidden;font-size:11.5px;line-height:1}
+.rs-t{min-width:0;flex:1}
+.rs-t small{display:block;font:600 11.5px var(--fnt);color:#8A93A7}
+.rs-t b{display:block;font:650 14px/1.35 var(--fnt);color:#14213D}
+.rs-t b em{font-style:normal;font-weight:500;color:#8A93A7}
+.rs-t>span{display:block;font-size:12.5px;color:#66738A;line-height:1.4}
+.rs-s{display:flex;align-items:center;gap:7px;margin-top:5px;font:500 12px var(--fnt);color:#8A93A7;font-variant-numeric:tabular-nums}
+.rs-s i{width:7px;height:7px;border-radius:50%;background:#C9D1E0;flex:none}
+.rs-l li.ok .rs-s{color:#14714A}.rs-l li.ok .rs-s i{background:#14915B}
+.rs-l li.now .rs-s{color:#1F47B8;font-weight:650}.rs-l li.now .rs-s i{background:#2447C8;box-shadow:0 0 0 3px rgba(36,71,200,.16)}
+
+.cm-l li{padding:12px 0;border-top:1px solid #EDF0F5}
+.cm-l li:first-child{border-top:0;padding-top:2px}
+.cm-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.cm-h b{font:650 13px var(--fnt);color:#14213D}
+.cm-h time{flex:none;font:500 11.5px var(--fnt);color:#9AA3B5;font-variant-numeric:tabular-nums}
+.cm-a{margin-top:1px;font:500 12px var(--fnt);color:#748096}
+.cm-l li.ret .cm-a{color:#B3261E;font-weight:650}
+.cm-l p{margin:6px 0 0;font-size:13.5px;line-height:1.55;color:#2B3855;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.vc-l>li{padding:16px 0;border-top:1px solid #E6EAF2}
+.vc-l>li:first-child{border-top:0;padding-top:2px}
+.vc-h{display:flex;align-items:center;gap:8px}
+.vc-h b{font:700 13.5px var(--fnt);color:#14213D;font-variant-numeric:tabular-nums}
+.vc-h em{font:650 11px var(--fnt);font-style:normal;padding:2px 8px;border-radius:99px;background:#E8EEFF;color:#1F47B8}
+.vc-h time{margin-left:auto;font:500 12px var(--fnt);color:#9AA3B5;font-variant-numeric:tabular-nums}
+.vc-b{margin-top:8px;font-size:13.5px;line-height:1.6;color:#33415E;overflow-wrap:anywhere;text-wrap:pretty}
+.vc-b ul,.vc-b ol{margin:0!important;padding-left:18px!important}
+.vc-b li{margin:0 0 8px;padding-left:2px}.vc-b li:last-child{margin-bottom:0}
+.vc-b li::marker{color:#9AA8C6}
+.vc-b p{margin:0 0 8px}.vc-b p:last-child{margin-bottom:0}
+.vc-a{margin-top:10px;font:500 12px var(--fnt);color:#8A93A7}
+.cc-h .vc-b{margin-top:5px;font-size:13px}
+.gd-dr-hd:has(+.tabs>button:only-child){border-bottom:1px solid #E6EAF2;padding-bottom:12px}
+/* El pie del control de cambios no se mezcla con el texto */
+.cc-f{background:inherit!important;bottom:-16px;margin:8px -16px -16px!important;padding:12px 16px 14px!important}
+.gd-dr.gd-dr-wide .pn{background:#F8F9FC}.gd-dr.gd-dr-wide .pn .cc-f{background:#F8F9FC!important;box-shadow:0 -8px 16px -12px rgba(14,26,51,.18)}
+.gd-guid .gd-hint{white-space:normal!important;overflow:visible!important;line-height:1.4;padding:2px 0}
+.gd-guid .gd-hint span{white-space:normal;overflow:visible;text-overflow:clip}
+.gd-dr.gd-dr-wide .pn{padding-bottom:0}.gd-dr.gd-dr-wide .pn .cc-f{bottom:0!important;margin-bottom:0!important}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
