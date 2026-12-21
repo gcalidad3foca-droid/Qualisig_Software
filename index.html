@@ -20241,7 +20241,7 @@ window.DOCS = (function(){
     root.innerHTML =
       '<div class="gd-top"><div><small>' + '' + '</small><h1>' + ({ panel:'Control de documentos', mis:'Mis tareas', gestion:'Documentos en gestión', activos:'Documentos activos', todos:'Documentos', admin:'Administración', nuevo:'Nuevo documento' }[view]) + '</h1>' +
       '<p>' + ({ panel:'Elabora, revisa, aprueba y activa los documentos del sistema de gestión de la calidad.', mis:'Documentos que esperan una acción tuya.', gestion:'Seguimiento de lo que está en elaboración, revisión o aprobación.', activos:'Versión activa de cada documento.', todos:'Todos los documentos de FOCA y VIU, en cualquier estado.', admin:'Catálogo de tipos y procesos, consecutivos, plantillas y permisos.', nuevo:'Completa la ficha en una sola hoja. El código se asigna al crear.' }[view]) + '</p></div>' +
-      (view === 'nuevo' ? '' : '<div class="gd-acts">') + (view === 'nuevo' ? '' : (admOk ? '<button class="gd-ib" title="Administración" onclick="DOCS.go(\'admin\')"><i class="fas fa-sliders"></i></button>' : '') + '<button class="gd-btn" onclick="DOCS.ask()"><i class="fas fa-wand-magic-sparkles"></i> Preguntar</button><button class="gd-btn pri" onclick="DOCS.nuevo()"><i class="fas fa-plus"></i> Nuevo documento</button></div>') + '</div>' +
+      (view === 'nuevo' ? '' : '<div class="gd-acts">') + (view === 'nuevo' ? '' : (admOk ? '<button class="gd-ib" title="Administración" onclick="DOCS.go(\'admin\')"><i class="fas fa-sliders"></i></button>' : '') + '<button class="gd-btn" onclick="DOCS.ask()"><i class="fas fa-wand-magic-sparkles"></i> Preguntar</button>' + (window.QIMP && QIMP.can() ? '<button class="gd-btn" onclick="QIMP.open()" title="Subir documentos Word o PDF"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg> Importar</button>' : '') + '<button class="gd-btn pri" onclick="DOCS.nuevo()"><i class="fas fa-plus"></i> Nuevo documento</button></div>') + '</div>' +
       (view === 'nuevo' ? '' : view === 'admin' ? '<button class="gd-btn sm" style="margin-bottom:18px" onclick="DOCS.go(\'panel\')"><i class="fas fa-arrow-left"></i> Volver al panel</button>' :
       '<div class="gd-seg">' + tabs.map(x => '<button class="' + (view === x[0] ? 'on' : '') + '" onclick="DOCS.go(\'' + x[0] + '\')">' + x[1] + (x[2] !== undefined && x[2] !== 0 ? ' <b>' + x[2] + '</b>' : '') + '</button>').join('') + '</div>') +
       '<div id="gd-body"></div>';
@@ -20833,7 +20833,7 @@ window.DOCS = (function(){
   const rmAdmin = u => { if (confirm('¿Quitar permisos de administrador?')) db.ref('gdoc/admins/' + u).remove().catch(e => toast(e.message, 'error')); };
 
   // API compartida con el estudio
-  const API = { av, E, $, EST, FLOW, KC, INSTS, IK, TIPOS_PLANTILLA, TINY, TINY_ES, MAMMOTH, base, CFG, docs, meta, uid, uName, me, fmt, fmtT, iso, pill, who, toast, dlg, loadScript, frameHead, frameFoot, ctx, tipos, getUsers: () => users, isAdmin, can, allow, grupos: () => grupos, TS, setView: v => { view = v; }, rerender: render, ini, arr, admins: () => admins };
+  const API = { av, E, $, EST, FLOW, KC, INSTS, IK, TIPOS_PLANTILLA, TINY, TINY_ES, MAMMOTH, base, CFG, docs, meta, uid, uName, me, fmt, fmtT, iso, pill, who, toast, dlg, loadScript, frameHead, frameFoot, ctx, tipos, getUsers: () => users, isAdmin, can, allow, grupos: () => grupos, TS, setView: v => { view = v; }, rerender: render, ini, arr, admins: () => admins, nextNum: () => nextNum(), codeOf: (k, n) => codeOf(k, n) };
   window.GDAPI = API;
   return { openRef, all, mine, meta, init, leave, boot, reset, go, setF, draw, render, clearF, copyCode, sort, page, excel, pdfDlg, gSet, gQ, ficha, rtog, dDel, copyLink, openAct, pick, opts, fichaBack, pickPage, selClear, selAll, selAct, nuevo, dup, cerrarNuevo, nset, ropen, rq, rclose, rkey, nnext, nprev, ngo, crear, open, setup, sec, admI, cset, ab, addTipo, delTipo, addProc, addSub, delProc, delSub, setCounter, addCounter, editTpl, resetTpl, claim, addAdmin, rmAdmin, seedAdm, addInst, delInst, ask: o => window.GDAI && window.GDAI.open(o) };
 })();
@@ -21927,7 +21927,7 @@ window.GDS = (function(){
     const li = [['elaboracion', 'Elabora', d.elaborador, 'elaboro'], ['revision', 'Revisa', d.revisor, 'reviso'], ['aprobacion', 'Aprueba', d.aprobador, 'aprobo']].map(([k, lab, p, fk]) => {
       p = p || {}; const x = f[fk], turn = !x && !pubd && d.estado === k, cg = p.cargo || (A.getUsers()[p.uid] || {}).cargo || '';
       return '<li class="' + (x ? 'ok' : turn ? 'now' : '') + '">' + A.av(p.uid, p.nombre) + '<div class="rs-t"><small>' + lab + '</small><b>' + (p.nombre ? E(p.nombre) : '<em>Sin asignar</em>') + '</b>' + (cg ? '<span>' + E(cg) + '</span>' : '') +
-        '<div class="rs-s"><i></i>' + (x ? 'Firmó · ' + A.fmtT(x.fecha) : turn ? 'En turno' : 'Pendiente') + '</div></div></li>';
+        '<div class="rs-s"><i></i>' + (x ? 'Firmó · ' + A.fmtT(x.fecha) : turn ? 'En turno' : d.importado && pubd ? 'Aprobado antes de Qualisig' : 'Pendiente') + '</div></div></li>';
     }).join('');
     const cs = L.filter(l => l.comentario && /^(Enviado|Revisión|Devuelto|Versión|Aprob)/.test(l.accion || ''));
     const cm = cs.map(l => '<li' + (/^Devuelto/.test(l.accion || '') ? ' class="ret"' : '') + '><div class="cm-h"><b>' + E(l.nombre || '') + '</b><time>' + A.fmtT(l.fecha) + '</time></div><div class="cm-a">' + E(l.accion || '') + '</div><p>' + E(l.comentario) + '</p></li>').join('');
@@ -22258,11 +22258,12 @@ window.GDS = (function(){
     const dif = l && Math.abs((l.fecha || 0) - t) < 3 * 36e5;
     return A.fmtT(t) + (dif ? ' <span class="mu">· ' + E(l.accion) + (l.nombre ? ' · ' + E(l.nombre) : '') + '</span>' : '');
   }
+  const orig = (d, R, cs) => { const m = d.importado; if (!m) return ''; return R('Importado de', (m.url && /^https:/.test(m.url) ? '<a href="' + E(m.url) + '" target="_blank" rel="noopener">' + E(m.archivo) + '</a>' : E(m.archivo || '')), cs); };
   function datosTbl(d, c, wide){
     const ver = d.version ? pad3(d.version) : d.verIni ? '001' : '—', pub = d.fechaPub || d.vigIni, up = lastRow(d, c.log), I = (A.meta(c.i) || {}).nombre || INSTS[c.i].c;
     const R = (k, v, cs) => '<tr><th>' + k + '</th><td' + (cs ? ' colspan="' + cs + '"' : '') + '>' + v + '</td></tr>', P = (k1, v1, k2, v2) => '<tr><th>' + k1 + '</th><td>' + v1 + '</td><th>' + k2 + '</th><td>' + v2 + '</td></tr>';
-    if (wide) return '<table class="fx-t fx-d w">' + P('Código', '<b class="cd">' + E(d.codigo || '') + '</b>', 'Versión', ver) + R('Nombre', E(d.titulo || ''), 3) + P('Estado', A.pill(d.estado), 'Vigencia', pub ? A.iso(pub) : '—') + P('Tipo', E(d.tipoNombre || '—'), 'Institución', I) + P('Proceso', E(d.procesoNombre || '—'), 'Subproceso', E(d.subNombre || '—')) + (up ? R('Actualizado', up, 3) : '') + '</table>';
-    return '<table class="fx-t fx-d">' + R('Código', '<b class="cd">' + E(d.codigo || '') + '</b>') + R('Nombre', E(d.titulo || '')) + R('Versión', ver) + R('Estado', A.pill(d.estado)) + R('Vigencia', pub ? A.iso(pub) : '—') + R('Institución', I) + R('Tipo', E(d.tipoNombre || '—')) + R('Proceso', E(d.procesoNombre || '—')) + (d.subNombre ? R('Subproceso', E(d.subNombre)) : '') + (up ? R('Actualizado', up) : '') + '</table>';
+    if (wide) return '<table class="fx-t fx-d w">' + P('Código', '<b class="cd">' + E(d.codigo || '') + '</b>', 'Versión', ver) + R('Nombre', E(d.titulo || ''), 3) + P('Estado', A.pill(d.estado), 'Vigencia', pub ? A.iso(pub) : '—') + P('Tipo', E(d.tipoNombre || '—'), 'Institución', I) + P('Proceso', E(d.procesoNombre || '—'), 'Subproceso', E(d.subNombre || '—')) + (up ? R('Actualizado', up, 3) : '') + orig(d, R, 3) + '</table>';
+    return '<table class="fx-t fx-d">' + R('Código', '<b class="cd">' + E(d.codigo || '') + '</b>') + R('Nombre', E(d.titulo || '')) + R('Versión', ver) + R('Estado', A.pill(d.estado)) + R('Vigencia', pub ? A.iso(pub) : '—') + R('Institución', I) + R('Tipo', E(d.tipoNombre || '—')) + R('Proceso', E(d.procesoNombre || '—')) + (d.subNombre ? R('Subproceso', E(d.subNombre)) : '') + (up ? R('Actualizado', up) : '') + orig(d, R) + '</table>';
   }
   function fichaParts(d, c, wide){
     const f = d.firmas || {}, en = d.actual;
@@ -24968,6 +24969,64 @@ body:has(.gd-st) #qs-nv-g{display:none}
 .gd-guid .gd-hint{white-space:normal!important;overflow:visible!important;line-height:1.4;padding:2px 0}
 .gd-guid .gd-hint span{white-space:normal;overflow:visible;text-overflow:clip}
 .gd-dr.gd-dr-wide .pn{padding-bottom:0}.gd-dr.gd-dr-wide .pn .cc-f{bottom:0!important;margin-bottom:0!important}
+
+/* ── Importar documentos ── */
+.qimp{position:fixed;inset:0;z-index:9400;display:grid;place-items:center;padding:20px;background:rgba(14,26,51,.42);font-family:var(--fnt)}
+.qimp-box{width:min(860px,100%);max-height:min(880px,100%);display:flex;flex-direction:column;background:#fff;border-radius:18px;box-shadow:0 30px 70px -24px rgba(14,26,51,.45);overflow:hidden}
+.qimp header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px 24px 16px;border-bottom:1px solid #E8ECF3}
+.qimp h2{margin:0;font-size:19px;font-weight:750;letter-spacing:-.015em;color:#14213D}
+.qimp header p{margin:3px 0 0;font-size:13px;color:#6A7488}
+.qimp-x,.qimp-rm{all:unset;cursor:pointer;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:#6A7488;flex:none}
+.qimp-x:hover,.qimp-rm:hover{background:#F0F3F9;color:#14213D}
+.qimp-x:focus-visible,.qimp-rm:focus-visible,.qimp-drop:focus-visible,.qimp-h:focus-visible{outline:2px solid #2447C8;outline-offset:-2px}
+.qimp-bd{flex:1;overflow:auto;padding:20px 24px}
+.qimp-drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:40px 20px;border:1.5px dashed #BCC7DC;border-radius:14px;background:#F8FAFD;color:#2447C8;cursor:pointer;text-align:center;transition:border-color .15s,background .15s}
+.qimp-drop b{font-size:15px;color:#14213D;margin-top:6px}.qimp-drop span{font-size:12.5px;color:#6A7488}
+.qimp-drop:hover,.qimp.drag .qimp-drop{border-color:#2447C8;background:#EFF3FE}
+.qimp.has .qimp-drop{flex-direction:row;justify-content:center;gap:10px;padding:12px}.qimp.has .qimp-drop b{margin:0;font-size:13.5px}.qimp.has .qimp-drop span{display:none}
+.qimp-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:16px}
+.qimp label>span{display:block;margin:0 0 4px;font-size:12px;font-weight:600;color:#66738A}
+.qimp select,.qimp input[type=text],.qimp input[type=number],.qimp input[type=date]{box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:1px solid #D5DBE7;border-radius:9px;background:#fff;font:500 13.5px var(--fnt);color:#14213D}
+.qimp select:focus,.qimp input:focus{outline:0;border-color:#2447C8;box-shadow:0 0 0 3px rgba(36,71,200,.14)}
+.qimp label.bad>span{color:#B3261E}.qimp label.bad select,.qimp label.bad input{border-color:#E3908A;background:#FFFAF9}
+.qimp-ck{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:#4A566E;cursor:pointer}
+.qimp-ck input,.qimp-al input{width:15px;height:15px;accent-color:#2447C8;margin:0;flex:none}
+.qimp-list{list-style:none;margin:18px 0 0;padding:0}
+.qimp-list:empty{display:none}
+.qimp-list>li{border-top:1px solid #E8ECF3}
+.qimp-h{display:flex;align-items:center;gap:12px;padding:12px 0;min-width:0}
+.qimp-h[data-a]{cursor:pointer}
+.qimp-h .ext{flex:none;width:38px;height:38px;border-radius:9px;background:#EEF2FA;display:grid;place-items:center;font:750 9px var(--fnt);font-style:normal;color:#3B4A6B}
+.qimp-h .nm{flex:1;min-width:0}
+.qimp-h .nm b{display:block;font-size:14px;font-weight:650;color:#14213D;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qimp-h .nm span{display:block;font-size:12px;color:#748096;margin-top:2px;overflow-wrap:anywhere}
+.qimp-h>em{flex:none;font-style:normal;font-size:12px;font-weight:650;padding:3px 10px;border-radius:99px;background:#EEF2FA;color:#53627F}
+.qimp li.s-ok .qimp-h>em,.qimp li.s-done .qimp-h>em{background:#E1F4EA;color:#14714A}
+.qimp li.s-fix .qimp-h>em,.qimp li.s-check .qimp-h>em,.qimp li.s-dup .qimp-h>em{background:#FFF1D6;color:#855300}
+.qimp li.s-error .qimp-h>em{background:#FDE8E6;color:#B3261E}.qimp li.s-error .nm span{color:#B3261E}
+.qimp li.s-reading .ext,.qimp li.s-saving .ext{animation:qimpP 1s ease-in-out infinite}
+@keyframes qimpP{50%{opacity:.35}}
+.qimp-det{padding:4px 0 18px 50px}
+.qimp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.qimp-grid .w2{grid-column:span 2}
+.qimp-sg{display:flex;flex-wrap:wrap;gap:4px 18px;margin:14px 0 0;font-size:12.5px;color:#748096}.qimp-sg b{color:#14213D;font-weight:600}
+.qimp-al{margin-top:12px;padding:10px 12px;border-radius:10px;background:#FFF6E3;font-size:13px;color:#6E4600}
+.qimp-al label{display:flex;gap:8px;align-items:center;margin-top:6px;cursor:pointer}
+.qimp-w{margin:12px 0 0;padding-left:18px;font-size:12.5px;line-height:1.55;color:#66738A}
+.qimp-da{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.qimp footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 24px;border-top:1px solid #E8ECF3}
+.qimp footer:empty{display:none}
+.qimp footer .sum{flex:1;font-size:13px;color:#66738A;font-variant-numeric:tabular-nums}
+.qimp footer .gd-btn:disabled{opacity:.45;cursor:default}
+.qimp-pv{position:fixed;inset:0;z-index:2;display:grid;place-items:center;padding:24px;background:rgba(14,26,51,.5)}
+.qimp-pv>div{display:flex;flex-direction:column;width:min(820px,100%);height:100%;background:#fff;border-radius:14px;overflow:hidden}
+.qimp-pv header{align-items:center;padding:12px 18px}
+.qimp-pv iframe{flex:1;border:0;width:100%}
+@media(max-width:700px){.qimp{padding:0}.qimp-box{max-height:100%;height:100%;border-radius:0}.qimp header,.qimp-bd,.qimp footer{padding-left:16px;padding-right:16px}.qimp-det{padding-left:0}.qimp-grid{grid-template-columns:1fr 1fr}.qimp-grid .w2{grid-column:span 2}.qimp-h>em{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qimp-h .ext{display:none}}
+body:has(.qimp) #qs-nv-g{display:none}
+body:has(.qimp) #qs-nv-sl{display:none!important}
+body:has(.gd-st) #qs-nv-sl{display:none!important}
+@media(max-width:700px){.gd-acts:has([onclick="QIMP.open()"]) .gd-btn.pri{grid-column:1/-1}}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
@@ -25598,6 +25657,701 @@ function dialog(ed,inst,mark){
   catch(e){busy=false;ok.disabled=false;ok.textContent='Insertar';info.style.color='#B3261E';info.textContent=(e&&e.message)||'No se pudo subir el archivo.';}};
 }
 return{dialog,subir,descargar,resumen,limpiar,MAX,mb};
+})();
+
+/* ── Importación masiva de Word y PDF al formato Qualisig ── */
+window.QIMP = (function () {
+  'use strict';
+  const JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+  const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+  const PDFWK = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const MAXFILE = 25 * 1048576, MAXHTML = 8 * 1048576, MAXN = 100;
+  const A = () => window.GDAPI;
+  const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const plain = s => String(s || '').replace(/[\u00a0\s]+/g, ' ').trim();
+  const norm = s => plain(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const pad3 = n => String(n).padStart(3, '0');
+  let S = null;
+
+  // ════ Verificación de integridad: cada palabra del original debe estar en el resultado ════
+  const words = s => norm(s).split(/[^a-z0-9ñ]+/).filter(Boolean);
+  function fidelity(src, out) {
+    const have = new Map(); words(out).forEach(w => have.set(w, (have.get(w) || 0) + 1));
+    const all = words(src), miss = []; let ok = 0;
+    all.forEach(w => { const n = have.get(w) || 0; if (n) { have.set(w, n - 1); ok++; } else miss.push(w); });
+    return { pct: all.length ? Math.floor(ok / all.length * 1000) / 10 : 100, total: all.length, miss };
+  }
+  const textOfHtml = h => { const d = new DOMParser().parseFromString('<body>' + h + '</body>', 'text/html'); d.body.querySelectorAll('p,h1,h2,h3,h4,h5,li,td,th,div,br,tr').forEach(n => n.append(' ')); return d.body.textContent; };
+
+  // ════ Word (.docx) ════
+  const kids = (n, name) => n ? [...n.children].filter(c => !name || c.localName === name) : [];
+  const kid = (n, name) => n ? [...n.children].find(c => c.localName === name) || null : null;
+  const at = (n, name) => { if (!n) return null; for (const a of n.attributes) if (a.localName === name) return a.value; return null; };
+  const val = (n, name) => at(kid(n, name), 'val');
+  const on = (n, name) => { const x = kid(n, name); if (!x) return undefined; const v = at(x, 'val'); return !(v === '0' || v === 'false' || v === 'none'); };
+  const xml = async (zip, p) => { const f = zip.file(p); return f ? new DOMParser().parseFromString(await f.async('string'), 'application/xml') : null; };
+  const HL = { yellow: '#ffff00', green: '#00ff00', cyan: '#00ffff', magenta: '#ff00ff', blue: '#0000ff', red: '#ff0000', darkBlue: '#000080', darkCyan: '#008080', darkGreen: '#008000', darkMagenta: '#800080', darkRed: '#800000', darkYellow: '#808000', darkGray: '#808080', lightGray: '#c0c0c0', black: '#000000' };
+
+  function rProps(rPr) {
+    const o = {}; if (!rPr) return o;
+    ['b', 'i', 'strike', 'caps', 'vanish'].forEach(k => { const v = on(rPr, k); if (v !== undefined) o[k] = v; });
+    const u = val(rPr, 'u'); if (u) o.u = u !== 'none';
+    const c = val(rPr, 'color'); if (c && c !== 'auto') o.color = '#' + c;
+    const sz = val(rPr, 'sz'); if (sz) o.sz = +sz / 2;
+    const hl = val(rPr, 'highlight'); if (hl && HL[hl]) o.bg = HL[hl];
+    const sh = at(kid(rPr, 'shd'), 'fill'); if (sh && sh !== 'auto' && !o.bg) o.bg = '#' + sh;
+    const va = val(rPr, 'vertAlign'); if (va) o.va = va;
+    const rf = at(kid(rPr, 'rFonts'), 'ascii'); if (rf) o.font = rf;
+    return o;
+  }
+  function pProps(pPr) {
+    const o = {}; if (!pPr) return o;
+    const jc = val(pPr, 'jc'); if (jc) o.jc = { both: 'justify', distribute: 'justify', center: 'center', right: 'right', end: 'right', left: 'left', start: 'left' }[jc];
+    const num = kid(pPr, 'numPr'); if (num) { o.numId = val(num, 'numId'); o.ilvl = +(val(num, 'ilvl') || 0); }
+    const ol = val(pPr, 'outlineLvl'); if (ol != null) o.outline = +ol;
+    const ind = kid(pPr, 'ind'); if (ind) { const l = at(ind, 'left') || at(ind, 'start'); if (l) o.indL = +l; }
+    return o;
+  }
+
+  async function readDocx(file) {
+    await A().loadScript(JSZIP);
+    let zip; try { zip = await window.JSZip.loadAsync(await file.arrayBuffer()); } catch (e) { throw new Error('El archivo está dañado o protegido con contraseña.'); }
+    const doc = await xml(zip, 'word/document.xml'); if (!doc) throw new Error('No es un documento Word válido.');
+    const stx = await xml(zip, 'word/styles.xml'), numx = await xml(zip, 'word/numbering.xml');
+    const warn = new Set();
+    // estilos
+    const styles = {}, defR = {}, defP = {};
+    if (stx) {
+      const root = stx.documentElement, dd = kid(root, 'docDefaults');
+      Object.assign(defR, rProps(kid(kid(dd, 'rPrDefault'), 'rPr'))); Object.assign(defP, pProps(kid(kid(dd, 'pPrDefault'), 'pPr')));
+      kids(root, 'style').forEach(s => { styles[at(s, 'styleId')] = { name: val(s, 'name') || '', based: val(s, 'basedOn'), p: pProps(kid(s, 'pPr')), r: rProps(kid(s, 'rPr')), def: at(s, 'default') === '1' && at(s, 'type') === 'paragraph', tbl: kid(s, 'tblPr') }; });
+    }
+    const chain = id => { const L = []; let g = 0; while (id && styles[id] && g++ < 12) { L.unshift(styles[id]); id = styles[id].based; } return L; };
+    const defStyle = Object.keys(styles).find(k => styles[k].def);
+    // numeración
+    const nums = {}, abs = {};
+    if (numx) {
+      const root = numx.documentElement;
+      kids(root, 'abstractNum').forEach(a => { const lv = {}; kids(a, 'lvl').forEach(l => { lv[+at(l, 'ilvl')] = { fmt: val(l, 'numFmt') || 'decimal', text: val(l, 'lvlText') || '', start: +(val(l, 'start') || 1) }; }); abs[at(a, 'abstractNumId')] = lv; });
+      kids(root, 'num').forEach(n => { const o = {}; kids(n, 'lvlOverride').forEach(v => { const s = val(v, 'startOverride'); if (s) o[+at(v, 'ilvl')] = +s; }); nums[at(n, 'numId')] = { a: val(n, 'abstractNumId'), o }; });
+    }
+    const counters = {};
+    const roman = n => { let r = ''; [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].forEach(([v, s]) => { while (n >= v) { r += s; n -= v; } }); return r; };
+    const letter = n => { const c = String.fromCharCode(97 + (n - 1) % 26); return c.repeat(Math.floor((n - 1) / 26) + 1); };
+    const fmtN = (n, f) => f === 'lowerLetter' ? letter(n) : f === 'upperLetter' ? letter(n).toUpperCase() : f === 'lowerRoman' ? roman(n) : f === 'upperRoman' ? roman(n).toUpperCase() : f === 'decimalZero' && n < 10 ? '0' + n : String(n);
+    function numbering(numId, ilvl) {
+      const num = nums[numId]; if (!num) return null; const lv = abs[num.a]; if (!lv || !lv[ilvl]) return null;
+      const c = counters[num.a] || (counters[num.a] = {}), seen = c.seen || (c.seen = {});
+      if (num.o[ilvl] != null && !seen[numId + ':' + ilvl]) { c[ilvl] = num.o[ilvl] - 1; seen[numId + ':' + ilvl] = 1; }
+      c[ilvl] = (c[ilvl] == null ? lv[ilvl].start - 1 : c[ilvl]) + 1;
+      Object.keys(c).forEach(k => { if (k !== 'seen' && +k > ilvl) delete c[k]; });
+      const L = lv[ilvl], label = L.fmt === 'bullet' ? '•' : L.fmt === 'none' ? '' : L.text.replace(/%(\d)/g, (m, d) => { const j = +d - 1, x = lv[j] || L; return fmtN(c[j] == null ? x.start : c[j], x.fmt); });
+      return { fmt: L.fmt, simple: /^%\d[.)]$/.test(L.text), n: c[ilvl], label, ilvl };
+    }
+    // imágenes y enlaces
+    const relsOf = async part => { const r = await xml(zip, part.replace(/([^/]+)$/, '_rels/$1.rels')), m = {}; if (r) kids(r.documentElement).forEach(x => { m[at(x, 'Id')] = { t: at(x, 'Target'), ext: at(x, 'TargetMode') === 'External' }; }); return m; };
+    const rels = await relsOf('word/document.xml');
+    const imgs = {};
+    for (const [id, r] of Object.entries(rels)) {
+      if (r.ext || !/\.(png|jpe?g|gif|bmp|webp|svg|emf|wmf|tiff?)$/i.test(r.t)) continue;
+      const path = r.t.startsWith('/') ? r.t.slice(1) : 'word/' + r.t, f = zip.file(path); if (!f) continue;
+      const ext = r.t.split('.').pop().toLowerCase();
+      if (/emf|wmf|tif/.test(ext)) { imgs[id] = null; continue; }
+      imgs[id] = await shrink(await f.async('base64'), ext === 'jpg' ? 'jpeg' : ext === 'svg' ? 'svg+xml' : ext);
+    }
+
+    function runHtml(r, pr) {
+      const rp = kid(r, 'rPr'), sid = val(rp, 'rStyle');
+      const own = rProps(rp), p = Object.assign({}, pr, ...chain(sid).map(s => s.r), own);
+      if (p.vanish) return '';
+      let t = '', extra = '';
+      for (const c of r.children) {
+        const n = c.localName;
+        if (n === 't') t += E(c.textContent);
+        else if (n === 'tab') t += '\u2003';
+        else if (n === 'br' || n === 'cr') { if (at(c, 'type') === 'page') extra += '\u0001'; else t += '<br>'; }
+        else if (n === 'noBreakHyphen') t += '-';
+        else if (n === 'sym') { const code = parseInt(at(c, 'char') || '', 16); t += code ? ({ 0xF0B7: '•', 0xF0FC: '✓', 0xF0FE: '☒', 0xF0A8: '☐', 0xF0E0: '→' }[code] || '•') : ''; }
+        else if (n === 'footnoteReference' || n === 'endnoteReference') { warn.add('Tiene notas al pie: quedan al final del documento.'); t += '<sup>[' + at(c, 'id') + ']</sup>'; }
+        else if (n === 'drawing' || n === 'pict' || n === 'object') extra += drawing(c);
+        else if (n === 'AlternateContent') { const ch = kid(c, 'Choice') || kid(c, 'Fallback'); kids(ch).forEach(d => { extra += drawing(d); }); }
+      }
+      if (t) {
+        const st = [];
+        if (p.color && p.color.toLowerCase() !== '#000000') st.push('color:' + p.color);
+        if (p.bg && p.bg.toLowerCase() !== '#ffffff') st.push('background-color:' + p.bg);
+        if (p.sz && p.sz !== ctxSize) st.push('font-size:' + p.sz + 'pt');
+        if (p.caps) st.push('text-transform:uppercase');
+        if (p.va === 'superscript') t = '<sup>' + t + '</sup>'; else if (p.va === 'subscript') t = '<sub>' + t + '</sub>';
+        if (p.strike) t = '<s>' + t + '</s>';
+        if (p.u) t = '<u>' + t + '</u>';
+        if (p.i) t = '<em>' + t + '</em>';
+        if (p.b) t = '<strong>' + t + '</strong>';
+        if (st.length) t = '<span style="' + st.join(';') + '">' + t + '</span>';
+      }
+      return t + extra;
+    }
+    function drawing(d) {
+      let h = '';
+      const blips = [...d.getElementsByTagName('*')].filter(x => x.localName === 'blip' || x.localName === 'imagedata');
+      const ext = [...d.getElementsByTagName('*')].find(x => x.localName === 'extent'), w = ext ? Math.round(+at(ext, 'cx') / 9525) : 0;
+      blips.forEach(b => { const id = at(b, 'embed') || at(b, 'id'), src = imgs[id]; if (src) h += '<img src="' + src + '"' + (w ? ' width="' + Math.min(w, 660) + '"' : '') + ' alt="">'; else warn.add('Una imagen en formato no compatible (EMF/WMF/TIFF) no se pudo convertir: pégala de nuevo.'); });
+      const tx = [...d.getElementsByTagName('*')].filter(x => x.localName === 'txbxContent');
+      if (tx.length) { warn.add('Tiene cuadros de texto: su contenido quedó en línea, revisa su posición.'); boxes.push(tx[0]); }
+      if (!blips.length && !tx.length && [...d.getElementsByTagName('*')].some(x => x.localName === 'chart' || x.localName === 'relIds' || x.localName === 'wsp')) warn.add('Tiene gráficos o formas (diagramas de flujo, SmartArt) que Word dibuja y no se pueden convertir: insértalos como imagen.');
+      return h;
+    }
+    let boxes = [], ctxSize = 0;
+    function inline(node, pr) {
+      let h = '';
+      for (const c of node.children) {
+        const n = c.localName;
+        if (n === 'r') h += runHtml(c, pr);
+        else if (n === 'hyperlink') { const r = rels[at(c, 'id')], inner = inline(c, pr); h += r && r.ext && /^(https?|mailto):/i.test(r.t) ? '<a href="' + E(r.t) + '">' + inner + '</a>' : inner; }
+        else if (n === 'ins' || n === 'smartTag' || n === 'fldSimple' || n === 'customXml' || n === 'moveTo') h += inline(c, pr);
+        else if (n === 'sdt') h += inline(kid(c, 'sdtContent') || c, pr);
+        else if (n === 'oMath' || n === 'oMathPara') { warn.add('Tiene ecuaciones: se importó su texto, revisa la fórmula.'); h += E([...c.getElementsByTagName('*')].filter(x => x.localName === 't').map(x => x.textContent).join('')); }
+      }
+      return h;
+    }
+    const merge = h => h.replace(/<\/(strong|em|u)><\1>/g, '').replace(/<\/span><span style="([^"]*)">/g, (m, s, off, str) => { const i = str.lastIndexOf('<span style="', off); return i >= 0 && str.startsWith('<span style="' + s + '">', i) ? '' : m; });
+
+    function para(p) {
+      const pPr = kid(p, 'pPr'), sid = val(pPr, 'pStyle') || defStyle, ch = chain(sid);
+      const pp = Object.assign({}, defP, ...ch.map(s => s.p), pProps(pPr));
+      const rb = Object.assign({}, ...ch.map(s => s.r));
+      const name = norm((styles[sid] || {}).name || '');
+      let level = 0;
+      const m = name.match(/^(heading|titulo|encabezado) ?([1-9])$/); if (m) level = +m[2];
+      else if (name === 'title' || name === 'titulo') level = 1;
+      else if (pp.outline != null && pp.outline < 6) level = pp.outline + 1;
+      boxes = [];
+      const num = pp.numId && pp.numId !== '0' ? numbering(pp.numId, pp.ilvl || 0) : null;
+      const full = level ? Object.assign({}, rb, { b: undefined, sz: undefined }) : rb;
+      let h = merge(inline(p, Object.assign({}, defR, full)));
+      const brk = h.includes('\u0001'); h = h.replace(/\u0001/g, '');
+      const txt = plain(h.replace(/<[^>]+>/g, ''));
+      if (!level && txt.length < 60 && /^control de cambios\.?$/.test(norm(txt))) level = 2;
+      const css = []; if (pp.jc && pp.jc !== 'left') css.push('text-align:' + pp.jc); else if (level) css.push('text-align:left'); if (level) css.push('text-transform:none');
+      const style = () => css.length ? ' style="' + css.join(';') + '"' : '';
+      const out = [];
+      if (brk) out.push({ t: 'html', h: '<p style="page-break-after:always">&nbsp;</p>' });
+      if (level) {
+        const tag = 'h' + Math.min(4, level + 1);
+        if (txt || /<img/.test(h)) out.push({ t: 'html', h: '<' + tag + style() + '>' + (num && num.label && num.fmt !== 'bullet' ? E(num.label) + ' ' : '') + h.replace(/<\/?strong>/g, '') + '</' + tag + '>', num: num ? num.label : '' });
+      } else if (num && (num.fmt === 'bullet' || num.simple)) {
+        out.push({ t: 'li', lvl: num.ilvl, ord: num.fmt !== 'bullet', type: { lowerLetter: 'a', upperLetter: 'A', lowerRoman: 'i', upperRoman: 'I' }[num.fmt] || '', n: num.n, h: '<span' + style() + '>' + h + '</span>', css: style(), inner: h, num: num.label });
+      } else if (num && num.label) {
+        css.push('padding-left:' + (2.6 + num.ilvl * .8) + 'em', 'text-indent:-2.6em');
+        out.push({ t: 'html', h: '<p' + style() + '>' + E(num.label) + '\u2003' + h + '</p>', num: num.label });
+      } else {
+        if (pp.indL > 300) css.push('padding-left:' + Math.round(pp.indL / 20) + 'pt');
+        out.push({ t: 'html', h: '<p' + style() + '>' + (h || '&nbsp;') + '</p>', empty: !h });
+      }
+      const bx = boxes.slice(); bx.forEach(b => blocks(b).forEach(x => out.push(x)));
+      return out;
+    }
+
+    function table(tbl) {
+      const tp = kid(tbl, 'tblPr'), grid = kids(kid(tbl, 'tblGrid'), 'gridCol').map(g => +at(g, 'w') || 0), sum = grid.reduce((a, b) => a + b, 0);
+      const hasB = x => x && ['top', 'bottom', 'insideH', 'insideV', 'left', 'right'].some(k => { const v = at(kid(x, k), 'val'); return v && v !== 'nil' && v !== 'none'; });
+      const own = kid(tp, 'tblBorders'), sty = chain(val(tp, 'tblStyle')).map(s => kid(s.tbl, 'tblBorders')).filter(Boolean).pop();
+      let borders = own ? hasB(own) : hasB(sty);
+      const trs = []; const walk = n => kids(n).forEach(c => { if (c.localName === 'tr') trs.push(c); else if (c.localName === 'sdt' || c.localName === 'sdtContent' || c.localName === 'ins' || c.localName === 'customXml') walk(c); }); walk(tbl);
+      const rows = trs.map(tr => {
+        const cells = []; let col = +(val(kid(tr, 'trPr'), 'gridBefore') || 0);
+        const tcs = []; const w2 = n => kids(n).forEach(c => { if (c.localName === 'tc') tcs.push(c); else if (c.localName === 'sdt' || c.localName === 'sdtContent') w2(c); }); w2(tr);
+        tcs.forEach(tc => {
+          const pr = kid(tc, 'tcPr'), span = +(val(pr, 'gridSpan') || 1), vm = kid(pr, 'vMerge');
+          if (kid(pr, 'tcBorders') && hasB(kid(pr, 'tcBorders'))) borders = true;
+          cells.push({ col, span, vm: vm ? (at(vm, 'val') || 'continue') : null, fill: at(kid(pr, 'shd'), 'fill'), va: val(pr, 'vAlign'), node: tc, rs: 1 });
+          col += span;
+        });
+        return cells;
+      });
+      rows.forEach((r, i) => r.forEach(c => { if (c.vm === 'restart') for (let j = i + 1; j < rows.length; j++) { const d = rows[j].find(x => x.col === c.col); if (d && d.vm === 'continue') { c.rs++; d.skip = true; d.into = c; } else break; } }));
+      const bd = borders ? 'border:1px solid #000;' : 'border:none;';
+      const render = c => {
+        let bl = blocks(c.node); rows.forEach(r => r.forEach(d => { if (d.into === c) { const more = blocks(d.node).filter(x => !x.empty); bl = bl.concat(more); } }));
+        while (bl.length > 1 && bl[bl.length - 1].empty) bl.pop();
+        let h = assemble(bl);
+        h = h.replace(/^<p( style="[^"]*")?>([\s\S]*)<\/p>$/, (m, s, x) => x.includes('<p') ? m : (s ? '<div' + s + '>' + x + '</div>' : x));
+        const st = [bd + 'padding:4px 6px', 'vertical-align:' + ({ center: 'middle', bottom: 'bottom' }[c.va] || 'top')];
+        if (c.fill && c.fill !== 'auto' && c.fill.toUpperCase() !== 'FFFFFF') st.push('background-color:#' + c.fill);
+        return '<td' + (c.span > 1 ? ' colspan="' + c.span + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + ' style="' + st.join(';') + '">' + (h || '&nbsp;') + '</td>';
+      };
+      const cg = sum ? '<colgroup>' + grid.map(w => '<col style="width:' + (w / sum * 100).toFixed(2) + '%">').join('') + '</colgroup>' : '';
+      return '<table style="border-collapse:collapse;width:100%">' + cg + '<tbody>' + rows.map(r => '<tr>' + r.filter(c => !c.skip).map(render).join('') + '</tr>').join('') + '</tbody></table>';
+    }
+
+    function blocks(node) {
+      const out = [];
+      for (const c of node.children) {
+        const n = c.localName;
+        if (n === 'p') out.push(...para(c));
+        else if (n === 'tbl') out.push({ t: 'tbl', h: table(c), node: c });
+        else if (n === 'sdt') out.push(...blocks(kid(c, 'sdtContent') || c));
+        else if (n === 'ins' || n === 'customXml' || n === 'moveTo' || n === 'txbxContent') out.push(...blocks(c));
+      }
+      return out;
+    }
+    function assemble(bl) {
+      let h = '', stack = [];
+      const close = to => { while (stack.length > to) h += '</li></' + stack.pop() + '>'; };
+      bl.forEach(b => {
+        if (b.t !== 'li') { close(0); h += b.h; return; }
+        const tag = b.ord ? 'ol' : 'ul', want = b.lvl + 1;
+        if (stack.length > want) close(want);
+        if (stack.length === want && stack[want - 1] !== tag) close(want - 1);
+        if (stack.length === want) h += '</li>';
+        else while (stack.length < want) { h += '<' + tag + (b.ord && b.type ? ' type="' + b.type + '"' : '') + (b.ord && b.n > 1 ? ' start="' + b.n + '"' : '') + '>'; stack.push(tag); if (stack.length < want) h += '<li style="list-style:none">'; }
+        h += '<li' + b.css + '>' + b.inner;
+      });
+      close(0); return h;
+    }
+
+    // Tamaño de letra dominante del cuerpo
+    const body = kid(doc.documentElement, 'body');
+    const sizes = {}, fonts = {};
+    [...body.getElementsByTagName('*')].filter(x => x.localName === 'r').forEach(r => {
+      const len = kids(r, 't').reduce((a, t) => a + t.textContent.length, 0); if (!len) return;
+      const p = r.closest ? r.parentElement : null, sid = p && p.localName === 'p' ? val(kid(p, 'pPr'), 'pStyle') || defStyle : defStyle;
+      const x = Object.assign({}, defR, ...chain(sid).map(s => s.r), rProps(kid(r, 'rPr')));
+      sizes[x.sz || 11] = (sizes[x.sz || 11] || 0) + len; if (x.font) fonts[x.font] = (fonts[x.font] || 0) + len;
+    });
+    const top = o => (Object.entries(o).sort((a, b) => b[1] - a[1])[0] || [])[0];
+    ctxSize = +top(sizes) || 11;
+    const sect = kid(body, 'sectPr'), pgs = kid(sect, 'pgSz'), pgm = kid(sect, 'pgMar'), W = +at(pgs, 'w') || 12240, Hh = +at(pgs, 'h') || 15840, mar = +at(pgm, 'left') || 1440;
+    const long = Math.max(W, Hh);
+    const page = { size: long > 18000 ? 'legal' : long > 16500 ? 'a4' : 'letter', orient: W > Hh ? 'landscape' : 'portrait', margin: mar < 1000 ? 'narrow' : mar > 1600 ? 'wide' : 'normal', fs: ctxSize, font: top(fonts) || 'Arial' };
+    if (long > 16500 && long < 17500) page.size = 'a4'; if (long >= 19000) page.size = 'legal';
+
+    const bl = blocks(body);
+    // Encabezados y pies del archivo (código, versión, vigencia, responsables)
+    let headTxt = '';
+    for (const r of Object.values(rels)) {
+      if (!/(header|footer)\d*\.xml$/i.test(r.t)) continue;
+      const hx = await xml(zip, 'word/' + r.t.replace(/^\/?(word\/)?/, '')); if (!hx) continue;
+      const trs = [...hx.getElementsByTagName('*')].filter(x => x.localName === 'tr');
+      const tx = n => [...n.getElementsByTagName('*')].filter(x => x.localName === 'p').map(p => [...p.getElementsByTagName('*')].filter(x => x.localName === 't').map(x => x.textContent).join('')).join(' ');
+      if (trs.length) trs.forEach(tr => { headTxt += [...tr.children].filter(c => c.localName === 'tc').map(tx).join(' | ') + '\n'; });
+      else headTxt += tx(hx.documentElement) + '\n';
+    }
+    const fn = await xml(zip, 'word/footnotes.xml');
+    if (fn) { const notes = kids(fn.documentElement, 'footnote').filter(f => +at(f, 'id') > 0).map(f => '<p>[' + at(f, 'id') + '] ' + kids(f, 'p').map(p => E([...p.getElementsByTagName('*')].filter(x => x.localName === 't').map(x => x.textContent).join(''))).join(' ') + '</p>'); if (notes.length && warn.has('Tiene notas al pie: quedan al final del documento.')) bl.push({ t: 'html', h: '<hr>' + notes.join('') }); }
+    // Texto de origen para la verificación
+    const src = [...body.getElementsByTagName('*')].filter(x => x.localName === 'p').map(p => {
+      let s = '';
+      [...p.getElementsByTagName('*')].forEach(x => {
+        if (x.localName !== 't' && x.localName !== 'tab' && x.localName !== 'br') return;
+        let q = x.parentElement; while (q && q !== p) { if (q.localName === 'p' || q.localName === 'del' || q.localName === 'Fallback') return; q = q.parentElement; }
+        if (x.parentElement.localName === 'tabs') return;
+        const rp = kid(x.parentElement, 'rPr'); if (rp && on(rp, 'vanish')) return;
+        s += x.localName === 't' ? x.textContent : ' ';
+      });
+      return s;
+    }).join('\n');
+    return { blocks: bl, assemble, headTxt, src, page, warn };
+  }
+
+  async function shrink(b64, type) {
+    const url = 'data:image/' + type + ';base64,' + b64;
+    if (b64.length < 180000 || type === 'svg+xml' || type === 'gif') return url;
+    try {
+      const img = new Image(); await new Promise((r, j) => { img.onload = r; img.onerror = j; img.src = url; });
+      const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const x = c.getContext('2d'); if (type !== 'png') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); } x.drawImage(img, 0, 0, c.width, c.height);
+      let out = c.toDataURL(type === 'png' ? 'image/png' : 'image/jpeg', .85);
+      if (type === 'png' && out.length > 700000) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', .85); }
+      return out.length < url.length ? out : url;
+    } catch (e) { return url; }
+  }
+
+  // ════ PDF ════
+  async function openPdf(file) {
+    await A().loadScript(PDFJS);
+    const lib = window.pdfjsLib; if (!lib) throw new Error('No se pudo cargar el lector de PDF. Revisa la conexión.');
+    lib.GlobalWorkerOptions.workerSrc = PDFWK;
+    try { return await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; }
+    catch (e) { throw new Error(/password/i.test(e.name + e.message) ? 'El PDF tiene contraseña: quítasela y vuelve a subirlo.' : 'El PDF está dañado o no se puede leer.'); }
+  }
+  async function readPdf(file) {
+    const pdf = await openPdf(file), warn = new Set();
+    if (pdf.numPages > 120) throw new Error('El PDF tiene más de 120 páginas. Divídelo.');
+    const pages = []; let size = 'letter', orient = 'portrait';
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
+      if (n === 1) { orient = vp.width > vp.height ? 'landscape' : 'portrait'; const l = Math.max(vp.width, vp.height); size = l > 940 ? 'legal' : l > 815 ? 'a4' : 'letter'; }
+      const items = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str, x: i.transform[4], y: vp.height - i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || i.height || 10, b: /bold|black|heavy/i.test((tc.styles[i.fontName] || {}).fontFamily + ' ' + i.fontName) }));
+      items.sort((a, b) => a.y - b.y || a.x - b.x);
+      const lines = []; items.forEach(it => { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - it.y) < Math.max(3, it.h * .45)) l.items.push(it); else lines.push({ y: it.y, items: [it] }); });
+      lines.forEach(l => {
+        l.items.sort((a, b) => a.x - b.x); l.h = Math.max(...l.items.map(i => i.h));
+        l.seg = []; let cur = null;
+        l.items.forEach(i => { const gap = cur ? i.x - cur.end : 0; if (!cur || gap > l.h * 1.8) { cur = { x: i.x, end: i.x + i.w, s: i.s }; l.seg.push(cur); } else { cur.s += (gap > l.h * .18 && !/\s$/.test(cur.s) && !/^\s/.test(i.s) ? ' ' : '') + i.s; cur.end = i.x + i.w; } });
+        l.t = l.seg.map(s => s.s).join(' '); l.x = l.items[0].x; l.H = vp.height;
+      });
+      pages.push({ lines, H: vp.height, W: vp.width });
+    }
+    const nchars = pages.reduce((a, p) => a + p.lines.reduce((b, l) => b + l.t.length, 0), 0);
+    const scanned = nchars < 40 * pdf.numPages;
+    // Encabezados y pies repetidos
+    const sig = l => norm(l.t).replace(/\d+/g, '#'), freq = {};
+    pages.forEach(p => new Set(p.lines.filter(l => l.y < p.H * .17 || l.y > p.H * .87).map(sig)).forEach(s => { freq[s] = (freq[s] || 0) + 1; }));
+    const rep = l => (l.y < l.H * .17 || l.y > l.H * .87) && pages.length > 1 && freq[sig(l)] >= Math.max(2, pages.length * .6);
+    let headTxt = ''; const gone = []; const body = [];
+    pages.forEach((p, i) => p.lines.forEach(l => {
+      if (rep(l) || /^(p[aá]gina\s*)?\d+\s*(de|\/)\s*\d+$/i.test(plain(l.t))) { gone.push(l.t); if (i === 0) headTxt += l.seg.map(s => s.s).join(' | ') + '\n'; return; }
+      l.p = i; body.push(l);
+    }));
+    const hs = {}; body.forEach(l => { const k = Math.round(l.h); hs[k] = (hs[k] || 0) + l.t.length; });
+    const base = +((Object.entries(hs).sort((a, b) => b[1] - a[1])[0] || [10])[0]);
+    const bl = []; let para = null, tableRows = 0;
+    const flush = () => { if (para) { bl.push({ t: para.li ? 'li' : 'html', h: para.li ? '' : '<p>' + para.h + '</p>', lvl: 0, ord: para.ord, inner: para.h, css: '', type: '', n: para.n || 1, plain: para.h.replace(/<[^>]+>/g, '') }); para = null; } };
+    for (let i = 0; i < body.length; i++) {
+      const l = body[i], prev = body[i - 1];
+      if (l.seg.length >= 2) {
+        let j = i; while (j < body.length && body[j].seg.length >= 2) j++;
+        if (j - i >= 2) {
+          flush();
+          const group = body.slice(i, j), xs = []; group.forEach(r => r.seg.forEach(s => { if (!xs.some(x => Math.abs(x - s.x) < 14)) xs.push(s.x); })); xs.sort((a, b) => a - b);
+          if (xs.length <= 8) {
+            const rows = group.map(r => { const c = xs.map(() => ''); r.seg.forEach(s => { let k = 0; xs.forEach((x, n) => { if (s.x >= x - 14) k = n; }); c[k] += (c[k] ? ' ' : '') + E(s.s); }); return c; });
+            const h = '<table style="border-collapse:collapse;width:100%"><tbody>' + rows.map(c => '<tr>' + c.map(x => '<td style="border:1px solid #000;padding:4px 6px;vertical-align:top">' + (x || '&nbsp;') + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+            bl.push({ t: 'tbl', h, rows: group.map(r => r.seg.map(s => s.s)) }); tableRows += rows.length; i = j - 1; continue;
+          }
+        }
+      }
+      const t = E(l.t), bold = l.items.every(x => x.b);
+      const isHead = l.t.length < 110 && (l.h >= base * 1.18 || (bold && l.t.length < 80) || /^control de cambios$/i.test(plain(l.t)) || /^\d+(\.\d+)*\.?\s+[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{3,}$/.test(l.t));
+      const bm = l.t.match(/^\s*([•●▪◦‣\-–])\s+(.*)$/), om = l.t.match(/^\s*(\d{1,2}|[a-z])[).]\s+(.*)$/);
+      if (isHead) { flush(); const lv = l.h >= base * 1.4 ? 2 : /^\d+\.\d+\.\d+/.test(l.t) ? 4 : /^\d+\.\d+/.test(l.t) ? 3 : 2; bl.push({ t: 'html', h: '<h' + lv + '>' + t + '</h' + lv + '>' }); continue; }
+      if (bm) { flush(); para = { li: true, h: E(bm[2]), x: l.x }; continue; }
+      if (om) { flush(); para = { li: true, ord: true, n: parseInt(om[1], 10) || 1, h: E(om[2]), x: l.x }; continue; }
+      const cont = para && prev && prev.p === l.p && l.y - prev.y < l.h * 1.75 && !(para.li && l.x < para.x + 2);
+      const across = para && prev && prev.p !== l.p && !/[.:;!?]\s*$/.test(prev.t) && /^[a-záéíóúñ(]/.test(l.t);
+      if (cont || across) para.h = /[a-záéíóúñ]-$/.test(para.h) && /^[a-záéíóúñ]/.test(t) ? para.h.slice(0, -1) + t : para.h + ' ' + t;
+      else { flush(); para = { h: t, x: l.x }; }
+    }
+    flush();
+    if (tableRows) warn.add('PDF: las tablas se reconstruyen por posición; revísalas.');
+    const assemble = L => { let h = '', open = ''; L.forEach(b => { if (b.t === 'li') { const tag = b.ord ? 'ol' : 'ul'; if (open !== tag) { if (open) h += '</' + open + '>'; h += '<' + tag + (b.ord && b.n > 1 ? ' start="' + b.n + '"' : '') + '>'; open = tag; } h += '<li>' + b.inner + '</li>'; } else { if (open) h += '</' + open + '>'; open = ''; h += b.h; } }); return h + (open ? '</' + open + '>' : ''); };
+    // La verificación une las palabras cortadas con guion al final de renglón
+    const src = body.map(l => l.t).join('\n').replace(/([a-záéíóúñ])-\n([a-záéíóúñ])/g, '$1$2').replace(/^\s*([•●▪◦‣\-–]|\d{1,2}[).]|[a-z][).])\s+/gm, '');
+    return { blocks: bl, assemble, headTxt: headTxt || (pages[0] ? pages[0].lines.slice(0, 8).map(l => l.seg.map(s => s.s).join(' | ')).join('\n') : ''), src, page: { size, orient, margin: 'normal', fs: Math.max(9, Math.min(12, Math.round(base))), font: 'Arial' }, warn, scanned, pages: pdf.numPages };
+  }
+  async function imagesPdf(file, step) {
+    const pdf = await openPdf(file); let h = '';
+    for (let n = 1; n <= pdf.numPages; n++) {
+      if (step) step(n, pdf.numPages);
+      const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(2, 1300 / v0.width) });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: x, viewport: vp }).promise;
+      h += '<p style="text-align:center;margin:0 0 8px"><img src="' + c.toDataURL('image/jpeg', .8) + '" width="100%" alt="Página ' + n + '"></p>';
+      if (h.length > MAXHTML) throw new Error('La copia exacta pesa demasiado. Divide el PDF o impórtalo como texto editable.');
+    }
+    return h;
+  }
+
+  // ════ Datos del documento ════
+  const CODE = /(?:^|[^A-Za-z0-9])([A-ZÑ]{1,4})\s*[-–]\s*([A-ZÑ]{2,8}(?:[\/_][A-ZÑ]{1,6})?)\s*[-–]\s*(\d{1,4})(?![\d])/;
+  const findCode = s => { const m = String(s || '').match(CODE); return m ? m[1] + '-' + m[2].replace('_', '/') + '-' + m[3] : ''; };
+  const MES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+  function findDate(s) {
+    s = norm(s); const mk = (y, m, d) => { y = +y; if (y < 100) y += 2000; m = +m; d = +d; return y > 1990 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') : ''; };
+    let m = s.match(/\b(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/); if (m) return mk(m[1], m[2], m[3]);
+    m = s.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})\b/); if (m) return mk(m[3], m[2], m[1]);
+    m = s.match(/\b(\d{1,2}) ?(?:de )?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre) ?(?:de |del )?(\d{4})\b/); if (m) return mk(m[3], MES[m[2]], m[1]);
+    m = s.match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre) (?:de |del )?(\d{4})\b/); return m ? mk(m[2], MES[m[1]], 1) : '';
+  }
+  const cellsText = b => {
+    if (b.rows) return b.rows.map(r => r.join(' | ')).join('\n');
+    const d = new DOMParser().parseFromString(b.h, 'text/html'); return [...d.querySelectorAll('tr')].map(tr => [...tr.cells].map(c => { c.querySelectorAll('p,div,br').forEach(x => x.append(' ')); return plain(c.textContent); }).join(' | ')).join('\n');
+  };
+  const isHeadTable = t => /c[oó]digo/i.test(t) && /(versi[oó]n|vigencia)/i.test(t) && t.length < 700;
+  const isSignTable = t => /elabor/i.test(t) && /aprob/i.test(t) && t.length < 600;
+  function matchUser(name) {
+    const w = new Set(words(name).filter(x => x.length > 2)); if (!w.size) return '';
+    let best = '', score = 0, tie = false;
+    Object.entries(A().getUsers()).forEach(([id, u]) => { const n = words(u.nombre || '').filter(x => w.has(x)).length; if (n > score) { best = id; score = n; tie = false; } else if (n === score && n) tie = true; });
+    return score >= 2 && !tie ? best : '';
+  }
+  function signNames(txt) {
+    const out = {}, rows = txt.split('\n').map(r => r.split('|').map(c => c.trim()));
+    const K = [['el', /elabor/i], ['rev', /revis/i], ['apr', /aprob/i]];
+    rows.forEach((r, i) => r.forEach((c, j) => K.forEach(([k, re]) => {
+      if (out[k] || !re.test(c)) return;
+      let v = c.replace(/^.*?(elabor|revis|aprob)[a-záéíóú]*\s*(por)?\s*:?/i, '').trim();
+      if (v.length < 5) v = (rows[i + 1] && rows[i + 1].length === r.length ? rows[i + 1][j] : '') || (r.length === 2 ? r[1] : '') || '';
+      const u = matchUser(v) ; out[k] = { uid: u, texto: u ? A().getUsers()[u].nombre : v.split(/\s{2,}|cargo/i)[0].slice(0, 60) };
+    })));
+    return out;
+  }
+  function detect(file, R) {
+    const fname = file.name.replace(/\.[^.]+$/, '');
+    const bl = R.blocks.slice(), removed = [];
+    let head = R.headTxt || '', sign = '';
+    // Quita del cuerpo el cuadro de identificación y el de firmas: Qualisig los genera solo
+    for (let i = 0; i < Math.min(5, bl.length); i++) if (bl[i] && bl[i].t === 'tbl') { const t = cellsText(bl[i]); if (isHeadTable(t)) { head += '\n' + t; removed.push(t); bl.splice(i, 1); i--; } }
+    for (let i = bl.length - 1; i >= 0; i--) if (bl[i].t === 'tbl') { const t = cellsText(bl[i]); if (isSignTable(t)) { sign = t; removed.push(t); bl.splice(i, 1); break; } }
+    if (!sign && isSignTable((R.headTxt || '').slice(0, 600))) sign = R.headTxt;
+    const first = bl.slice(0, 25).map(b => textOfHtml(b.h || b.inner || '')).join('\n');
+    const codigo = findCode(head) || findCode(fname.replace(/_/g, ' ')) || findCode(first);
+    const hay = norm(fname + ' ' + head + ' ' + first.slice(0, 600));
+    const inF = norm(fname).match(/(^|[^a-z])(foca|cofca|viu)([^a-z]|$)/);
+    const inst = inF ? (inF[2] === 'viu' ? 'viu' : 'foca') : /viu clinica|\bviu\b/.test(hay) ? 'viu' : /fundacion oftalmologica|\bfoca\b|\bcofca\b|fundacion/.test(hay) ? 'foca' : '';
+    const vm = head.match(/versi[oó]n\s*(?:n[°ºo]\.?)?\s*[:|\s]\s*(\d{1,3})/i) || fname.match(/(?:^|[\s_-])v(?:er(?:si[oó]n)?)?[\s_.-]*(\d{1,3})(?![\d])/i);
+    const vl = head.split(/\n/).find(l => /vigencia|fecha de (emisi|aprob)/i.test(l)) || '';
+    const vig = findDate(vl) || findDate(head);
+    // Título
+    let title = '';
+    const skip = /^(oftalmol|del caribe|caribe|internacional|c[oó]digo|versi[oó]n|fecha|p[aá]gina|fundaci[oó]n oftalmol|viu cl[ií]nica|elabor|revis|aprob|vigencia)/i;
+    const cands = head.split('\n').flatMap(l => l.split('|')).map(plain).filter(c => c.length > 7 && c.length < 140 && !skip.test(c) && !findCode(c) && !findDate(c) && /[a-záéíóúñ]{3}/i.test(c));
+    title = cands.find(c => /^(manual|procedimiento|protocolo|gu[ií]a|pol[ií]tica|programa|plan|instructivo|formato|caracterizaci|reglamento|c[oó]digo de|ficha)/i.test(c)) || cands[0] || '';
+    if (/\b(de|del|la|las|el|los|y|en|para)$/i.test(title)) { const L = head.split('\n').map(l => l.split('|').map(plain)); const i0 = L.findIndex(l => l.includes(title)); for (let j = i0 + 1; i0 >= 0 && j < i0 + 4 && j < L.length && /\b(de|del|la|las|el|los|y|en|para)$/i.test(title); j++) { const nx = L[j].find(c => c && !skip.test(c) && !findDate(c) && !findCode(c)); if (nx) title += ' ' + nx; } }
+    if (!title) title = plain(fname.replace(CODE, ' ').replace(/(^|[\s_-])(foca|cofca|viu)([\s_-]|$)/ig, ' ').replace(/(^|[\s_-])v(er(si[oó]n)?)?[\s_.-]*\d{1,3}(?=$|[\s_-])/i, ' ').replace(/[_]+/g, ' ').replace(/^[\s\-–.]+|[\s\-–.]+$/g, ''));
+    if (title === title.toUpperCase()) title = title.charAt(0) + title.slice(1).toLowerCase();
+    // Control de cambios del propio documento
+    const cambios = [];
+    const ci = bl.findIndex(b => /control de cambios/i.test(textOfHtml(b.h || '').slice(0, 40)));
+    if (ci >= 0) { const tb = bl.slice(ci + 1, ci + 4).find(b => b.t === 'tbl'); if (tb) cellsText(tb).split('\n').forEach(r => { const c = r.split('|').map(plain); if (c.length < 3) return; const v = c.map(x => /^\d{1,3}$/.test(x) ? +x : 0).find(Boolean), f = c.map(findDate).find(Boolean), d = c.filter(x => x.length > 6 && !findDate(x)).sort((a, b) => b.length - a.length)[0]; if (v && d) cambios.push({ version: v, fecha: f, descripcion: d }); }); }
+    const version = vm ? +vm[1] : cambios.reduce((a, c) => Math.max(a, c.version), 0) || 1;
+    return { bl, removed, meta: { inst, codigo, titulo: title.slice(0, 140), version, vig, firm: signNames(sign || ''), cambios } };
+  }
+  // Tipo y proceso a partir del código (abreviaturas configuradas) o del nombre
+  function classify(it) {
+    const c = A().CFG(it.inst) || {}, T = Object.entries(c.tipos || {}), P = Object.entries(c.procesos || {});
+    it.tipoId = it.tipoId && (c.tipos || {})[it.tipoId] ? it.tipoId : ''; it.procesoId = it.procesoId && (c.procesos || {})[it.procesoId] ? it.procesoId : ''; it.subId = '';
+    const m = (it.codigo || '').match(/^([A-ZÑ]+)-([A-ZÑ]+)(?:\/([A-ZÑ]+))?-\d+$/);
+    if (m) {
+      const t = T.find(([, x]) => norm(x.abrev) === norm(m[1])); if (t) it.tipoId = t[0];
+      const p = P.find(([, x]) => norm(x.abrev) === norm(m[2])); if (p) { it.procesoId = p[0]; const s = Object.entries(p[1].subs || {}).find(([, x]) => m[3] && norm(x.abrev) === norm(m[3])); if (s) it.subId = s[0]; }
+    }
+    const ttl = norm(it.titulo), head = norm(it.headHint || '');
+    if (!it.tipoId) { const t = T.filter(([, x]) => ttl.startsWith(norm(x.nombre).replace(/s$/, ''))).sort((a, b) => b[1].nombre.length - a[1].nombre.length)[0]; if (t) it.tipoId = t[0]; }
+    if (!it.procesoId) { const p = P.filter(([, x]) => norm(x.nombre).length > 4 && (head.includes(norm(x.nombre)) || ttl.includes(norm(x.nombre))))[0]; if (p) it.procesoId = p[0]; }
+  }
+
+  // ════ Lectura de un archivo ════
+  async function hashFile(f) { try { const b = await crypto.subtle.digest('SHA-256', await f.arrayBuffer()); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return f.name + f.size; } }
+  async function parse(it) {
+    const f = it.file, ext = (f.name.split('.').pop() || '').toLowerCase();
+    if (ext === 'doc') throw new Error('Formato .doc antiguo: ábrelo en Word y guárdalo como .docx.');
+    if (ext !== 'docx' && ext !== 'pdf') throw new Error('Solo se admiten archivos Word (.docx) y PDF.');
+    if (!f.size) throw new Error('El archivo está vacío.');
+    if (f.size > MAXFILE) throw new Error('El archivo pesa más de 25 MB.');
+    it.hash = await hashFile(f); it.ext = ext;
+    const R = ext === 'docx' ? await readDocx(f) : await readPdf(f);
+    const D = detect(f, R);
+    it.html = R.assemble(D.bl);
+    const fid = fidelity(R.src, it.html + ' ' + D.removed.join(' ').replace(/\|/g, ' '));
+    it.fid = fid.pct; it.miss = fid.miss; it.nwords = fid.total;
+    it.page = R.page; it.warn = [...R.warn]; it.pages = R.pages || 0; it.scanned = !!R.scanned;
+    Object.assign(it, D.meta, { headHint: (R.headTxt || '') + ' ' + D.removed.join(' ') });
+    it.mode = ext === 'pdf' && R.scanned ? 'img' : 'txt';
+    if (it.scanned) it.warn.unshift('PDF escaneado (es una foto): se importa como copia exacta por páginas; el texto no se puede editar.');
+    else if (ext === 'pdf') it.warn.unshift('Un PDF no guarda el formato original. Para que sea idéntico usa «Copia exacta», o sube el Word.');
+    if (it.fid < 100 && !it.scanned) it.warn.unshift('Faltan ' + it.miss.length + ' palabra' + (it.miss.length === 1 ? '' : 's') + ' frente al original: ' + it.miss.slice(0, 8).join(', ') + (it.miss.length > 8 ? '…' : '') + '.');
+    if (it.html.length > MAXHTML) throw new Error('El contenido supera 8 MB (imágenes muy pesadas). Comprime las imágenes en Word y vuelve a subirlo.');
+    if (!it.inst) it.inst = S.defInst;
+    classify(it);
+  }
+
+  // ════ Validación de la fila ════
+  function problems(it) {
+    const P = [], c = A().CFG(it.inst) || {};
+    if (!it.inst) P.push('institución');
+    if (plain(it.titulo).length < 4) P.push('nombre');
+    if (!(c.tipos || {})[it.tipoId]) P.push('tipo');
+    if (!(c.procesos || {})[it.procesoId]) P.push('proceso');
+    if (it.codigo && !/^[A-ZÑ0-9\/_]+-[A-ZÑ0-9\/_]+-\d+$/.test(it.codigo)) P.push('código (formato T-PROCESO-número)');
+    if (S.estado === 'publicado') { if (!it.vig) P.push('fecha de vigencia'); else if (it.vig > new Date().toISOString().slice(0, 10)) P.push('vigencia futura'); }
+    else if (!S.el || !S.rev || !S.apr) P.push('responsables del flujo');
+    return P;
+  }
+  function duplicate(it) {
+    const L = Object.values(A().docs(it.inst) || {});
+    if (L.some(d => d && d.importado && d.importado.hash === it.hash)) return 'Este mismo archivo ya se importó.';
+    const c = it.codigo && L.find(d => d && (d.codigo || '').toUpperCase() === it.codigo.toUpperCase()); if (c) return 'Ya existe el código ' + it.codigo + ' («' + c.titulo + '»).';
+    const t = L.find(d => d && !d.eliminado && norm(d.titulo) === norm(it.titulo)); if (t) return 'Ya existe un documento con este nombre (' + t.codigo + ').';
+    const o = S.items.slice(0, S.items.indexOf(it)).find(x => x.state === 'ready' && x.inst === it.inst && (x.hash === it.hash || (it.codigo && x.codigo === it.codigo)));
+    return o ? 'Repetido en esta carga (' + o.file.name + ').' : '';
+  }
+  const status = it => {
+    if (it.state !== 'ready') return it.state;
+    const p = problems(it); if (p.length) return 'fix';
+    if (duplicate(it) && !it.force) return 'dup';
+    if (it.fid < 100 && it.mode === 'txt' && !it.accept) return 'check';
+    return 'ok';
+  };
+
+  // ════ Guardado ════
+  async function save(it) {
+    const G = A(), i = it.inst, c = G.CFG(i), t = c.tipos[it.tipoId], p = c.procesos[it.procesoId], s = it.subId && p.subs ? p.subs[it.subId] : null, yo = G.me(), base = G.base(i), TS = G.TS();
+    let html = it.html;
+    if (it.mode === 'img') html = await imagesPdf(it.file, (n, m) => { it.step = 'Copiando página ' + n + ' de ' + m; paint(); });
+    // Código: se respeta el del archivo; si no trae, se asigna el consecutivo único
+    const seed = G.nextNum() - 1; let codigo = it.codigo ? it.codigo.toUpperCase() : '';
+    if (codigo && Object.values(G.docs(i)).some(d => d && (d.codigo || '').toUpperCase() === codigo)) codigo = '';
+    const n0 = codigo ? +(codigo.match(/(\d+)$/) || [0, 0])[1] : 0;
+    const tr = await db.ref('gdoc/inst/_comun/counters/DOC').transaction(x => { const cur = Math.max(x == null ? 0 : x, seed); return codigo ? Math.max(cur, n0) : cur + 1; });
+    if (!tr.committed) throw new Error('No se pudo reservar el consecutivo.');
+    if (!codigo) codigo = G.codeOf(t.abrev + '-' + p.abrev + (s ? '_' + s.abrev : ''), tr.snapshot.val());
+    const id = db.ref(base + '/docs').push().key, lk = db.ref().push().key;
+    let original = null;
+    if (S.keep && typeof _r2SubirArchivo === 'function') {
+      it.step = 'Guardando el archivo original'; paint();
+      try { const safe = it.file.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '_'); original = await _r2SubirArchivo(it.file, 'Documents/originales/' + i + '/' + id + '_' + safe, it.file.type || 'application/octet-stream'); }
+      catch (e) { it.note = 'El documento se creó, pero el archivo original no se pudo guardar.'; }
+    }
+    const pub = S.estado === 'publicado', vig = it.vig ? Date.UTC(+it.vig.slice(0, 4), +it.vig.slice(5, 7) - 1, +it.vig.slice(8, 10), 12) : null;
+    const U = G.getUsers(), person = (uid, txt) => uid && U[uid] ? { uid, nombre: U[uid].nombre || '', cargo: U[uid].cargo || '' } : { uid: '', nombre: txt || '', cargo: '' };
+    const f = it.firm || {}, el = pub ? person(f.el && f.el.uid, f.el && f.el.texto) : person(S.el), rev = pub ? person(f.rev && f.rev.uid, f.rev && f.rev.texto) : person(S.rev), apr = pub ? person(f.apr && f.apr.uid, f.apr && f.apr.texto) : person(S.apr);
+    const d = { codigo, titulo: plain(it.titulo), tipoId: it.tipoId, tipoNombre: t.nombre, procesoId: it.procesoId, procesoNombre: p.nombre, subId: s ? it.subId : null, subNombre: s ? s.nombre : null,
+      estado: pub ? 'publicado' : 'elaboracion', version: pub ? it.version || 1 : 0, creador: yo.uid, actual: pub ? null : el.uid, elaborador: el, revisor: rev, aprobador: apr, creado: TS, actualizado: TS, page: it.page,
+      importado: { fecha: TS, uid: yo.uid, nombre: yo.nombre, archivo: it.file.name, hash: it.hash, fidelidad: it.mode === 'img' ? 100 : it.fid, modo: it.mode === 'img' ? 'imagen' : 'texto', url: original } };
+    if (!pub) d.verIni = it.version || 1; if (vig) { d.vigIni = vig; if (pub) d.fechaPub = vig; }
+    const cam = {}; (it.cambios || []).filter(x => x.version <= (it.version || 1)).forEach(x => { cam[db.ref().push().key] = { version: x.version, fecha: x.fecha ? Date.parse(x.fecha + 'T12:00:00Z') : vig || Date.now(), descripcion: x.descripcion, autor: '' }; }); if (Object.keys(cam).length) d.cambios = cam;
+    const up = {};
+    up[base + '/docs/' + id] = d; up[base + '/content/' + id] = html;
+    up[base + '/log/' + id + '/' + lk] = { uid: yo.uid, nombre: yo.nombre, accion: 'Documento importado', comentario: it.file.name, hacia: d.estado, fecha: TS };
+    if (pub) up[base + '/snapshots/' + id + '/v' + d.version] = { version: d.version, codigo, titulo: d.titulo, html, page: it.page, firmas: {}, fecha: TS, fechaPub: vig, importado: true };
+    await db.ref().update(up);
+    const store = G.docs(i); if (!store[id]) store[id] = { ...d, creado: Date.now(), actualizado: Date.now() };
+    it.id = id; it.codigoFinal = codigo;
+  }
+
+  // ════ Interfaz ════
+  const IC = p => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  const UP = IC('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'), XX = IC('<path d="M18 6 6 18M6 6l12 12"/>');
+  const LBL = { wait: 'En cola', reading: 'Leyendo', ok: 'Listo', fix: 'Faltan datos', dup: 'Duplicado', check: 'Revisar', saving: 'Guardando', done: 'Importado', error: 'No se pudo' };
+  const canImport = () => { const G = A(); return !!(G && (G.isAdmin() || G.allow('doc.crear'))); };
+  function open() {
+    if (!canImport()) return A().toast('No tienes permiso para crear documentos.', 'error');
+    if (S && S.ov.isConnected) return;
+    const ov = document.createElement('div'); ov.className = 'qimp'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Importar documentos');
+    ov.innerHTML = '<div class="qimp-box"><header><div><h2>Importar documentos</h2><p>Word (.docx) o PDF. Nada se guarda hasta que lo confirmes.</p></div><button type="button" class="qimp-x" data-a="close" aria-label="Cerrar">' + XX + '</button></header><div class="qimp-bd"><div class="qimp-drop" tabindex="0" role="button">' + UP + '<b>Arrastra aquí tus documentos</b><span>o haz clic para elegirlos · hasta ' + MAXN + ' a la vez</span></div><div class="qimp-cfg"></div><ul class="qimp-list"></ul></div><footer></footer><input type="file" multiple accept=".docx,.pdf,.doc" hidden></div>';
+    document.body.appendChild(ov);
+    S = { ov, items: [], estado: A().isAdmin() ? 'publicado' : 'elaboracion', keep: true, el: A().uid(), rev: '', apr: '', defInst: '', open: null, busy: false, queue: Promise.resolve() };
+    const input = ov.querySelector('input[type=file]'), drop = ov.querySelector('.qimp-drop');
+    drop.onclick = () => input.click(); drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } };
+    input.onchange = () => { add(input.files); input.value = ''; };
+    ov.ondragover = e => { e.preventDefault(); ov.classList.add('drag'); }; ov.ondragleave = e => { if (!ov.contains(e.relatedTarget)) ov.classList.remove('drag'); };
+    ov.ondrop = e => { e.preventDefault(); ov.classList.remove('drag'); add(e.dataTransfer.files); };
+    ov.addEventListener('click', onClick); ov.addEventListener('change', onChange);
+    document.addEventListener('keydown', esc, true);
+    paint();
+  }
+  function esc(e) { if (e.key === 'Escape' && S && S.ov.isConnected) { e.stopPropagation(); const pv = document.querySelector('.qimp-pv'); if (pv) pv.remove(); else close(); } }
+  function close(force) {
+    if (!S) return;
+    if (!force && (S.busy || S.items.some(x => x.state === 'ready'))) { if (S.busy) return A().toast('Espera a que termine la importación.', 'info'); if (!confirm('Hay documentos sin importar. ¿Cerrar de todas formas?')) return; }
+    document.removeEventListener('keydown', esc, true); S.ov.remove(); S = null;
+  }
+  function add(files) {
+    if (!S || S.busy) return;
+    const L = [...files]; if (S.items.length + L.length > MAXN) A().toast('Máximo ' + MAXN + ' documentos por carga.', 'error');
+    L.slice(0, MAXN - S.items.length).forEach(file => {
+      if (S.items.some(x => x.file.name === file.name && x.file.size === file.size)) return;
+      const it = { k: Math.random().toString(36).slice(2), file, state: 'wait' }; S.items.push(it);
+      // Se leen de a uno para no saturar el equipo
+      S.queue = S.queue.then(async () => { if (!S || !S.items.includes(it)) return; it.state = 'reading'; paint(); try { await parse(it); it.state = 'ready'; } catch (e) { it.state = 'error'; it.err = e.message || String(e); } paint(); await new Promise(r => setTimeout(r, 0)); });
+    });
+    paint();
+  }
+  const opts = (L, v, empty) => (empty ? '<option value="">' + empty + '</option>' : '') + L.map(x => '<option value="' + E(x[0]) + '"' + (x[0] === v ? ' selected' : '') + '>' + E(x[1]) + '</option>').join('');
+  const sorted = o => Object.entries(o || {}).map(([k, v]) => [k, v.nombre || k]).sort((a, b) => a[1].localeCompare(b[1], 'es'));
+  function paintCfg() {
+    const G = A(), U = sorted(G.getUsers()), box = S.ov.querySelector('.qimp-cfg'), IK = G.IK;
+    if (!S.items.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="qimp-row"><label><span>Entran como</span><select data-g="estado">' + opts(G.isAdmin() ? [['publicado', 'Activos (ya aprobados)'], ['elaboracion', 'En elaboración (pasan por el flujo)']] : [['elaboracion', 'En elaboración (pasan por el flujo)']], S.estado) + '</select></label>' +
+      '<label><span>Institución si no se reconoce</span><select data-g="defInst">' + opts(IK.map(k => [k, G.INSTS[k].c]), S.defInst, 'Preguntar') + '</select></label>' +
+      (S.estado === 'elaboracion' ? [['el', 'Elabora'], ['rev', 'Revisa'], ['apr', 'Aprueba']].map(([k, l]) => '<label><span>' + l + '</span><select data-g="' + k + '">' + opts(U, S[k], 'Elegir…') + '</select></label>').join('') : '') +
+      '</div><label class="qimp-ck"><input type="checkbox" data-g="keep"' + (S.keep ? ' checked' : '') + '> Guardar también el archivo original como respaldo</label>';
+  }
+  function detail(it) {
+    const G = A(), c = G.CFG(it.inst) || {}, p = (c.procesos || {})[it.procesoId], dup = duplicate(it), pr = problems(it);
+    const fld = (k, label, ctl, bad) => '<label class="' + (bad ? 'bad' : '') + '"><span>' + label + '</span>' + ctl + '</label>';
+    const inp = (k, v, type, ph) => '<input data-f="' + k + '" type="' + (type || 'text') + '" value="' + E(v) + '" placeholder="' + E(ph || '') + '"' + (type === 'number' ? ' min="1" max="999"' : '') + '>';
+    const sel = (k, L, v) => '<select data-f="' + k + '">' + opts(L, v, 'Elegir…') + '</select>';
+    let h = '<div class="qimp-det"><div class="qimp-grid">' +
+      fld('titulo', 'Nombre del documento', inp('titulo', it.titulo), pr.includes('nombre')).replace('<label class="', '<label class="w2 ') +
+      fld('inst', 'Institución', sel('inst', G.IK.map(k => [k, G.INSTS[k].c]), it.inst), !it.inst) +
+      fld('codigo', 'Código', inp('codigo', it.codigo, 'text', 'Automático'), pr.some(x => x.startsWith('código'))) +
+      fld('tipoId', 'Tipo', sel('tipoId', sorted(c.tipos), it.tipoId), pr.includes('tipo')) +
+      fld('procesoId', 'Proceso', sel('procesoId', sorted(c.procesos), it.procesoId), pr.includes('proceso')) +
+      (p && p.subs ? fld('subId', 'Subproceso', sel('subId', sorted(p.subs), it.subId)) : '') +
+      fld('version', 'Versión', inp('version', it.version, 'number')) +
+      fld('vig', 'Fecha de vigencia', inp('vig', it.vig, 'date'), pr.some(x => /vigencia/.test(x))) +
+      (it.ext === 'pdf' ? fld('mode', 'Cómo importar el PDF', '<select data-f="mode">' + opts(it.scanned ? [['img', 'Copia exacta (imagen de cada página)']] : [['txt', 'Texto editable'], ['img', 'Copia exacta (imagen de cada página)']], it.mode) + '</select>') : '') +
+      '</div>';
+    if (S.estado === 'publicado') { const f = it.firm || {}; h += '<p class="qimp-sg">' + [['el', 'Elaboró'], ['rev', 'Revisó'], ['apr', 'Aprobó']].map(([k, l]) => '<span>' + l + ': <b>' + E((f[k] || {}).texto || 'no aparece en el archivo') + '</b></span>').join('') + '</p>'; }
+    if (dup) h += '<div class="qimp-al warn">' + E(dup) + '<label><input type="checkbox" data-f="force"' + (it.force ? ' checked' : '') + '> Importarlo de todas formas' + (it.codigo && /código/.test(dup) ? ' (se le asigna un código nuevo)' : '') + '</label></div>';
+    if (it.warn.length) h += '<ul class="qimp-w">' + it.warn.map(w => '<li>' + E(w) + '</li>').join('') + '</ul>';
+    if (it.fid < 100 && it.mode === 'txt') h += '<label class="qimp-ck"><input type="checkbox" data-f="accept"' + (it.accept ? ' checked' : '') + '> Revisé la vista previa y acepto las diferencias</label>';
+    return h + '<div class="qimp-da"><button type="button" class="gd-btn sm" data-a="preview">Ver cómo queda</button><button type="button" class="gd-btn sm" data-a="same" title="Copia institución, tipo y proceso a las demás filas que no los tengan">Aplicar tipo y proceso a las que faltan</button></div></div>';
+  }
+  function row(it) {
+    const st = status(it), open = S.open === it.k && it.state === 'ready';
+    const sub = it.state === 'error' ? it.err : it.state === 'reading' ? 'Leyendo el archivo…' : it.state === 'wait' ? 'En cola' : it.state === 'saving' ? (it.step || 'Guardando…') : it.state === 'done' ? it.codigoFinal + ' · ' + plain(it.titulo) + (it.note ? ' · ' + it.note : '') :
+      [it.inst ? A().INSTS[it.inst].c : '', it.codigo || 'código automático', 'v' + pad3(it.version || 1), it.mode === 'img' ? 'copia exacta' : it.fid + ' % del texto verificado'].filter(Boolean).join(' · ');
+    return '<li class="s-' + st + (open ? ' open' : '') + '" data-k="' + it.k + '"><div class="qimp-h"' + (it.state === 'ready' ? ' data-a="toggle" tabindex="0"' : '') + '><i class="ext">' + E((it.file.name.split('.').pop() || '').toUpperCase().slice(0, 4)) + '</i><div class="nm"><b>' + E(it.state === 'ready' || it.state === 'done' ? it.titulo || it.file.name : it.file.name) + '</b><span>' + E(sub) + '</span></div><em>' + LBL[st] + (st === 'fix' ? ': ' + E(problems(it)[0]) : '') + '</em>' +
+      (it.state === 'done' ? '<button type="button" class="gd-btn sm" data-a="view">Abrir</button>' : S.busy ? '' : '<button type="button" class="qimp-rm" data-a="rm" aria-label="Quitar ' + E(it.file.name) + '">' + XX + '</button>') + '</div>' + (open ? detail(it) : '') + '</li>';
+  }
+  function paint() {
+    if (!S) return;
+    const ov = S.ov, list = ov.querySelector('.qimp-list'), foc = document.activeElement, fk = foc && list.contains(foc) && foc.dataset.f, sc = ov.querySelector('.qimp-bd').scrollTop;
+    ov.classList.toggle('has', !!S.items.length); paintCfg();
+    list.innerHTML = S.items.map(row).join('');
+    if (fk) { const n = list.querySelector('li.open [data-f="' + fk + '"]'); if (n) n.focus(); }
+    ov.querySelector('.qimp-bd').scrollTop = sc;
+    const c = {}; S.items.forEach(it => { const s = status(it); c[s] = (c[s] || 0) + 1; });
+    const pend = (c.fix || 0) + (c.dup || 0) + (c.check || 0), ok = c.ok || 0, reading = (c.wait || 0) + (c.reading || 0);
+    ov.querySelector('footer').innerHTML = S.items.length ? '<span class="sum" aria-live="polite">' + [ok + (ok === 1 ? ' listo' : ' listos'), pend ? pend + ' por revisar' : '', c.error ? c.error + ' con error' : '', c.done ? c.done + ' importado' + (c.done > 1 ? 's' : '') : '', reading ? 'leyendo ' + reading : ''].filter(Boolean).join(' · ') + '</span><button type="button" class="gd-btn" data-a="close">' + (c.done && !ok && !pend ? 'Terminar' : 'Cerrar') + '</button>' + (!ok && !S.busy && !pend && !reading ? '' : '<button type="button" class="gd-btn pri" data-a="go"' + (!ok || S.busy || reading ? ' disabled' : '') + '>' + (S.busy ? 'Importando…' : 'Importar ' + ok) + '</button>') : '';
+  }
+  function preview(it) {
+    const d = document.createElement('div'); d.className = 'qimp-pv';
+    d.innerHTML = '<div><header><b>' + E(it.titulo) + '</b><button type="button" class="qimp-x" aria-label="Cerrar">' + XX + '</button></header><iframe sandbox="" title="Vista previa"></iframe></div>';
+    S.ov.appendChild(d);
+    const fr = d.querySelector('iframe'), css = '<style>body{font:' + (it.page.fs || 11) + 'pt/1.5 "' + E(it.page.font || 'Arial') + '",Arial,sans-serif;color:#000;background:#fff;max-width:720px;margin:0 auto;padding:40px 34px}img{max-width:100%;height:auto}table{max-width:100%}p{margin:0 0 6pt}h2,h3,h4{font-size:1.05em;margin:12pt 0 6pt}td p{margin:0}</style>';
+    const show = h => { fr.srcdoc = '<meta charset="utf-8">' + css + h; };
+    if (it.mode === 'img') { show('<p>Preparando las páginas…</p>'); imagesPdf(it.file).then(show, e => show('<p>' + E(e.message) + '</p>')); } else show(it.html);
+    d.onclick = e => { if (e.target === d || e.target.closest('.qimp-x')) d.remove(); };
+  }
+  async function run() {
+    if (S.busy) return; const L = S.items.filter(it => status(it) === 'ok'); if (!L.length) return;
+    S.busy = true; S.open = null; const me = S;
+    for (const it of L) {
+      it.state = 'saving'; it.step = ''; paint();
+      try { await save(it); it.state = 'done'; } catch (e) { it.state = 'error'; it.err = 'No se guardó: ' + (e.message || e) + ' Puedes quitarlo y volver a subirlo.'; }
+      paint();
+    }
+    me.busy = false; paint(); A().rerender();
+    const n = L.filter(x => x.state === 'done').length; A().toast(n + ' de ' + L.length + ' documento' + (L.length > 1 ? 's' : '') + ' importado' + (n > 1 ? 's' : ''), n === L.length ? 'success' : 'error');
+  }
+  function onClick(e) {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a, li = b.closest('li[data-k]'), it = li && S.items.find(x => x.k === li.dataset.k);
+    if (a === 'close') return close();
+    if (a === 'go') return run();
+    if (a === 'toggle') { S.open = S.open === it.k ? null : it.k; return paint(); }
+    if (a === 'rm') { S.items = S.items.filter(x => x !== it); return paint(); }
+    if (a === 'preview') return preview(it);
+    if (a === 'same') { S.items.forEach(x => { if (x !== it && x.state === 'ready' && x.inst === it.inst) { if (!x.tipoId) x.tipoId = it.tipoId; if (!x.procesoId) { x.procesoId = it.procesoId; x.subId = it.subId; } } }); return paint(); }
+    if (a === 'view') { const i = it.inst, id = it.id; close(true); window.DOCS.open(i, id, ''); }
+  }
+  function onChange(e) {
+    const t = e.target;
+    if (t.dataset.g) { const k = t.dataset.g; S[k] = k === 'keep' ? t.checked : t.value; if (k === 'defInst' && t.value) S.items.forEach(x => { if (x.state === 'ready' && !x.inst) { x.inst = t.value; classify(x); } }); return paint(); }
+    const li = t.closest('li[data-k]'); if (!li || !t.dataset.f) return;
+    const it = S.items.find(x => x.k === li.dataset.k), k = t.dataset.f;
+    it[k] = t.type === 'checkbox' ? t.checked : k === 'version' ? Math.max(1, parseInt(t.value, 10) || 1) : k === 'codigo' ? t.value.trim().toUpperCase() : t.value;
+    if (k === 'inst' || k === 'codigo') classify(it);
+    // Se repinta después para no romper el foco al pasar de un campo a otro
+    setTimeout(paint, 0);
+  }
+  return { open, can: canImport, _t: { fidelity, findCode, findDate, parse, status, state: () => S } };
 })();
 
 /* Santa (trineo) clicable: dice "¡Jo, jo, jo!" + fuegos artificiales sutiles */
