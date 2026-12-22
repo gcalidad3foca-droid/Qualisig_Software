@@ -21984,7 +21984,7 @@ window.GDS = (function(){
       if (to === 'aprobacion') { up[p + '/actual'] = d.aprobador.uid; up[p + '/firmas/reviso'] = firma; accion = 'Revisión aprobada'; patch.actual = d.aprobador.uid; patch.firmas = { ...(d.firmas || {}), reviso: fm }; }
       if (to === 'elaboracion') { up[p + '/actual'] = d.elaborador.uid; up[p + '/firmas'] = null; accion = 'Devuelto a elaboración'; patch.actual = d.elaborador.uid; patch.firmas = null; }
       if (to === 'publicado') {
-        const v = (d.version || 0) + 1, cd1 = d.ccv1 || 'Creación del documento';
+        const v = d.nv || (d.version || 0) + 1, cd1 = d.ccv1 || 'Creación del documento';
         if (v === 1) html = putChange(html, A.iso(d.vigIni || Date.now()), d.ccv1h || E(cd1), v);
         const firmas = { ...(d.firmas || {}), aprobo: { uid: yo.uid, nombre: yo.nombre, cargo: yo.cargo, fecha: now } };
         up[p + '/actual'] = null; up[p + '/nv'] = null; up[p + '/version'] = v;
@@ -25022,6 +25022,8 @@ body:has(.qimp) #qs-nv-g{display:none}
 body:has(.qimp) #qs-nv-sl{display:none!important}
 body:has(.gd-st) #qs-nv-sl{display:none!important}
 @media(max-width:700px){.gd-acts:has([onclick="QIMP.open()"]) .gd-btn.pri{grid-column:1/-1}}
+
+.qimp-al.ver{background:#EAF3FF;color:#0B4A8F;border:1px solid #BBD6F5}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
@@ -25758,7 +25760,8 @@ window.QIMP = (function () {
   async function readDocx(file) {
     await A().loadScript(JSZIP);
     let zip; try { zip = await window.JSZip.loadAsync(await file.arrayBuffer()); } catch (e) { throw new Error('El archivo está dañado o protegido con contraseña.'); }
-    const doc = await xml(zip, 'word/document.xml'); if (!doc) throw new Error('No es un documento Word válido.');
+    const rz = await xml(zip, '_rels/.rels'), pr_ = rz && [...rz.getElementsByTagName('*')].find(x => /\/officeDocument$/.test(x.getAttribute('Type') || ''));
+    const main = (pr_ && pr_.getAttribute('Target') || 'word/document.xml').replace(/^\//, ''), doc = await xml(zip, main); if (!doc) throw new Error('No es un documento Word válido.');
     selloDocx(doc);
     const stx = await xml(zip, 'word/styles.xml'), numx = await xml(zip, 'word/numbering.xml'), thx = await xml(zip, 'word/theme/theme1.xml');
     const theme = { colors: {}, fonts: {} };
@@ -25800,7 +25803,7 @@ window.QIMP = (function () {
     }
     // imágenes y enlaces
     const relsOf = async part => { const r = await xml(zip, part.replace(/([^/]+)$/, '_rels/$1.rels')), m = {}; if (r) kids(r.documentElement).forEach(x => { m[at(x, 'Id')] = { t: at(x, 'Target'), ext: at(x, 'TargetMode') === 'External' }; }); return m; };
-    const rels = await relsOf('word/document.xml');
+    const rels = await relsOf(main);
     const imgs = {}, raw = {};
     for (const [id, r] of Object.entries(rels)) {
       if (r.ext || !/\.(png|jpe?g|gif|bmp|webp|svg|emf|wmf|tiff?)$/i.test(r.t)) continue;
@@ -26103,10 +26106,15 @@ window.QIMP = (function () {
     for (const r of Object.values(rels)) {
       if (!/(header|footer)\d*\.xml$/i.test(r.t)) continue;
       const hx = await xml(zip, 'word/' + r.t.replace(/^\/?(word\/)?/, '')); if (!hx) continue;
-      const trs = [...hx.getElementsByTagName('*')].filter(x => x.localName === 'tr');
-      const tx = n => [...n.getElementsByTagName('*')].filter(x => x.localName === 'p').map(p => [...p.getElementsByTagName('*')].filter(x => x.localName === 't').map(x => x.textContent).join('')).join(' ');
-      if (trs.length) trs.forEach(tr => { headTxt += [...tr.children].filter(c => c.localName === 'tc').map(tx).join(' | ') + '\n'; });
-      else headTxt += tx(hx.documentElement) + '\n';
+      // en orden: filas de tabla y párrafos sueltos (incluidos cuadros de texto)
+      const hijos = (n, tag) => [...n.getElementsByTagName('*')].filter(x => x.localName === tag);
+      const dentro = (n, tag) => { for (let q = n.parentNode; q && q.nodeType === 1; q = q.parentNode) if (q.localName === tag) return q; return null; };
+      const tp = p => hijos(p, 't').filter(x => dentro(x, 'p') === p).map(x => x.textContent).join('');
+      [...hx.getElementsByTagName('*')].forEach(n => {
+        if (dentro(n, 'Fallback')) return;
+        if (n.localName === 'tr') headTxt += [...n.getElementsByTagName('*')].filter(c => c.localName === 'tc' && dentro(c, 'tr') === n).map(c => hijos(c, 'p').map(tp).join(' ')).join(' | ') + '\n';
+        else if (n.localName === 'p' && !dentro(n, 'tc')) { const v = tp(n).replace(/\s{3,}|\t/g, ' | ').trim(); if (v) headTxt += v + '\n'; }
+      });
     }
     const fn = await xml(zip, 'word/footnotes.xml');
     if (fn) { const notes = kids(fn.documentElement, 'footnote').filter(f => +at(f, 'id') > 0).map(f => '<p>[' + at(f, 'id') + '] ' + kids(f, 'p').map(p => E([...p.getElementsByTagName('*')].filter(x => x.localName === 't').map(x => x.textContent).join(''))).join(' ') + '</p>'); if (notes.length && warn.has('Tiene notas al pie: quedan al final del documento.')) bl.push({ t: 'html', h: '<hr>' + notes.join('') }); }
@@ -26689,8 +26697,27 @@ window.QIMP = (function () {
   }
 
   // ════ Datos del documento ════
-  const CODE = /(?:^|[^A-Za-z0-9])([A-ZÑ]{1,4})\s*[-–]\s*([A-ZÑ]{2,8}(?:[\/_][A-ZÑ]{1,6})?)\s*[-–]\s*(\d{1,4})(?![\d])/;
-  const findCode = s => { const m = String(s || '').match(CODE); return m ? m[1] + '-' + m[2].replace('_', '/') + '-' + m[3] : ''; };
+  const CODE = /(?:^|[^A-Za-z0-9ÑñÁÉÍÓÚ])([A-ZÑ]{1,5})((?:\s?[-–.]\s?[A-ZÑ]{1,8}(?:[\/_][A-ZÑ]{1,6})?){1,3})\s?[-–.]\s?(\d{1,4})(?![\d])/g;
+  const findCode = s => { for (const m of String(s || '').matchAll(CODE)) { if (/^(ISO|NTC|NTS|IEC|OHSAS|GTC)$/.test(m[1])) continue; return m[1] + m[2].replace(/\s?[-–.]\s?/g, '-').replace(/_/g, '/') + '-' + m[3]; } return ''; };
+  // Misma identidad aunque cambien guiones, ceros a la izquierda o el nombre del archivo
+  const clave = c => String(c || '').toUpperCase().replace(/_/g, '/').replace(/\s+/g, '').replace(/[–.]/g, '-').replace(/-0+(?=\d)/g, '-');
+  const ETQ = { codigo: /^c[oó]d(igo|\.)?( del (documento|formato|indicador))?$/i, version: /^(versi[oó]n|ver\.|revisi[oó]n)( n[°ºo]\.?)?$/i, vig: /^(vigencia|fecha( de)?( (vigencia|emisi[oó]n|aprobaci[oó]n|actualizaci[oó]n))?)$/i,
+    nombre: /^(nombre( del? (documento|indicador|formato|proceso documentado|equipo|producto))?|t[ií]tulo)$/i, proceso: /^(proceso|macroproceso|[aá]rea)$/i };
+  const esEtq = c => Object.values(ETQ).some(re => re.test(c.replace(/\s*[:#]\s*$/, '')));
+  // «Etiqueta: valor», «Etiqueta | valor» o etiquetas arriba y valores en la fila de abajo
+  function etiquetas(txt) {
+    const R = String(txt || '').split('\n').map(r => r.split('|').map(plain)), out = {};
+    R.forEach((r, i) => r.forEach((c, j) => Object.entries(ETQ).forEach(([k, re]) => {
+      if (out[k]) return;
+      const m = c.match(/^([^:]{3,45}):\s*(.*)$/), lab = (m ? m[1] : c).replace(/\s*[:#]\s*$/, '').trim(); if (!re.test(lab)) return;
+      let v = m ? m[2].trim() : '';
+      if (!v) v = r.slice(j + 1).find(x => x && x !== c) || '';
+      if (!v || esEtq(v)) v = R[i + 1] && R[i + 1].length === r.length ? R[i + 1][j] : '';
+      v = (v || '').trim(); if (v && !esEtq(v)) out[k] = v;
+    })));
+    return out;
+  }
+  const codigoEtiqueta = v => { const t = String(v || '').toUpperCase().trim().replace(/^([A-ZÑ]{1,8}) ([A-ZÑ]{1,8}) (?:([A-ZÑ]{1,8}) )?(?=\d{1,4}\b)/, (m, a, b, c) => a + '-' + b + '-' + (c ? c + '-' : '')).replace(/\s*[-–.]\s*/g, '-').replace(/_/g, '/').trim().split(/\s+/)[0] || ''; return /^[A-ZÑ]{1,8}([-\/][A-ZÑ0-9]{1,8}){0,4}-?\d{1,4}$/.test(t) && !/^(ISO|NTC|NTS)/.test(t) ? t : ''; };
   const MES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
   function findDate(s) {
     s = norm(s); const mk = (y, m, d) => { y = +y; if (y < 100) y += 2000; m = +m; d = +d; return y > 1990 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') : ''; };
@@ -26731,40 +26758,49 @@ window.QIMP = (function () {
     for (let i = bl.length - 1; i >= 0; i--) if (bl[i].t === 'tbl') { const t = cellsText(bl[i]); if (isSignTable(t)) { sign = t; removed.push(t); bl.splice(i, 1); break; } }
     if (!sign && isSignTable((R.headTxt || '').slice(0, 600))) sign = R.headTxt;
     const first = bl.slice(0, 25).map(b => textOfHtml(b.h || b.inner || '')).join('\n');
-    const codigo = findCode(head) || findCode(fname.replace(/_/g, ' ')) || findCode(first);
+    const arriba = bl.slice(0, 4).map(b => b.t === 'tbl' ? cellsText(b).split('\n').slice(0, 8).join('\n') : textOfHtml(b.h || b.inner || '')).join('\n');
+    const E1 = etiquetas(head), E2 = etiquetas(arriba), lee = k => E1[k] || E2[k] || '';
+    const codigo = codigoEtiqueta(E1.codigo) || findCode(head) || codigoEtiqueta(E2.codigo) || findCode(fname.replace(/_/g, ' ')) || findCode(first);
     const hay = norm(fname + ' ' + head + ' ' + first.slice(0, 600));
     const inF = norm(fname).match(/(^|[^a-z])(foca|cofca|viu)([^a-z]|$)/);
     const inst = inF ? (inF[2] === 'viu' ? 'viu' : 'foca') : /viu clinica|\bviu\b/.test(hay) ? 'viu' : /fundacion oftalmologica|\bfoca\b|\bcofca\b|fundacion/.test(hay) ? 'foca' : '';
-    const vm = head.match(/versi[oó]n\s*(?:n[°ºo]\.?)?\s*[:|\s]\s*(\d{1,3})/i) || fname.match(/(?:^|[\s_-])v(?:er(?:si[oó]n)?)?[\s_.-]*(\d{1,3})(?![\d])/i);
+    const vm = String(lee('version')).match(/^\D{0,3}(\d{1,3})(?![\d\/-])/) || head.match(/versi[oó]n\s*(?:n[°ºo]\.?)?\s*[:|\s]\s*(\d{1,3})(?![\d\/-])/i) || fname.match(/(?:^|[\s_-])v(?:er(?:si[oó]n)?)?[\s_.-]*(\d{1,3})(?![\d])/i);
     const vl = head.split(/\n/).find(l => /vigencia|fecha de (emisi|aprob)/i.test(l)) || '';
-    const vig = findDate(vl) || findDate(head);
+    const vig = findDate(lee('vig')) || findDate(vl) || findDate(head);
     // Título
     let title = '';
     const skip = /^(oftalmol|del caribe|caribe|internacional|c[oó]digo|versi[oó]n|fecha|p[aá]gina|fundaci[oó]n oftalmol|viu cl[ií]nica|elabor|revis|aprob|vigencia)/i;
     const cands = head.split('\n').flatMap(l => l.split('|')).map(plain).filter(c => c.length > 7 && c.length < 140 && !skip.test(c) && !findCode(c) && !findDate(c) && /[a-záéíóúñ]{3}/i.test(c));
     title = cands.find(c => /^(manual|procedimiento|protocolo|gu[ií]a|pol[ií]tica|programa|plan|instructivo|formato|caracterizaci|reglamento|c[oó]digo de|ficha)/i.test(c)) || cands[0] || '';
     if (/\b(de|del|la|las|el|los|y|en|para)$/i.test(title)) { const L = head.split('\n').map(l => l.split('|').map(plain)); const i0 = L.findIndex(l => l.includes(title)); for (let j = i0 + 1; i0 >= 0 && j < i0 + 4 && j < L.length && /\b(de|del|la|las|el|los|y|en|para)$/i.test(title); j++) { const nx = L[j].find(c => c && !skip.test(c) && !findDate(c) && !findCode(c)); if (nx) title += ' ' + nx; } }
+    const nom = lee('nombre');
+    if (nom.length > 4 && nom.length < 140 && !findCode(nom) && !findDate(nom)) title = !title || /^(ficha t[eé]cnica|formato|procedimiento|manual|protocolo|instructivo)( de(l| la)? \S+)?$/i.test(title) ? (title ? title + ': ' : '') + nom : title;
+    if (!title) { const h1 = bl.slice(0, 6).map(b => b.t !== 'tbl' ? plain(textOfHtml(b.h || '')) : '').find(x => x.length > 7 && x.length < 120 && x === x.toUpperCase() && !/^\d/.test(x)); if (h1) title = h1; }
     if (!title) title = plain(fname.replace(CODE, ' ').replace(/(^|[\s_-])(foca|cofca|viu)([\s_-]|$)/ig, ' ').replace(/(^|[\s_-])v(er(si[oó]n)?)?[\s_.-]*\d{1,3}(?=$|[\s_-])/i, ' ').replace(/[_]+/g, ' ').replace(/^[\s\-–.]+|[\s\-–.]+$/g, ''));
     if (title === title.toUpperCase()) title = title.charAt(0) + title.slice(1).toLowerCase();
     // Control de cambios del propio documento
     const cambios = [];
     const ci = bl.findIndex(b => /control de cambios/i.test(textOfHtml(b.h || '').slice(0, 40)));
     if (ci >= 0) { const tb = bl.slice(ci + 1, ci + 4).find(b => b.t === 'tbl'); if (tb) cellsText(tb).split('\n').forEach(r => { const c = r.split('|').map(plain); if (c.length < 3) return; const v = c.map(x => /^\d{1,3}$/.test(x) ? +x : 0).find(Boolean), f = c.map(findDate).find(Boolean), d = c.filter(x => x.length > 6 && !findDate(x)).sort((a, b) => b.length - a.length)[0]; if (v && d) cambios.push({ version: v, fecha: f, descripcion: d }); }); }
-    const version = vm ? +vm[1] : cambios.reduce((a, c) => Math.max(a, c.version), 0) || 1;
-    return { bl, removed, meta: { inst, codigo, titulo: title.slice(0, 140), version, vig, firm: signNames(sign || ''), cambios } };
+    const version = vm ? +vm[1] : cambios.reduce((a, c) => Math.max(a, c.version), 0) || 1;   // puede ser 0
+    return { bl, removed, meta: { inst, codigo, titulo: title.slice(0, 140), version, vig, procTxt: lee('proceso'), firm: signNames(sign || ''), cambios } };
   }
   // Tipo y proceso a partir del código (abreviaturas configuradas) o del nombre
   function classify(it) {
     const c = A().CFG(it.inst) || {}, T = Object.entries(c.tipos || {}), P = Object.entries(c.procesos || {});
     it.tipoId = it.tipoId && (c.tipos || {})[it.tipoId] ? it.tipoId : ''; it.procesoId = it.procesoId && (c.procesos || {})[it.procesoId] ? it.procesoId : ''; it.subId = '';
-    const m = (it.codigo || '').match(/^([A-ZÑ]+)-([A-ZÑ]+)(?:\/([A-ZÑ]+))?-\d+$/);
+    const m = (it.codigo || '').match(/^([A-ZÑ]+)-([A-ZÑ]+)(?:\/([A-ZÑ]+))?(?:-[A-ZÑ]+)*-?\d+$/);
     if (m) {
       const t = T.find(([, x]) => norm(x.abrev) === norm(m[1])); if (t) it.tipoId = t[0];
       const p = P.find(([, x]) => norm(x.abrev) === norm(m[2])); if (p) { it.procesoId = p[0]; const s = Object.entries(p[1].subs || {}).find(([, x]) => m[3] && norm(x.abrev) === norm(m[3])); if (s) it.subId = s[0]; }
     }
+    const raiz = t => norm(t).split(/[^a-z0-9ñ]+/).filter(w => w && !/^(de|del|la|las|el|los)$/.test(w)).map(w => w.replace(/(es|s)$/, '')).join(' ');
     const ttl = norm(it.titulo), head = norm(it.headHint || '');
-    if (!it.tipoId) { const t = T.filter(([, x]) => ttl.startsWith(norm(x.nombre).replace(/s$/, ''))).sort((a, b) => b[1].nombre.length - a[1].nombre.length)[0]; if (t) it.tipoId = t[0]; }
-    if (!it.procesoId) { const p = P.filter(([, x]) => norm(x.nombre).length > 4 && (head.includes(norm(x.nombre)) || ttl.includes(norm(x.nombre))))[0]; if (p) it.procesoId = p[0]; }
+    const donde = [it.titulo, (it.headHint || '').slice(0, 500), it.file ? it.file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ') : ''].map(x => ' ' + raiz(x) + ' ');
+    if (!it.tipoId) for (const d of donde) { const t = T.filter(([, x]) => raiz(x.nombre).length > 3 && d.includes(' ' + raiz(x.nombre) + ' ')).sort((a, b) => (d.indexOf(raiz(a[1].nombre)) - d.indexOf(raiz(b[1].nombre))) || b[1].nombre.length - a[1].nombre.length)[0]; if (t) { it.tipoId = t[0]; break; } }
+    const tn = !it.tipoId && /^(ficha t[eé]cnica|formato|instructivo|protocolo|gu[ií]a|manual|procedimiento|pol[ií]tica|programa|plan|caracterizaci[oó]n|reglamento)/i.exec(plain(it.titulo));
+    it.sinTipo = tn ? tn[1].charAt(0).toUpperCase() + tn[1].slice(1).toLowerCase() : '';
+    if (!it.procesoId) { const pt = norm(it.procTxt || ''); const p = P.find(([, x]) => pt && (pt.includes(norm(x.nombre)) || norm(x.abrev) === pt)) || P.find(([, x]) => norm(x.nombre).length > 4 && (head.includes(norm(x.nombre)) || ttl.includes(norm(x.nombre)))); if (p) it.procesoId = p[0]; }
   }
 
   // ════ Lectura de un archivo ════
@@ -26772,11 +26808,11 @@ window.QIMP = (function () {
   async function parse(it) {
     const f = it.file, ext = (f.name.split('.').pop() || '').toLowerCase();
     if (ext === 'doc') throw new Error('Formato .doc antiguo: ábrelo en Word y guárdalo como .docx.');
-    if (ext !== 'docx' && ext !== 'pdf') throw new Error('Solo se admiten archivos Word (.docx) y PDF.');
+    if (!/^(docx|docm|dotx|dotm|pdf)$/.test(ext)) throw new Error('Solo se admiten archivos Word (.docx) y PDF.');
     if (!f.size) throw new Error('El archivo está vacío.');
     if (f.size > MAXFILE) throw new Error('El archivo pesa más de 25 MB.');
-    it.hash = await hashFile(f); it.ext = ext; it.img = null;
-    const R = ext === 'docx' ? await readDocx(f) : await readPdf(f);
+    const word_ = ext !== 'pdf'; it.hash = await hashFile(f); it.ext = word_ ? 'docx' : ext; it.img = null;
+    const R = word_ ? await readDocx(f) : await readPdf(f);
     const D = detect(f, R);
     it.html = sinSello(R.assemble(D.bl));
     const fid = fidelity(R.src.replace(/copia\s+(no\s+)?controlada/gi, ''), it.html.replace(/<\/?(sup|sub)>/g, '') + ' ' + D.removed.join(' ').replace(/\|/g, ' ') + ' ' + (R.covered || ''));
@@ -26787,10 +26823,10 @@ window.QIMP = (function () {
     if (R.ocr) it.mode = 'txt';
     if (it.scanned) it.warn.unshift('PDF escaneado en el que no se pudo reconocer texto: se importa como copia exacta por páginas; no se puede editar.');
     else if (ext === 'pdf') it.warn.unshift('Texto y tablas editables. Un PDF no guarda la estructura original: revisa «Ver cómo queda». Si tienes el Word, súbelo: queda más fiel.');
-    if (it.fid < 100 && ext === 'docx') it.warn.unshift('Faltan ' + it.miss.length + ' palabra' + (it.miss.length === 1 ? '' : 's') + ' frente al original: ' + it.miss.slice(0, 8).join(', ') + (it.miss.length > 8 ? '…' : '') + '.');
+    if (it.fid < 100 && word_) it.warn.unshift('Faltan ' + it.miss.length + ' palabra' + (it.miss.length === 1 ? '' : 's') + ' frente al original: ' + it.miss.slice(0, 8).join(', ') + (it.miss.length > 8 ? '…' : '') + '.');
     if (it.html.length > MAXHTML) throw new Error('El contenido supera 8 MB (imágenes muy pesadas). Comprime las imágenes en Word y vuelve a subirlo.');
     if (!it.inst) it.inst = S.defInst;
-    classify(it);
+    classify(it); it.verFile = it.version; numerar(it);
   }
 
   // Páginas en imagen del documento; se calculan una sola vez
@@ -26803,31 +26839,53 @@ window.QIMP = (function () {
     const P = [], c = A().CFG(it.inst) || {};
     if (!it.inst) P.push('institución');
     if (plain(it.titulo).length < 4) P.push('nombre');
-    if (!(c.tipos || {})[it.tipoId]) P.push('tipo');
-    if (!(c.procesos || {})[it.procesoId]) P.push('proceso');
-    if (it.codigo && !/^[A-ZÑ0-9\/_]+-[A-ZÑ0-9\/_]+-\d+$/.test(it.codigo)) P.push('código (formato T-PROCESO-número)');
+    const nuevo = destino(it).modo === 'nuevo';   // una versión conserva el tipo y proceso del documento
+    if (nuevo && !(c.tipos || {})[it.tipoId]) P.push('tipo');
+    if (nuevo && !(c.procesos || {})[it.procesoId]) P.push('proceso');
+    if (it.codigo && !/^[A-ZÑ][A-ZÑ0-9\/_-]*\d$/.test(it.codigo)) P.push('código (letras, guiones y número al final)');
     if (S.estado === 'publicado') { if (!it.vig) P.push('fecha de vigencia'); else if (it.vig > new Date().toISOString().slice(0, 10)) P.push('vigencia futura'); }
     else if (!S.el || !S.rev || !S.apr) P.push('responsables del flujo');
     return P;
   }
+  const registrado = it => it.codigo && it.inst ? Object.entries(A().docs(it.inst) || {}).find(([, d]) => d && clave(d.codigo) === clave(it.codigo)) : null;
+  // Qué pasará con este archivo frente a lo que ya existe: decide el código y la versión, nunca el nombre
+  function destino(it) {
+    const f = registrado(it); if (!f) return { modo: 'nuevo' };
+    const [id, d] = f, v = it.version || 1, act = d.version || 0, G = A(), cod = d.codigo + ' versión ' + pad3(v);
+    const no = msg => ({ modo: 'no', id, d, msg });
+    if (d.eliminado) return no(d.codigo + ' está en los eliminados. Restáuralo antes de subirle versiones.');
+    if (d.estado === 'obsoleto') return no(d.codigo + ' está marcado como obsoleto.');
+    if (!(G.isAdmin() || (G.can && G.can('versionar')))) return no(d.codigo + ' ya existe y no tienes permiso para versionarlo.');
+    if (d.estado !== 'publicado') return no(d.codigo + ' tiene una versión en proceso de aprobación. Termínala antes de subir otra.');
+    if (v === act) return no(cod + ' ya está registrada. Si es una actualización, cambia el número de versión.');
+    if (v < act) return (d.cambios && d.impVers && d.impVers[v]) ? no(cod + ' ya está en el historial.') : { modo: 'historico', id, d };
+    return { modo: 'version', id, d };
+  }
+  // Qualisig numera desde 001: si la serie del documento empieza en 0, cada versión del archivo suma una
+  function numerar(it) {
+    if (it.verFile == null) return;
+    const f = registrado(it), serie0 = f ? !!f[1].base0 : it.verFile === 0 || (S.items || []).some(y => y !== it && y.verFile === 0 && y.inst === it.inst && it.codigo && clave(y.codigo) === clave(it.codigo));
+    it.base0 = serie0; it.version = it.verFile + (serie0 ? 1 : 0) || 1;
+  }
   function duplicate(it) {
-    const L = Object.values(A().docs(it.inst) || {});
-    if (L.some(d => d && d.importado && d.importado.hash === it.hash)) return 'Este mismo archivo ya se importó.';
-    const c = it.codigo && L.find(d => d && (d.codigo || '').toUpperCase() === it.codigo.toUpperCase()); if (c) return 'Ya existe el código ' + it.codigo + ' («' + c.titulo + '»).';
-    const t = L.find(d => d && !d.eliminado && norm(d.titulo) === norm(it.titulo)); if (t) return 'Ya existe un documento con este nombre (' + t.codigo + ').';
-    const o = S.items.slice(0, S.items.indexOf(it)).find(x => x.state === 'ready' && x.inst === it.inst && (x.hash === it.hash || (it.codigo && x.codigo === it.codigo)));
+    const x = destino(it); if (x.modo === 'no') return x.msg;
+    if (!it.codigo && Object.values(A().docs(it.inst) || {}).some(d => d && !d.eliminado && d.importado && d.importado.hash === it.hash)) return 'Este mismo archivo ya se importó.';
+    const o = S.items.slice(0, S.items.indexOf(it)).find(y => y.state === 'ready' && y.inst === it.inst && (y.hash === it.hash || (it.codigo && clave(y.codigo) === clave(it.codigo) && (y.version || 1) === (it.version || 1))));
     return o ? 'Repetido en esta carga (' + o.file.name + ').' : '';
   }
+  const aviso = it => { const x = destino(it), v = pad3(it.version || 1); return x.modo === 'version' ? (S.estado === 'publicado' ? 'Nueva versión ' + v + ' de ' + x.d.codigo + ': reemplaza a la ' + pad3(x.d.version) + ', que queda en el historial.' : 'Nueva versión ' + v + ' de ' + x.d.codigo + ': entra al flujo; la ' + pad3(x.d.version) + ' sigue activa hasta aprobarla.') : x.modo === 'historico' ? 'Versión anterior ' + v + ' de ' + x.d.codigo + ': se guarda en el historial; la activa sigue siendo la ' + pad3(x.d.version) + '.' : ''; };
   const status = it => {
     if (it.state !== 'ready') return it.state;
     const p = problems(it); if (p.length) return 'fix';
-    if (duplicate(it) && !it.force) return 'dup';
+    if (duplicate(it) && !(it.force && destino(it).modo !== 'no')) return 'dup';
     if (it.fid < 100 && it.mode === 'txt' && !it.accept) return 'check';
     return 'ok';
   };
 
   // ════ Guardado ════
   async function save(it) {
+    const x = destino(it); if (x.modo === 'no') throw new Error(x.msg);
+    if (x.modo !== 'nuevo') return saveVersion(it, x);
     const G = A(), i = it.inst, c = G.CFG(i), t = c.tipos[it.tipoId], p = c.procesos[it.procesoId], s = it.subId && p.subs ? p.subs[it.subId] : null, yo = G.me(), base = G.base(i), TS = G.TS();
     let html = it.html;
     if (it.mode === 'img') html = await pages(it, (n, m) => { it.step = 'Copiando página ' + n + ' de ' + m; paint(); });
@@ -26850,7 +26908,7 @@ window.QIMP = (function () {
     const U = G.getUsers(), person = (uid, txt) => uid && U[uid] ? { uid, nombre: U[uid].nombre || '', cargo: U[uid].cargo || '' } : { uid: '', nombre: txt || '', cargo: '' };
     const f = it.firm || {}, el = pub ? person(f.el && f.el.uid, f.el && f.el.texto) : person(S.el), rev = pub ? person(f.rev && f.rev.uid, f.rev && f.rev.texto) : person(S.rev), apr = pub ? person(f.apr && f.apr.uid, f.apr && f.apr.texto) : person(S.apr);
     const d = { codigo, titulo: plain(it.titulo), tipoId: it.tipoId, tipoNombre: t.nombre, procesoId: it.procesoId, procesoNombre: p.nombre, subId: s ? it.subId : null, subNombre: s ? s.nombre : null,
-      estado: pub ? 'publicado' : 'elaboracion', version: pub ? it.version || 1 : 0, creador: yo.uid, actual: pub ? null : el.uid, elaborador: el, revisor: rev, aprobador: apr, creado: TS, actualizado: TS, page: it.page,
+      estado: pub ? 'publicado' : 'elaboracion', version: pub ? it.version || 1 : 0, creador: yo.uid, actual: pub ? null : el.uid, elaborador: el, revisor: rev, aprobador: apr, creado: TS, actualizado: TS, page: it.page, base0: it.base0 || null,
       importado: { fecha: TS, uid: yo.uid, nombre: yo.nombre, archivo: it.file.name, hash: it.hash, fidelidad: it.mode === 'img' ? 100 : it.fid, modo: it.mode === 'img' ? 'imagen' : 'texto', url: original } };
     if (!pub) d.verIni = it.version || 1; if (vig) { d.vigIni = vig; if (pub) d.fechaPub = vig; }
     const cam = {}; (it.cambios || []).filter(x => x.version <= (it.version || 1)).forEach(x => { cam[db.ref().push().key] = { version: x.version, fecha: x.fecha ? Date.parse(x.fecha + 'T12:00:00Z') : vig || Date.now(), descripcion: x.descripcion, autor: '' }; }); if (Object.keys(cam).length) d.cambios = cam;
@@ -26863,6 +26921,52 @@ window.QIMP = (function () {
     it.id = id; it.codigoFinal = codigo;
   }
 
+  async function original_(it, i, id) {
+    if (!(S.keep && typeof _r2SubirArchivo === 'function')) return null;
+    it.step = 'Guardando el archivo original'; paint();
+    try { const safe = it.file.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '_'); return await _r2SubirArchivo(it.file, 'Documents/originales/' + i + '/' + id + '_v' + (it.version || 1) + '_' + safe, it.file.type || 'application/octet-stream'); }
+    catch (e) { it.note = 'La versión se guardó, pero el archivo original no se pudo guardar.'; return null; }
+  }
+  async function saveVersion(it, x) {
+    const G = A(), i = it.inst, base = G.base(i), id = x.id, yo = G.me(), TS = G.TS(), v = it.version || 1, pub = S.estado === 'publicado';
+    let html = it.html;
+    if (it.mode === 'img') html = await pages(it, (n, m) => { it.step = 'Copiando página ' + n + ' de ' + m; paint(); });
+    else if (html.length > MAXHTML) throw new Error('El contenido supera 8 MB. Usa «Copia exacta» o comprime las imágenes.');
+    // se relee el documento por si cambió mientras se preparaba la carga
+    const d = (await db.ref(base + '/docs/' + id).once('value')).val() || x.d;
+    if (x.modo === 'version' && (d.estado !== 'publicado' || (d.version || 0) >= v)) throw new Error('El documento cambió mientras se importaba. Vuelve a subir el archivo.');
+    const snaps = (await db.ref(base + '/snapshots/' + id).once('value')).val() || {}, hay = n => Object.keys(snaps).some(k => k === 'v' + n || k.indexOf('v' + n + 'f') === 0);
+    if (x.modo === 'historico' && hay(v)) throw new Error(d.codigo + ' versión ' + pad3(v) + ' ya está en el historial.');
+    const original = await original_(it, i, id);
+    const vig = it.vig ? Date.UTC(+it.vig.slice(0, 4), +it.vig.slice(5, 7) - 1, +it.vig.slice(8, 10), 12) : null, titulo = plain(it.titulo) || d.titulo;
+    const U = G.getUsers(), person = (uid, txt) => uid && U[uid] ? { uid, nombre: U[uid].nombre || '', cargo: U[uid].cargo || '' } : { uid: '', nombre: txt || '', cargo: '' };
+    const f = it.firm || {}, quien = k => person(f[k] && f[k].uid, f[k] && f[k].texto);
+    const meta = { fecha: TS, uid: yo.uid, nombre: yo.nombre, archivo: it.file.name, hash: it.hash, fidelidad: it.mode === 'img' ? 100 : it.fid, modo: it.mode === 'img' ? 'imagen' : 'texto', url: original };
+    const up = {}, dp = base + '/docs/' + id + '/', snap = { version: v, codigo: d.codigo, titulo, html, page: it.page, firmas: {}, fecha: TS, fechaPub: vig || (x.modo === 'version' && pub ? Date.now() : null), importado: true };
+    // la versión activa queda guardada antes de reemplazarla
+    if (x.modo === 'version' && !hay(d.version)) { const previo = (await db.ref(base + '/content/' + id).once('value')).val() || ''; up[base + '/snapshots/' + id + '/v' + d.version] = { version: d.version, codigo: d.codigo, titulo: d.titulo, html: previo, page: d.page || it.page, firmas: d.firmas || {}, fecha: TS, fechaPub: d.fechaPub || null }; }
+    const propios = (it.cambios || []).filter(c => c.version <= v), ya = new Set(Object.values(d.cambios || {}).map(c => c.version));
+    propios.filter(c => !ya.has(c.version)).forEach(c => { ya.add(c.version); up[dp + 'cambios/' + db.ref().push().key] = { version: c.version, fecha: c.fecha ? Date.parse(c.fecha + 'T12:00:00Z') : vig || Date.now(), descripcion: c.descripcion, autor: '' }; });
+    if (!ya.has(v)) up[dp + 'cambios/' + db.ref().push().key] = { version: v, fecha: vig || Date.now(), descripcion: 'Versión cargada desde «' + it.file.name + '»', autor: yo.nombre, uid: yo.uid };
+    let accion;
+    if (x.modo === 'historico') {
+      up[base + '/snapshots/' + id + '/v' + v] = snap; up[dp + 'impVers/' + v] = true; accion = 'Versión anterior ' + pad3(v) + ' agregada al historial';
+    } else {
+      up[base + '/content/' + id] = html; up[dp + 'titulo'] = titulo; up[dp + 'page'] = it.page; up[dp + 'actualizado'] = TS; up[dp + 'importado'] = meta;
+      if (pub) {
+        up[base + '/snapshots/' + id + '/v' + v] = snap; up[dp + 'version'] = v; up[dp + 'fechaPub'] = vig || Date.now(); up[dp + 'vigIni'] = null; up[dp + 'nv'] = null; up[dp + 'actual'] = null; up[dp + 'firmas'] = null;
+        up[dp + 'elaborador'] = quien('el'); up[dp + 'revisor'] = quien('rev'); up[dp + 'aprobador'] = quien('apr'); accion = 'Versión ' + pad3(v) + ' activa (importada)';
+      } else {
+        up[dp + 'estado'] = 'elaboracion'; up[dp + 'nv'] = v; up[dp + 'actual'] = S.el; up[dp + 'firmas'] = null; up[dp + 'elaborador'] = person(S.el); up[dp + 'revisor'] = person(S.rev); up[dp + 'aprobador'] = person(S.apr); accion = 'Nueva versión ' + pad3(v) + ' importada';
+      }
+    }
+    up[base + '/log/' + id + '/' + db.ref().push().key] = { uid: yo.uid, nombre: yo.nombre, accion, comentario: it.file.name, hacia: x.modo === 'version' && !pub ? 'elaboracion' : 'publicado', fecha: TS };
+    await db.ref().update(up);
+    const local = G.docs(i)[id];
+    if (local) { if (x.modo === 'historico') local.impVers = { ...(local.impVers || {}), [v]: true }; else Object.assign(local, { titulo }, pub ? { version: v } : { estado: 'elaboracion', nv: v }); }
+    it.id = id; it.codigoFinal = d.codigo + ' · v' + pad3(v);
+  }
+
   // ════ Interfaz ════
   const IC = p => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   const UP = IC('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'), XX = IC('<path d="M18 6 6 18M6 6l12 12"/>');
@@ -26872,7 +26976,7 @@ window.QIMP = (function () {
     if (!canImport()) return A().toast('No tienes permiso para crear documentos.', 'error');
     if (S && S.ov.isConnected) return;
     const ov = document.createElement('div'); ov.className = 'qimp'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Importar documentos');
-    ov.innerHTML = '<div class="qimp-box"><header><div><h2>Importar documentos</h2><p>Word (.docx) o PDF. Nada se guarda hasta que lo confirmes.</p></div><button type="button" class="qimp-x" data-a="close" aria-label="Cerrar">' + XX + '</button></header><div class="qimp-bd"><div class="qimp-drop" tabindex="0" role="button">' + UP + '<b>Arrastra aquí tus documentos</b><span>o haz clic para elegirlos · hasta ' + MAXN + ' a la vez</span></div><div class="qimp-cfg"></div><ul class="qimp-list"></ul></div><footer></footer><input type="file" multiple accept=".docx,.pdf,.doc" hidden></div>';
+    ov.innerHTML = '<div class="qimp-box"><header><div><h2>Importar documentos</h2><p>Word (.docx) o PDF. El código y la versión identifican cada documento. Nada se guarda hasta que lo confirmes.</p></div><button type="button" class="qimp-x" data-a="close" aria-label="Cerrar">' + XX + '</button></header><div class="qimp-bd"><div class="qimp-drop" tabindex="0" role="button">' + UP + '<b>Arrastra aquí tus documentos</b><span>o haz clic para elegirlos · hasta ' + MAXN + ' a la vez</span></div><div class="qimp-cfg"></div><ul class="qimp-list"></ul></div><footer></footer><input type="file" multiple accept=".docx,.docm,.dotx,.dotm,.pdf,.doc" hidden></div>';
     document.body.appendChild(ov);
     S = { ov, items: [], estado: A().isAdmin() ? 'publicado' : 'elaboracion', keep: true, el: A().uid(), rev: '', apr: '', defInst: '', open: null, busy: false, queue: Promise.resolve() };
     const input = ov.querySelector('input[type=file]'), drop = ov.querySelector('.qimp-drop');
@@ -26897,7 +27001,7 @@ window.QIMP = (function () {
       if (S.items.some(x => x.file.name === file.name && x.file.size === file.size)) return;
       const it = { k: Math.random().toString(36).slice(2), file, state: 'wait' }; S.items.push(it);
       // Se leen de a uno para no saturar el equipo
-      S.queue = S.queue.then(async () => { if (!S || !S.items.includes(it)) return; it.state = 'reading'; paint(); try { await parse(it); it.state = 'ready'; } catch (e) { it.state = 'error'; it.err = e.message || String(e); } paint(); await new Promise(r => setTimeout(r, 0)); });
+      S.queue = S.queue.then(async () => { if (!S || !S.items.includes(it)) return; it.state = 'reading'; paint(); try { await parse(it); it.state = 'ready'; S && S.items.filter(x => x.state === 'ready').forEach(numerar); } catch (e) { it.state = 'error'; it.err = e.message || String(e); } paint(); await new Promise(r => setTimeout(r, 0)); });
     });
     paint();
   }
@@ -26916,19 +27020,23 @@ window.QIMP = (function () {
     const fld = (k, label, ctl, bad) => '<label class="' + (bad ? 'bad' : '') + '"><span>' + label + '</span>' + ctl + '</label>';
     const inp = (k, v, type, ph) => '<input data-f="' + k + '" type="' + (type || 'text') + '" value="' + E(v) + '" placeholder="' + E(ph || '') + '"' + (type === 'number' ? ' min="1" max="999"' : '') + '>';
     const sel = (k, L, v) => '<select data-f="' + k + '">' + opts(L, v, 'Elegir…') + '</select>';
+    const ya = (destino(it).modo === 'version' || destino(it).modo === 'historico') ? destino(it).d : null, fijo = v => '<input type="text" disabled title="Se conserva el del documento registrado" value="' + E(v || '—') + '">';
     let h = '<div class="qimp-det"><div class="qimp-grid">' +
       fld('titulo', 'Nombre del documento', inp('titulo', it.titulo), pr.includes('nombre')).replace('<label class="', '<label class="w2 ') +
       fld('inst', 'Institución', sel('inst', G.IK.map(k => [k, G.INSTS[k].c]), it.inst), !it.inst) +
       fld('codigo', 'Código', inp('codigo', it.codigo, 'text', 'Automático'), pr.some(x => x.startsWith('código'))) +
-      fld('tipoId', 'Tipo', sel('tipoId', sorted(c.tipos), it.tipoId), pr.includes('tipo')) +
-      fld('procesoId', 'Proceso', sel('procesoId', sorted(c.procesos), it.procesoId), pr.includes('proceso')) +
-      (p && p.subs ? fld('subId', 'Subproceso', sel('subId', sorted(p.subs), it.subId)) : '') +
+      fld('tipoId', 'Tipo', ya ? fijo(ya.tipoNombre) : sel('tipoId', sorted(c.tipos), it.tipoId), pr.includes('tipo')) +
+      fld('procesoId', 'Proceso', ya ? fijo(ya.procesoNombre) : sel('procesoId', sorted(c.procesos), it.procesoId), pr.includes('proceso')) +
+      (!ya && p && p.subs ? fld('subId', 'Subproceso', sel('subId', sorted(p.subs), it.subId)) : '') +
       fld('version', 'Versión', inp('version', it.version, 'number')) +
       fld('vig', 'Fecha de vigencia', inp('vig', it.vig, 'date'), pr.some(x => /vigencia/.test(x))) +
       (it.ext === 'pdf' ? fld('mode', 'Cómo importar el PDF', '<select data-f="mode">' + opts(it.scanned ? [['img', 'Copia exacta (escaneado)']] : [['txt', 'Texto editable'], ['img', 'Copia exacta (imagen)']], it.mode) + '</select>') : '') +
       '</div>';
     if (S.estado === 'publicado') { const f = it.firm || {}; h += '<p class="qimp-sg">' + [['el', 'Elaboró'], ['rev', 'Revisó'], ['apr', 'Aprobó']].map(([k, l]) => '<span>' + l + ': <b>' + E((f[k] || {}).texto || 'no aparece en el archivo') + '</b></span>').join('') + '</p>'; }
-    if (dup) h += '<div class="qimp-al warn">' + E(dup) + '<label><input type="checkbox" data-f="force"' + (it.force ? ' checked' : '') + '> Importarlo de todas formas' + (it.codigo && /código/.test(dup) ? ' (se le asigna un código nuevo)' : '') + '</label></div>';
+    if (it.base0) h += '<div class="qimp-al ver">La serie de este documento empieza en versión 0; como Qualisig numera desde 001, la versión ' + E(it.verFile == null ? it.version - 1 : it.verFile) + ' del archivo queda como ' + pad3(it.version) + '.</div>';
+    const av_ = aviso(it); if (av_ && !dup) h += '<div class="qimp-al ver">' + E(av_) + '</div>';
+    if (dup) h += '<div class="qimp-al warn">' + E(dup) + (destino(it).modo === 'no' ? '' : '<label><input type="checkbox" data-f="force"' + (it.force ? ' checked' : '') + '> Importarlo de todas formas</label>') + '</div>';
+    if (it.sinTipo && !it.tipoId && destino(it).modo === 'nuevo') h += '<div class="qimp-al ver">Parece un documento de tipo «' + E(it.sinTipo) + '», que no está creado en ' + E((G.INSTS[it.inst] || {}).c || 'la institución') + '. Créalo en Configuración de documentos o elige un tipo de la lista.</div>';
     if (it.warn.length) h += '<ul class="qimp-w">' + it.warn.map(w => '<li>' + E(w) + '</li>').join('') + '</ul>';
     if (it.fid < 100 && it.mode === 'txt') h += '<label class="qimp-ck"><input type="checkbox" data-f="accept"' + (it.accept ? ' checked' : '') + '> Revisé la vista previa y acepto las diferencias</label>';
     return h + '<div class="qimp-da"><button type="button" class="gd-btn sm" data-a="preview">Ver cómo queda</button><button type="button" class="gd-btn sm" data-a="same" title="Copia institución, tipo y proceso a las demás filas que no los tengan">Aplicar tipo y proceso a las que faltan</button></div></div>';
@@ -26936,7 +27044,7 @@ window.QIMP = (function () {
   function row(it) {
     const st = status(it), open = S.open === it.k && it.state === 'ready';
     const sub = it.state === 'error' ? it.err : it.state === 'reading' ? 'Leyendo el archivo…' : it.state === 'wait' ? 'En cola' : it.state === 'saving' ? (it.step || 'Guardando…') : it.state === 'done' ? it.codigoFinal + ' · ' + plain(it.titulo) + (it.note ? ' · ' + it.note : '') :
-      [it.inst ? A().INSTS[it.inst].c : '', it.codigo || 'código automático', 'v' + pad3(it.version || 1), it.mode === 'img' ? 'copia exacta' : it.fid + ' % del texto verificado'].filter(Boolean).join(' · ');
+      [it.inst ? A().INSTS[it.inst].c : '', it.codigo || 'código automático', 'v' + pad3(it.version || 1), destino(it).modo === 'version' ? 'nueva versión' : destino(it).modo === 'historico' ? 'al historial' : '', it.mode === 'img' ? 'copia exacta' : it.fid + ' % del texto verificado'].filter(Boolean).join(' · ');
     return '<li class="s-' + st + (open ? ' open' : '') + '" data-k="' + it.k + '"><div class="qimp-h"' + (it.state === 'ready' ? ' data-a="toggle" tabindex="0"' : '') + '><i class="ext">' + E((it.file.name.split('.').pop() || '').toUpperCase().slice(0, 4)) + '</i><div class="nm"><b>' + E(it.state === 'ready' || it.state === 'done' ? it.titulo || it.file.name : it.file.name) + '</b><span>' + E(sub) + '</span></div><em>' + LBL[st] + (st === 'fix' ? ': ' + E(problems(it)[0]) : '') + '</em>' +
       (it.state === 'done' ? '<button type="button" class="gd-btn sm" data-a="view">Abrir</button>' : S.busy ? '' : '<button type="button" class="qimp-rm" data-a="rm" aria-label="Quitar ' + E(it.file.name) + '">' + XX + '</button>') + '</div>' + (open ? detail(it) : '') + '</li>';
   }
@@ -26961,7 +27069,7 @@ window.QIMP = (function () {
     d.onclick = e => { if (e.target === d || e.target.closest('.qimp-x')) d.remove(); };
   }
   async function run() {
-    if (S.busy) return; const L = S.items.filter(it => status(it) === 'ok'); if (!L.length) return;
+    if (S.busy) return; const L = S.items.filter(it => status(it) === 'ok').sort((a, b) => clave(a.codigo).localeCompare(clave(b.codigo)) || (a.version || 1) - (b.version || 1)); if (!L.length) return;
     S.busy = true; S.open = null; const me = S;
     for (const it of L) {
       it.state = 'saving'; it.step = ''; paint();
@@ -26984,11 +27092,12 @@ window.QIMP = (function () {
   }
   function onChange(e) {
     const t = e.target;
-    if (t.dataset.g) { const k = t.dataset.g; S[k] = k === 'keep' ? t.checked : t.value; if (k === 'defInst' && t.value) S.items.forEach(x => { if (x.state === 'ready' && !x.inst) { x.inst = t.value; classify(x); } }); return paint(); }
+    if (t.dataset.g) { const k = t.dataset.g; S[k] = k === 'keep' ? t.checked : t.value; if (k === 'defInst' && t.value) S.items.forEach(x => { if (x.state === 'ready' && !x.inst) { x.inst = t.value; classify(x); numerar(x); } }); return paint(); }
     const li = t.closest('li[data-k]'); if (!li || !t.dataset.f) return;
     const it = S.items.find(x => x.k === li.dataset.k), k = t.dataset.f;
     it[k] = t.type === 'checkbox' ? t.checked : k === 'version' ? Math.max(1, parseInt(t.value, 10) || 1) : k === 'codigo' ? t.value.trim().toUpperCase() : t.value;
-    if (k === 'inst' || k === 'codigo') classify(it);
+    if (k === 'inst' || k === 'codigo') { classify(it); numerar(it); }
+    if (k === 'version') it.verFile = null;
     // Se repinta después para no romper el foco al pasar de un campo a otro
     setTimeout(paint, 0);
   }
