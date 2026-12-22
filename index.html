@@ -25719,10 +25719,50 @@ window.QIMP = (function () {
     return o;
   }
 
+  // ════ Sellos «COPIA CONTROLADA / NO CONTROLADA» del archivo original: nunca se copian ════
+  const SELLO = /^\W*copia\s+(no\s+)?controlada\W*$/i;
+  const esSello = t => SELLO.test(String(t || '').replace(/\s+/g, ' ').trim());
+  const mayus = t => t === t.toUpperCase();
+  // En Word: cintillos, cuadros de texto, formas, tablas y renglones que solo son el sello
+  function selloDocx(doc) {
+    const all = () => [...doc.getElementsByTagName('*')];
+    const texto = n => [...n.getElementsByTagName('*')].filter(x => x.localName === 't').map(x => x.textContent).join('');
+    all().filter(n => ['wsp', 'shape', 'rect', 'roundrect'].includes(n.localName) && (esSello(texto(n)) || [...n.getElementsByTagName('*')].some(x => x.localName === 'textpath' && esSello(x.getAttribute('string'))))).forEach(n => n.remove());
+    all().filter(n => n.localName === 'drawing' && [...n.getElementsByTagName('*')].some(x => x.localName === 'docPr' && (esSello(x.getAttribute('descr')) || esSello(x.getAttribute('title'))))).forEach(n => n.remove());
+    all().filter(n => n.localName === 'tbl' && esSello(texto(n))).forEach(n => n.remove());
+    all().filter(n => n.localName === 'p').forEach(p => {
+      if ([...p.getElementsByTagName('*')].some(x => ['drawing', 'pict', 'object', 'sectPr'].includes(x.localName))) return;
+      const t = texto(p).replace(/\s+/g, ' ').trim(); if (!esSello(t)) return;
+      const cel = p.parentNode && p.parentNode.localName === 'tc'; if (cel && !mayus(t)) return;
+      if (cel && [...p.parentNode.children].filter(x => x.localName === 'p').length === 1) [...p.children].filter(x => x.localName !== 'pPr').forEach(x => x.remove()); else p.remove();
+    });
+  }
+  // En PDF: ubica el sello y el cintillo de color que tenga detrás
+  function selloPdf(items, art) {
+    const L = []; items.slice().sort((a, b) => a.y - b.y || a.x - b.x).forEach(i => { const l = L[L.length - 1]; if (l && Math.abs(l.y - i.y) < Math.max(3, i.h * .45)) l.items.push(i); else L.push({ y: i.y, items: [i] }); });
+    const boxes = [], fuera = new Set();
+    L.forEach(l => {
+      const segs = []; let end = null;
+      l.items.sort((a, b) => a.x - b.x).forEach(i => { const gap = end == null ? 0 : i.x - end; if (end == null || gap > i.h * 1.8) segs.push({ s: i.s, items: [i] }); else { const g = segs[segs.length - 1]; g.s += (gap > i.h * .18 ? ' ' : '') + i.s; g.items.push(i); } end = i.x + i.w; });
+      segs.filter(g => esSello(g.s)).forEach(g => {
+        const x = Math.min(...g.items.map(i => i.x)), x2 = Math.max(...g.items.map(i => i.x + i.w)), h = Math.max(...g.items.map(i => i.h)), y = l.y - h, cx = (x + x2) / 2, cy = l.y - h * .35;
+        const fondo = art.F.concat(art.X, art.I).filter(o => o.h < 70 && o.h > h * .7 && o.x <= cx && o.x + o.w >= cx && o.y <= cy && o.y + o.h >= cy);
+        if (!mayus(g.s) && !fondo.length) return; // una frase del documento no es un sello
+        g.items.forEach(i => fuera.add(i));
+        if (g.items.some(i => i.rot)) return;
+        const bx = fondo.concat({ x, y: y - 1, w: x2 - x, h: h * 1.3 + 1 }), a = Math.min(...bx.map(o => o.x)) - 1.5, b = Math.min(...bx.map(o => o.y)) - 1.5;
+        boxes.push({ x: a, y: b, w: Math.max(...bx.map(o => o.x + o.w)) + 1.5 - a, h: Math.max(...bx.map(o => o.y + o.h)) + 1.5 - b });
+      });
+    });
+    const dentro = o => boxes.some(b => o.x >= b.x - 1 && o.y >= b.y - 1 && o.x + o.w <= b.x + b.w + 1 && o.y + o.h <= b.y + b.h + 1);
+    ['F', 'X', 'I'].forEach(k => { art[k] = art[k].filter(o => !dentro(o)); });
+    return { boxes, items: items.filter(i => !fuera.has(i)), tapar: (x, k) => { x.fillStyle = '#fff'; boxes.forEach(b => x.fillRect(b.x * k, b.y * k, b.w * k, b.h * k)); } };
+  }
   async function readDocx(file) {
     await A().loadScript(JSZIP);
     let zip; try { zip = await window.JSZip.loadAsync(await file.arrayBuffer()); } catch (e) { throw new Error('El archivo está dañado o protegido con contraseña.'); }
     const doc = await xml(zip, 'word/document.xml'); if (!doc) throw new Error('No es un documento Word válido.');
+    selloDocx(doc);
     const stx = await xml(zip, 'word/styles.xml'), numx = await xml(zip, 'word/numbering.xml'), thx = await xml(zip, 'word/theme/theme1.xml');
     const theme = { colors: {}, fonts: {} };
     if (thx) {
@@ -26308,14 +26348,17 @@ window.QIMP = (function () {
       if (n === 1) { orient = vp.width > vp.height ? 'landscape' : 'portrait'; const l = Math.max(vp.width, vp.height); size = l > 940 ? 'legal' : l > 815 ? 'a4' : 'letter'; }
       let art = { H: [], V: [], F: [], X: [], I: [] }; try { art = await pageArt(pg, vp); } catch (e) { warn.add('No se pudo leer el dibujo de alguna página: revisa sus tablas.'); }
       const font = k => { try { return pg.commonObjs.get(k).name || ''; } catch (e) { return ''; } };
-      let items = tc.items.filter(i => i.str && i.str.trim()).map(i => { const fn = font(i.fontName) + ' ' + ((tc.styles[i.fontName] || {}).fontFamily || ''); return { s: i.str.replace(/[\uF000-\uF0FF]/g, '•'), x: i.transform[4], y: vp.height - i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || i.height || 10, b: /bold|black|heavy/i.test(fn), i: /italic|oblique/i.test(fn) }; });
+      let items = tc.items.filter(i => i.str && i.str.trim()).map(i => { const fn = font(i.fontName) + ' ' + ((tc.styles[i.fontName] || {}).fontFamily || ''); return { s: i.str.replace(/[\uF000-\uF0FF]/g, '•'), x: i.transform[4], y: vp.height - i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || i.height || 10, rot: Math.abs(i.transform[1]) > .01, b: /bold|black|heavy/i.test(fn), i: /italic|oblique/i.test(fn) }; });
+      const sello = selloPdf(items, art); items = sello.items;
       const { tables, figs } = layout(art, vp.width, vp.height);
+      // una caja que solo contenía el sello no deja tabla vacía
+      for (let i = tables.length - 1; i >= 0; i--) { const t = tables[i]; if (sello.boxes.some(b => touch(t, b, 2)) && t.h < 70 && t.cells.every(c => !(c.imgs || []).length && !items.some(q => q.x > c.x && q.x < c.x + c.w && q.y > c.y && q.y < c.y + c.h))) tables.splice(i, 1); }
       const inside = (i, o) => { const cx = i.x + i.w / 2, cy = i.y - i.h * .3; return cx > o.x && cx < o.x + o.w && cy > o.y && cy < o.y + o.h; };
       // Recortes (diagramas y fotos) tal como se ven en la página
       const pics = figs.concat(tables.flatMap(t => t.cells.flatMap(c => c.imgs || [])));
       if (pics.length) try {
         const k = 2, v2 = pg.getViewport({ scale: k }), cv = canvas(v2.width, v2.height), x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
-        await pg.render({ canvasContext: x, viewport: v2 }).promise;
+        await pg.render({ canvasContext: x, viewport: v2 }).promise; sello.tapar(x, k);
         pics.forEach(b => { const o = canvas(b.w * k, b.h * k); o.getContext('2d').drawImage(cv, b.x * k, b.y * k, b.w * k, b.h * k, 0, 0, o.width, o.height); b.src = o.toDataURL(b.photo ? 'image/jpeg' : 'image/png', .9); });
       } catch (e) { warn.add('Alguna imagen del PDF no se pudo extraer: usa «Copia exacta».'); }
       tables.forEach(t => t.cells.forEach(c => { c.items = items.filter(i => inside(i, c)); c.pics = (c.imgs || []).filter(m => m.src).map(m => '<p style="margin:0;text-align:center"><img src="' + m.src + '" width="' + Math.round(Math.min(m.w, c.w - 8) * 1.33) + '" style="max-width:100%;height:auto" alt=""></p>').join(''); if (c.items.length) { const top = Math.min(...c.items.map(i => i.y - i.h)) - c.y, bot = c.y + c.h - Math.max(...c.items.map(i => i.y)); c.middle = top > 4 && Math.abs(top - bot) < 5; } }));
@@ -26406,6 +26449,10 @@ window.QIMP = (function () {
         const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), k = maxW / v0.width, vp = pg.getViewport({ scale: k });
         const c = canvas(vp.width, vp.height), x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
         await pg.render({ canvasContext: x, viewport: vp }).promise;
+        try {
+          const tx = await pg.getTextContent(), its = tx.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str, x: i.transform[4], y: v0.height - i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || 10, rot: Math.abs(i.transform[1]) > .01 }));
+          if (its.some(i => /copia|controlad/i.test(i.s))) selloPdf(its, await pageArt(pg, v0)).tapar(x, k);
+        } catch (e) { console.warn(e); }
         // Encabezado institucional y firmas: Qualisig los pone, así que se recortan
         const tc = await pg.getTextContent(), it = tc.items.filter(i => i.str.trim()).map(i => ({ s: i.str, y: v0.height - i.transform[5] }));
         const headW = it.filter(i => i.y < v0.height * .24 && /c[oó]digo|versi[oó]n|vigencia/i.test(i.s)), signW = it.filter(i => i.y > v0.height * .6 && /(elabor|revis[oó]|aprob[oó])[^.]{0,8}:?$/i.test(i.s.trim()));
@@ -26822,8 +26869,9 @@ window.QIMP = (function () {
   }
   // El sello «COPIA (NO) CONTROLADA» del archivo original no se copia
   function sinSello(html) {
-    const d = document.createElement('div'); d.innerHTML = html; const re = /^\W*copia\s+(no\s+)?controlada\W*$/i;
-    d.querySelectorAll('p,h1,h2,h3,h4,h5,li,div,table').forEach(n => { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t.length < 40 && re.test(t) && !n.querySelector('img')) n.remove(); });
+    const d = document.createElement('div'); d.innerHTML = html;
+    d.querySelectorAll('img[alt]').forEach(n => { if (esSello(n.getAttribute('alt'))) n.remove(); });
+    d.querySelectorAll('p,h1,h2,h3,h4,h5,li,div,table').forEach(n => { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (esSello(t) && !n.querySelector('img') && (mayus(t) || !n.closest('td,th'))) n.remove(); });
     return d.innerHTML;
   }
   async function word(file) {
