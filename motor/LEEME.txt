@@ -1,0 +1,5 @@
+Motor de conversión de Qualisig (opcional)
+LibreOffice compilado a WebAssembly, paquete @matbee/libreoffice-converter 2.7.2, licencia MPL-2.0.
+Código fuente: https://github.com/matbeedotcom/libreoffice-document-converter  y  https://www.libreoffice.org
+Cambios hechos: más hilos (pthreadPoolSize 32) para evitar bloqueos y registro interno desactivado.
+Los archivos .gz.0, .gz.1, .gz.2 son el motor partido en trozos; súbelos todos.
