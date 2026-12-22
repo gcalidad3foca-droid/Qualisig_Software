@@ -25705,6 +25705,7 @@ window.QIMP = (function () {
   }
   function pProps(pPr) {
     const o = {}; if (!pPr) return o;
+    const cx = on(pPr, 'contextualSpacing'); if (cx !== undefined) o.ctx = cx;
     const jc = val(pPr, 'jc'); if (jc) o.jc = { both: 'justify', distribute: 'justify', center: 'center', right: 'right', end: 'right', left: 'left', start: 'left' }[jc];
     const num = kid(pPr, 'numPr'); if (num) { o.numId = val(num, 'numId'); o.ilvl = +(val(num, 'ilvl') || 0); }
     const ol = val(pPr, 'outlineLvl'); if (ol != null) o.outline = +ol;
@@ -25977,7 +25978,7 @@ window.QIMP = (function () {
         const tag = 'h' + Math.min(4, level + 1);
         if (txt || /<img/.test(h)) out.push({ t: 'html', h: '<' + tag + style() + '>' + (num && num.label && num.fmt !== 'bullet' ? E(num.label) + ' ' : '') + h.replace(/<\/?strong>/g, '') + '</' + tag + '>', num: num ? num.label : '' });
       } else if (num && (num.fmt === 'bullet' || num.simple)) {
-        out.push({ t: 'li', lvl: num.ilvl, ord: num.fmt !== 'bullet', type: { lowerLetter: 'a', upperLetter: 'A', lowerRoman: 'i', upperRoman: 'I' }[num.fmt] || '', n: num.n, h: '<span' + style() + '>' + h + '</span>', css: style(), inner: h, num: num.label });
+        out.push({ t: 'li', ctx: pp.ctx, sang: pp.indL || (lvlInd && lvlInd.indL) || 0, lvl: num.ilvl, ord: num.fmt !== 'bullet', type: { lowerLetter: 'a', upperLetter: 'A', lowerRoman: 'i', upperRoman: 'I' }[num.fmt] || '', n: num.n, h: '<span' + style() + '>' + h + '</span>', css: style(), inner: h, num: num.label });
       } else if (num && num.label) {
         css.push('padding-left:' + (2.6 + num.ilvl * .8) + 'em', 'text-indent:-2.6em');
         out.push({ t: 'html', h: '<p' + style() + '>' + E(num.label) + '\u2003' + h + '</p>', num: num.label });
@@ -26059,6 +26060,12 @@ window.QIMP = (function () {
     }
     function assemble(bl) {
       let h = '', stack = [];
+      bl.forEach((b, i) => {
+        if (b.t !== 'li') return;
+        if (b.ctx && bl[i + 1] && bl[i + 1].t === 'li') { b.css = b.css.replace(/margin-bottom:[\d.]+pt/, 'margin-bottom:0pt'); }
+        let a = i; while (a > 0 && bl[a - 1].t === 'li') a--;
+        if (!b.lvl && bl[a].t === 'li' && b.sang - bl[a].sang > 250) b.lvl = 1;
+      });
       const close = to => { while (stack.length > to) h += '</li></' + stack.pop() + '>'; };
       bl.forEach(b => {
         if (b.t !== 'li') { close(0); h += b.h; return; }
@@ -26264,10 +26271,15 @@ window.QIMP = (function () {
   // Una tabla partida por el salto de página suele quedar sin borde abajo o arriba (o sin bordes laterales)
   function cerrar(hs, vs) {
     if (!hs.length || !vs.length) return;
+    const guiaH = [];
+    hs.slice().sort((a, b) => (b.b - b.a) - (a.b - a.a)).forEach(h => { const g = guiaH.find(q => Math.abs(q - h.p) < 5.5); if (g === undefined) guiaH.push(h.p); else if (g !== h.p) hs[hs.indexOf(h)] = { ...h, p: g }; });
+    // dos rayas verticales casi en el mismo sitio son el mismo borde
+    const largo = v => v.b - v.a, guia = [];
+    vs.slice().sort((a, b) => largo(b) - largo(a)).forEach(v => { const g = guia.find(q => Math.abs(q - v.p) < 6.5); if (g === undefined) guia.push(v.p); else if (g !== v.p) vs[vs.indexOf(v)] = { ...v, p: g }; });
     let xs = uniq(vs.map(s => s.p));
     const a = Math.min(...hs.map(s => s.a)), b = Math.max(...hs.map(s => s.b)), ys = uniq(hs.map(s => s.p)), col = hs[0].col, w = hs[0].w;
     if (ys.length >= 2 && ys.every(y => cover(hs, y, a, b) > .95)) {
-      [a, b].forEach(x => { if (!xs.some(q => Math.abs(q - x) < 4)) vs.push({ p: x, a: ys[0], b: ys[ys.length - 1], col, w }); });
+      [a, b].forEach(x => { if (!xs.some(q => Math.abs(q - x) < 8)) vs.push({ p: x, a: ys[0], b: ys[ys.length - 1], col, w }); });
       xs = uniq(vs.map(s => s.p));
     }
     if (xs.length < 2) return;
@@ -26275,11 +26287,24 @@ window.QIMP = (function () {
     if (y1 - y0 < 12 || cover(vs, x0, y0, y1) < .9 || cover(vs, x1, y0, y1) < .9) return;
     [y0, y1].forEach(y => { if (cover(hs, y, x0, x1) < .85) hs.push({ p: y, a: x0, b: x1, col, w }); });
   }
+  // Dos cuadrículas pegadas (encabezado y tabla) con anchos distintos se separan
+  function porBandas(g) {
+    const hs = g.filter(o => o.k === 'H'), vs = g.filter(o => o.k === 'V'); if (hs.length < 3 || vs.length < 3) return [g];
+    const ancho = y => { const x = vs.filter(v => v.s.a <= y && v.s.b >= y).map(v => v.s.p); return x.length > 1 ? [Math.min(...x), Math.max(...x)] : null; };
+    const cortes = uniq(hs.map(o => o.s.p)).slice(1, -1).filter(y => { const a = ancho(y - 3), b = ancho(y + 3); return a && b && (Math.abs(a[0] - b[0]) > 2.5 || Math.abs(a[1] - b[1]) > 2.5); });
+    if (!cortes.length) return [g];
+    const L = [-1e9, ...cortes, 1e9], B = L.slice(1).map((y1, i) => {
+      const y0 = L[i], v = vs.filter(o => Math.min(o.s.b, y1) - Math.max(o.s.a, y0) > 4).map(o => { const a = Math.max(o.s.a, y0), b = Math.min(o.s.b, y1); return { x: o.s.p, y: a, w: 0, h: b - a, k: 'V', s: { ...o.s, a, b } }; });
+      return hs.filter(o => o.s.p >= y0 - 2.5 && o.s.p <= y1 + 2.5).concat(v);
+    });
+    const esTabla = b => uniq(b.filter(o => o.k === 'V').map(o => o.s.p)).length >= 3 && uniq(b.filter(o => o.k === 'H').map(o => o.s.p)).length >= 2;
+    return B.filter(esTabla).length >= 2 ? B : [g];
+  }
   // Cuadrículas completas = tablas; lo demás que esté dibujado = diagrama
   function layout(art, W, H) {
     const items = art.H.map(s => ({ x: s.a, y: s.p, w: s.b - s.a, h: 0, k: 'H', s })).concat(art.V.map(s => ({ x: s.p, y: s.a, w: 0, h: s.b - s.a, k: 'V', s })));
     const tables = [], loose = [];
-    clusters(items, 2.5).forEach(g => {
+    clusters(items, 2.5).flatMap(porBandas).forEach(g => {
       const hs = g.filter(o => o.k === 'H').map(o => o.s), vs = g.filter(o => o.k === 'V').map(o => o.s);
       cerrar(hs, vs);
       const xs = uniq(vs.map(s => s.p)), ys = uniq(hs.map(s => s.p));
@@ -26307,11 +26332,11 @@ window.QIMP = (function () {
     clusters(art2, 22).forEach(g => {
       const x = Math.min(...g.map(o => o.x)), y = Math.min(...g.map(o => o.y)), w = Math.max(...g.map(o => o.x + o.w)) - x, h = Math.max(...g.map(o => o.y + o.h)) - y;
       const drawn = g.filter(o => !o.img).length, shapes = g.filter(o => o.curve || (!o.k && !o.img)).length, lines = g.filter(o => o.k).length;
-      if (drawn >= 3 && (shapes >= 2 || lines >= 6) && w > 60 && h > 40) figs.push({ x: x - 3, y: y - 3, w: w + 6, h: h + 6 });
+      if (drawn >= 3 && (shapes >= 2 || lines >= 6) && w > 60 && h > 40) figs.push({ x: x - 3, y: y - 3, w: w + 6, h: h + 6, curvas: g.some(o => o.curve) });
       else g.filter(o => o.img && o.w > 30 && o.h > 20).forEach(o => figs.push({ x: o.x, y: o.y, w: o.w, h: o.h, photo: true }));
     });
     // las fotos que están dentro de una celda se quedan en su celda
-    art.I.filter(inT).filter(o => o.w > 20 && o.h > 15).forEach(o => { const t = tables.find(t => inT(o) && o.x >= t.x - 3 && o.y >= t.y - 3); if (t) { const c = t.cells.find(c => o.x + o.w / 2 > c.x && o.x + o.w / 2 < c.x + c.w && o.y + o.h / 2 > c.y && o.y + o.h / 2 < c.y + c.h); if (c) (c.imgs = c.imgs || []).push(o); } });
+    art.I.filter(inT).filter(o => o.w > 20 && o.h > 15).forEach(o => { const t = tables.find(t => o.x >= t.x - 3 && o.y >= t.y - 3 && o.x + o.w <= t.x + t.w + 3 && o.y + o.h <= t.y + t.h + 3); if (t) { const c = t.cells.find(c => o.x + o.w / 2 > c.x && o.x + o.w / 2 < c.x + c.w && o.y + o.h / 2 > c.y && o.y + o.h / 2 < c.y + c.h); if (c) (c.imgs = c.imgs || []).push(o); } });
     return { tables, figs };
   }
   // Renglones a partir de los fragmentos de texto, con negrita, cursiva y tamaño
@@ -26324,7 +26349,7 @@ window.QIMP = (function () {
       l.items.forEach(i => {
         const gap = end == null ? 0 : i.x - end, sp = end != null && gap > l.h * .18 && !/\s$/.test(runs.length ? runs[runs.length - 1].s : '') && !/^\s/.test(i.s) ? ' ' : '';
         if (!cur || gap > l.h * 1.8) { cur = { x: i.x, s: i.s, items: [i] }; l.seg.push(cur); } else { cur.s += sp + i.s; cur.items.push(i); }
-        const r = runs[runs.length - 1]; if (r && r.b === i.b && r.i === i.i && r.c === i.c && r.f === i.f && r.u === i.u) r.s += sp + i.s; else runs.push({ s: (r ? sp : '') + i.s, b: i.b, i: i.i, c: i.c, f: i.f, u: i.u });
+        const r = runs[runs.length - 1]; if (r && r.b === i.b && r.i === i.i && r.c === i.c && r.f === i.f && r.u === i.u && r.v === i.v && r.bg === i.bg) r.s += sp + i.s; else runs.push({ s: (r ? sp : '') + i.s, b: i.b, i: i.i, c: i.c, f: i.f, u: i.u, v: i.v, bg: i.bg });
         end = i.x + i.w;
       });
       l.seg.forEach(g => { g.s = g.s.trim(); }); l.t = l.seg.map(s => s.s).join(' ');
@@ -26372,7 +26397,24 @@ window.QIMP = (function () {
       on.forEach(i => { i.u = true; }); return false;
     });
   }
-  const estilo = (t, r, font) => { const css = (r.c ? 'color:' + r.c + ';' : '') + (r.f && r.f !== font ? "font-family:'" + r.f + "';" : ''); if (r.u) t = '<u>' + t + '</u>'; return css ? '<span style="' + css + '">' + t + '</span>' : t; };
+  const estilo = (t, r, font) => { if (r.v) t = '<' + r.v + '>' + t + '</' + r.v + '>'; const css = (r.bg ? 'background-color:' + r.bg + ';' : '') + (r.c ? 'color:' + r.c + ';' : '') + (r.f && r.f !== font ? "font-family:'" + r.f + "';" : ''); if (r.u) t = '<u>' + t + '</u>'; return css ? '<span style="' + css + '">' + t + '</span>' : t; };
+  function indices(items) {
+    items.forEach(i => {
+      if (i.s.trim().length > 4 || i.rot) return;
+      const n = items.find(o => o !== i && i.h < o.h * .8 && Math.abs(o.y - i.y) < o.h * .65 && (Math.abs(o.x + o.w - i.x) < 2 || Math.abs(i.x + i.w - o.x) < 2));
+      if (n) { i.v = i.y < n.y - 1 ? 'sup' : i.y > n.y + .8 ? 'sub' : ''; if (i.v) { i.y = n.y; i.h = n.h; } }
+    });
+  }
+  // Un fondo de color del alto de un renglón, sin bordes de celda, es texto resaltado
+  function resaltados(items, art) {
+    art.F = art.F.filter(f => {
+      if (/^#(000000|ffffff)$/i.test(f.col)) return true;
+      const on = items.filter(i => i.x + i.w / 2 > f.x && i.x + i.w / 2 < f.x + f.w && i.y - i.h * .35 > f.y && i.y - i.h * .35 < f.y + f.h);
+      if (!on.length || on.some(i => f.h > i.h * 1.7) || art.H.some(l => Math.abs(l.p - f.y) < 2.5 || Math.abs(l.p - f.y - f.h) < 2.5) && art.V.some(v => Math.abs(v.p - f.x) < 6 || Math.abs(v.p - f.x - f.w) < 6)) return true;
+      if (f.x < Math.min(...on.map(i => i.x)) - 6 || f.x + f.w > Math.max(...on.map(i => i.x + i.w)) + 8) return true;
+      on.forEach(i => { i.bg = f.col; }); return false;
+    });
+  }
   const VIN = /^((?:<[^>]+>)*)\s*([•●▪◦‣\-–]|\d{1,2}[).]|[a-z][).])((?:<\/[^>]+>)*)\s+/;
   // Columnas alineadas sin líneas dibujadas → tabla sin bordes
   function sinBordes(lines) {
@@ -26454,16 +26496,38 @@ window.QIMP = (function () {
     }
     return out;
   }
+  // Franjas de color oscuro (encabezados de tabla)
+  function fondosOscuros(x, W, H, k) {
+    const d = x.getImageData(0, 0, W, H).data, g = Math.round(3 * k), nx = Math.floor(W / g), ny = Math.floor(H / g), on = new Uint8Array(nx * ny), col = [];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let n = 0, t = 0, r = 0, v = 0, a = 0; for (let y = j * g; y < (j + 1) * g; y += 2) for (let c = i * g; c < (i + 1) * g; c += 2) { const p = (y * W + c) * 4; t++; if (d[p] * .3 + d[p + 1] * .59 + d[p + 2] * .11 < 140) { n++; r += d[p]; v += d[p + 1]; a += d[p + 2]; } } if (n > t * .6) { on[j * nx + i] = 1; col[j * nx + i] = [r / n, v / n, a / n]; } }
+    const out = [], seen = new Uint8Array(nx * ny);
+    for (let s = 0; s < on.length; s++) {
+      if (!on[s] || seen[s]) continue;
+      const q = [s], m = []; seen[s] = 1; let x0 = nx, y0 = ny, x1 = 0, y1 = 0;
+      while (q.length) { const c = q.pop(), i = c % nx, j = c / nx | 0; m.push(c); x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const a = i + dx, b = j + dy, t = b * nx + a; if (a >= 0 && b >= 0 && a < nx && b < ny && on[t] && !seen[t]) { seen[t] = 1; q.push(t); } }); }
+      const w = (x1 - x0 + 1) * g / k, h = (y1 - y0 + 1) * g / k;
+      if (w > 100 && h >= 9 && h < 45 && m.length > (x1 - x0 + 1) * (y1 - y0 + 1) * .7) out.push({ x: x0 * g / k, y: y0 * g / k, w, h, col: hex(col[m[0]]) });
+    }
+    return out;
+  }
   async function leerEscaneo(cv, k) {
     const x = cv.getContext('2d', { willReadFrequently: true }), L = lineasImagen(x, cv.width, cv.height, k);
     // sin las rayas de las tablas el OCR lee mucho mejor lo que hay en cada celda
     const limpia = canvas(cv.width, cv.height), y = limpia.getContext('2d'); y.drawImage(cv, 0, 0); y.fillStyle = '#fff';
-    L.H.forEach(l => y.fillRect(l.a * k - 2, l.p * k - 3, (l.b - l.a) * k + 4, 7));
+    // un subrayado corto se deja quieto para no cortar las letras
+    const raya = l => l.b - l.a > 90 || L.V.some(v => v.a <= l.p + 2 && v.b >= l.p - 2 && v.p >= l.a - 3 && v.p <= l.b + 3);
+    const oscuras = fondosOscuros(x, cv.width, cv.height, k);
+    // letra clara sobre fondo oscuro: se invierte para que el OCR la lea
+    oscuras.forEach(o => { const r = y.getImageData(o.x * k + 3, o.y * k + 3, Math.max(1, o.w * k - 6), Math.max(1, o.h * k - 6)), d = r.data; for (let i = 0; i < d.length; i += 4) { const g = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11 > 165 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = g; } y.putImageData(r, o.x * k + 3, o.y * k + 3); });
+    L.H.filter(raya).forEach(l => y.fillRect(l.a * k - 2, l.p * k - 3, (l.b - l.a) * k + 4, 7));
     L.V.forEach(l => y.fillRect(l.p * k - 3, l.a * k - 2, 7, (l.b - l.a) * k + 4));
     const data = await ocr(limpia);
-    const words = (data.words || []).filter(w => w.confidence > 35 && /[\p{L}\p{N}•%$]/u.test(w.text) || w.confidence > 75);
+    const words = (data.words || []).filter(w => w.confidence > 15 && /[\p{L}\p{N}•%$]/u.test(w.text) || w.confidence > 75);
     const items = words.map(w => { const l = w.line && w.line.bbox || w.bbox, h = Math.max(7, Math.min(30, (l.y1 - l.y0) / k * .8)); return { s: w.text + ' ', x: w.bbox.x0 / k, y: (l.y0 + (l.y1 - l.y0) * .78) / k, w: (w.bbox.x1 - w.bbox.x0) / k, h: Math.round(h), f: '', b: false, i: false }; });
-    return { items, art: { H: L.H, V: L.V, F: [], X: [], I: fotosImagen(L.ink, cv.width, cv.height, k, words) } };
+    // bajo un encabezado oscuro las rayas no se ven: se prolongan desde la fila siguiente
+    oscuras.forEach(o => L.V.filter(v => v.p > o.x + 4 && v.p < o.x + o.w - 4 && (Math.abs(v.a - o.y - o.h) < 6 || Math.abs(v.b - o.y) < 6)).forEach(v => L.V.push({ ...v, a: o.y, b: o.y + o.h })));
+    items.forEach(i => { if (/^[*¢«°·]$/.test(i.s.trim())) i.s = '• '; });
+    return { items, art: { H: L.H, V: L.V, F: oscuras, X: [], I: fotosImagen(L.ink, cv.width, cv.height, k, words).filter(f => !oscuras.some(o => touch(f, o, 2))) } };
   }
   async function readPdf(file) {
     const pdf = await openPdf(file), warn = new Set();
@@ -26478,15 +26542,19 @@ window.QIMP = (function () {
       let items = tc.items.filter(i => i.str && i.str.trim()).map(i => { const fn = font(i.fontName) + ' ' + ((tc.styles[i.fontName] || {}).fontFamily || ''); return { s: i.str.replace(/[\uF000-\uF0FF]/g, '•'), x: i.transform[4], y: vp.height - i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || i.height || 10, rot: Math.abs(i.transform[1]) > .01, f: FUENTE(fn), b: /bold|black|heavy/i.test(fn), i: /italic|oblique/i.test(fn) }; });
       let hoja = null; const k = 2;
       if (items.reduce((a, i) => a + i.s.length, 0) < 25) try {
-        const v3 = pg.getViewport({ scale: 2.5 }), c3 = canvas(v3.width, v3.height), x3 = c3.getContext('2d', { willReadFrequently: true }); x3.fillStyle = '#fff'; x3.fillRect(0, 0, c3.width, c3.height);
+        const v3 = pg.getViewport({ scale: 3.5 }), c3 = canvas(v3.width, v3.height), x3 = c3.getContext('2d', { willReadFrequently: true }); x3.fillStyle = '#fff'; x3.fillRect(0, 0, c3.width, c3.height);
         await pg.render({ canvasContext: x3, viewport: v3 }).promise;
-        const R = await leerEscaneo(c3, 2.5); if (R.items.length > 3) { items = R.items; art = R.art; conOcr++; }
+        const R = await leerEscaneo(c3, 3.5); if (R.items.length > 3) { items = R.items; art = R.art; conOcr++; }
       } catch (e) { console.warn(e); warn.add('No se pudo reconocer el texto de una página escaneada (revisa la conexión).'); }
       const sello = selloPdf(items, art); items = sello.items;
       try { const v2 = pg.getViewport({ scale: k }), cv = canvas(v2.width, v2.height), x = cv.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v2 }).promise; sello.tapar(x, k); hoja = cv; items.forEach(i => { if (!i.rot) i.c = colorTexto(x, i, k); }); } catch (e) { console.warn(e); }
       items.forEach(i => { if (i.f) fuentes[i.f] = (fuentes[i.f] || 0) + i.s.length; });
       subrayados(items, art);
-      const { tables, figs } = layout(art, vp.width, vp.height);
+      indices(items); 
+      resaltados(items, art);
+      const L0 = layout(art, vp.width, vp.height), tables = L0.tables;
+      const figs = L0.figs.filter(f => f.photo || f.curvas || items.reduce((n, i) => n + (i.x >= f.x && i.x <= f.x + f.w && i.y >= f.y && i.y <= f.y + f.h ? i.s.length : 0), 0) < 600);
+      if (conOcr && hoja && items.length) for (let i = tables.length - 1; i >= 0; i--) { const t = tables[i]; if (items.filter(q => q.x > t.x && q.x < t.x + t.w && q.y > t.y && q.y < t.y + t.h).reduce((n, q) => n + q.s.trim().length, 0) < 4) { tables.splice(i, 1); for (let j = figs.length - 1; j >= 0; j--) if (touch(figs[j], t, 0)) figs.splice(j, 1); figs.push({ x: t.x, y: t.y, w: t.w, h: t.h, photo: true }); } }
       // una caja que solo contenía el sello no deja tabla vacía
       for (let i = tables.length - 1; i >= 0; i--) { const t = tables[i]; if (sello.boxes.some(b => touch(t, b, 2)) && t.h < 70 && t.cells.every(c => !(c.imgs || []).length && !items.some(q => q.x > c.x && q.x < c.x + c.w && q.y > c.y && q.y < c.y + c.h))) tables.splice(i, 1); }
       const inside = (i, o) => { const cx = i.x + i.w / 2, cy = i.y - i.h * .3; return cx > o.x && cx < o.x + o.w && cy > o.y && cy < o.y + o.h; };
@@ -26516,9 +26584,16 @@ window.QIMP = (function () {
     pages.forEach((p, i) => {
       const txt = l => l.rows ? l.rows.map(r => r.join(' ')).join(' ') : l.t;
       const marks = p.blocks.filter(l => !l.fig && l.y < p.H * .22 && /c[oó]digo\s*:|versi[oó]n\s*:|vigencia\s*:/i.test(txt(l))); if (!marks.length) return;
-      let hy = Math.max(...marks.map(l => l.table ? l.y + l.table.h : l.y));
-      p.blocks.forEach(l => { if (!l.table && !l.fig && l.y > hy && l.y - hy < 17 && l.y < p.H * .24) hy = l.y; });
-      const head = p.blocks.filter(l => !l.fig && l.y <= hy + 1);
+      marks.filter(l => l.table && l.table.y + l.table.h > p.H * .25).forEach(l => {
+        const t = l.table; let ult = -1; l.rows.forEach((r, k) => { if (t.ys[k] < p.H * .2 && /c[oó]digo\s*:|versi[oó]n\s*:|vigencia\s*:/i.test(r.join(' '))) ult = k; }); if (ult < 0) return;
+        t.cells.filter(c => c.r <= ult).forEach(c => { ult = Math.max(ult, c.r2); });
+        t.cells = t.cells.filter(c => c.r > ult).map(c => ({ ...c, r: c.r - ult - 1, r2: c.r2 - ult - 1 }));
+        t.ys = t.ys.slice(ult + 1); t.h -= t.ys[0] - t.y; t.y = t.ys[0]; l.y = t.y; l.rows = l.rows.slice(ult + 1); l.t = l.rows.map(r => r.join(' ')).join(' '); l.recortada = true;
+      });
+      const enc = marks.filter(l => !l.recortada); if (!enc.length) return;
+      let hy = Math.max(...enc.map(l => l.table ? l.y + l.table.h : l.y));
+      if (!enc.some(l => l.table)) p.blocks.forEach(l => { if (!l.table && !l.fig && l.y > hy && l.y - hy < 17 && l.y < p.H * .24 && !/^\d+(\.\d+)*\.?\s/.test(l.t)) hy = l.y; });
+      const head = p.blocks.filter(l => !l.fig && !l.recortada && (l.table ? l.y < hy - 4 : l.y <= hy + 1));
       if (i === 0) headTxt = head.map(l => l.rows ? l.rows.map(r => r.join(' | ')).join('\n') : l.seg.map(s => s.s).join(' | ')).join('\n') + '\n';
       p.blocks = p.blocks.filter(l => !head.includes(l));
     });
@@ -26533,7 +26608,7 @@ window.QIMP = (function () {
     const font = (Object.entries(fuentes).sort((a, b) => b[1] - a[1])[0] || ['Arial'])[0], hoja0 = FONTS_OK.includes(font) ? font : 'Arial';
     const pinta = items => rows(items, hoja0).map(q => q.html).join(' ');
     const bl = []; let para = null;
-    const flush = () => { if (para) { const just = para.lineas > 1 && para.llenas === para.lineas - 1 && para.al === 'left', css = (just ? 'text-align:justify;' : para.al !== 'left' ? 'text-align:' + para.al + ';' : '') + (!para.li && para.al === 'left' && para.x - xl > 14 ? 'margin-left:' + Math.round(para.x - xl) + 'pt;' : ''); const al = css ? ' style="' + css + '"' : ''; bl.push({ t: para.li ? 'li' : 'html', h: para.li ? '' : '<p' + al + '>' + para.h + '</p>', lvl: 0, ord: para.ord, inner: para.h, css: '', type: '', n: para.n || 1, plain: para.h.replace(/<[^>]+>/g, '') }); para = null; } };
+    const flush = () => { if (para) { const just = para.lineas > 1 && para.llenas === para.lineas - 1 && para.al === 'left', css = (just ? 'text-align:justify;' : para.al !== 'left' ? 'text-align:' + para.al + ';' : '') + (!para.li && para.al === 'left' && para.x - xl > 14 ? 'margin-left:' + Math.round(para.x - xl) + 'pt;' : ''); const al = css ? ' style="' + css + '"' : ''; bl.push({ t: para.li ? 'li' : 'html', x: para.x, h: para.li ? '' : '<p' + al + '>' + para.h + '</p>', lvl: 0, ord: para.ord, inner: para.h, css: '', type: '', n: para.n || 1, plain: para.h.replace(/<[^>]+>/g, '') }); para = null; } };
     for (let i = 0; i < body.length; i++) {
       const l = body[i], prev = body[i - 1];
       if (l.table) { flush(); bl.push({ t: 'tbl', h: tableHtml(l.table, base, width, hoja0), rows: l.rows }); continue; }
@@ -26551,7 +26626,12 @@ window.QIMP = (function () {
       else { flush(); para = { h: t, x: l.x, al, lineas: 1, llenas: 0 }; }
     }
     flush();
-    const assemble = L => { let h = '', open = ''; L.forEach(b => { if (b.t === 'li') { const tag = b.ord ? 'ol' : 'ul'; if (open !== tag) { if (open) h += '</' + open + '>'; h += '<' + tag + (b.ord && b.n > 1 ? ' start="' + b.n + '"' : '') + '>'; open = tag; } h += '<li>' + b.inner + '</li>'; } else { if (open) h += '</' + open + '>'; open = ''; h += b.h; } }); return h + (open ? '</' + open + '>' : ''); };
+    // sublistas según la sangría de cada viñeta
+    const items_ = bl.filter(b => b.t === 'li'), sang = []; items_.map(b => b.x).sort((a, b) => a - b).forEach(x => { if (!sang.length || x - sang[sang.length - 1] > 9) sang.push(x); });
+    items_.forEach(b => { b.lvl = Math.max(0, sang.filter(x => x <= b.x + 4).length - 1); });
+    const assemble = L => { let h = ''; const P = [], cerrar = n => { while (P.length > n) h += '</li></' + P.pop() + '>'; };
+      L.forEach(b => { if (b.t !== 'li') { cerrar(0); h += b.h; return; } const tag = b.ord ? 'ol' : 'ul', q = Math.min(b.lvl, P.length) + 1; cerrar(q); if (P.length === q && P[q - 1] !== tag) cerrar(q - 1); if (P.length === q) h += '</li>'; else { h += '<' + tag + (b.ord && b.n > 1 ? ' start="' + b.n + '"' : '') + '>'; P.push(tag); } h += '<li>' + b.inner; });
+      cerrar(0); return h; };
     // La verificación une las palabras cortadas con guion al final de renglón
     const src = body.filter(l => !l.fig).map(l => l.table ? l.table.cells.map(c => rows(c.items || []).map(q => q.t).join('\n')).join('\n') : l.t).join('\n').replace(/([a-záéíóúñ])-\n([a-záéíóúñ])/g, '$1$2').replace(/^\s*([•●▪◦‣\-–]|\d{1,2}[).]|[a-z][).])\s+/gm, '');
     const covered = body.filter(l => l.fig).map(l => (l.fig.text || []).join(' ')).join(' ');
@@ -26699,7 +26779,7 @@ window.QIMP = (function () {
     const R = ext === 'docx' ? await readDocx(f) : await readPdf(f);
     const D = detect(f, R);
     it.html = sinSello(R.assemble(D.bl));
-    const fid = fidelity(R.src.replace(/copia\s+(no\s+)?controlada/gi, ''), it.html + ' ' + D.removed.join(' ').replace(/\|/g, ' ') + ' ' + (R.covered || ''));
+    const fid = fidelity(R.src.replace(/copia\s+(no\s+)?controlada/gi, ''), it.html.replace(/<\/?(sup|sub)>/g, '') + ' ' + D.removed.join(' ').replace(/\|/g, ' ') + ' ' + (R.covered || ''));
     it.fid = fid.pct; it.miss = fid.miss; it.nwords = fid.total;
     it.page = R.page; it.warn = [...R.warn]; it.pages = R.pages || 0; it.scanned = !!R.scanned && !R.ocr;
     Object.assign(it, D.meta, { headHint: (R.headTxt || '') + ' ' + D.removed.join(' ') });
