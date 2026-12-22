@@ -25022,11 +25022,6 @@ body:has(.qimp) #qs-nv-g{display:none}
 body:has(.qimp) #qs-nv-sl{display:none!important}
 body:has(.gd-st) #qs-nv-sl{display:none!important}
 @media(max-width:700px){.gd-acts:has([onclick="QIMP.open()"]) .gd-btn.pri{grid-column:1/-1}}
-.qimp-mot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:12px 0 0;padding:12px 16px;border-radius:12px;background:#f3f5fb}
-.qimp-mot>div{flex:1 1 240px}.qimp-mot b{display:block;font-size:13.5px}.qimp-mot span{font-size:12.5px;opacity:.75;line-height:1.45}
-.qimp-mot.ok{background:#ecf7f0}
-.qimp-mot.bad{background:#fdf1e7}
-.qimp-mot[hidden]{display:none}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
@@ -26304,7 +26299,7 @@ window.QIMP = (function () {
     return { tables, figs };
   }
   // Renglones a partir de los fragmentos de texto, con negrita, cursiva y tamaño
-  function rows(items) {
+  function rows(items, font) {
     items = items.slice().sort((a, b) => a.y - b.y || a.x - b.x);
     const L = []; items.forEach(i => { const l = L[L.length - 1]; if (l && Math.abs(l.y - i.y) < Math.max(3, i.h * .45)) l.items.push(i); else L.push({ y: i.y, items: [i] }); });
     L.forEach(l => {
@@ -26312,59 +26307,99 @@ window.QIMP = (function () {
       l.seg = []; const runs = []; let cur = null, end = null;
       l.items.forEach(i => {
         const gap = end == null ? 0 : i.x - end, sp = end != null && gap > l.h * .18 && !/\s$/.test(runs.length ? runs[runs.length - 1].s : '') && !/^\s/.test(i.s) ? ' ' : '';
-        if (!cur || gap > l.h * 1.8) { cur = { x: i.x, s: i.s }; l.seg.push(cur); } else cur.s += sp + i.s;
-        const r = runs[runs.length - 1]; if (r && r.b === i.b && r.i === i.i) r.s += sp + i.s; else runs.push({ s: (r ? sp : '') + i.s, b: i.b, i: i.i });
+        if (!cur || gap > l.h * 1.8) { cur = { x: i.x, s: i.s, items: [i] }; l.seg.push(cur); } else { cur.s += sp + i.s; cur.items.push(i); }
+        const r = runs[runs.length - 1]; if (r && r.b === i.b && r.i === i.i && r.c === i.c && r.f === i.f && r.u === i.u) r.s += sp + i.s; else runs.push({ s: (r ? sp : '') + i.s, b: i.b, i: i.i, c: i.c, f: i.f, u: i.u });
         end = i.x + i.w;
       });
       l.t = l.seg.map(s => s.s).join(' ');
-      l.html = runs.map(r => { let t = E(r.s); if (r.i) t = '<em>' + t + '</em>'; if (r.b) t = '<strong>' + t + '</strong>'; return t; }).join('');
+      l.html = runs.map(r => { let t = E(r.s); if (r.i) t = '<em>' + t + '</em>'; if (r.b) t = '<strong>' + t + '</strong>'; return estilo(t, r, font); }).join('');
     });
     return L;
   }
   const BUL = /^\s*(<strong>|<em>)*\s*([•●▪◦‣\-–]|\d{1,2}[).]|[a-z][).])\s+/;
-  function cellHtml(c, base) {
-    const L = rows(c.items || []), out = []; let prev = null;
+  function cellHtml(c, base, font) {
+    const L = rows(c.items || [], font), out = []; let prev = null;
     L.forEach(l => {
-      const join = prev && !BUL.test(l.html) && l.y - prev.y < l.h * 1.7 && prev.end > c.x + c.w * .72;
+      const join = prev && !VIN.test(l.html) && l.y - prev.y < l.h * 1.7 && prev.end > c.x + c.w * .72;
       const lm = l.x - c.x, rm = c.x + c.w - l.end, al = lm > 7 && Math.abs(lm - rm) < 6 ? 'center' : lm > c.w * .35 && rm < 9 ? 'right' : 'left';
       if (join) out[out.length - 1].h += ' ' + l.html; else out.push({ h: l.html, al, sz: Math.round(l.h), y: l.y });
       prev = l;
     });
     return out.map(p => '<p style="margin:0;text-align:' + p.al + (Math.abs(p.sz - base) > 1 ? ';font-size:' + p.sz + 'pt' : '') + '">' + p.h + '</p>').join('');
   }
-  function tableHtml(t, base, width) {
-    const tw = Math.min(100, Math.round((t.w / width) * 100)), border = t.lw + 'pt solid ' + t.col;
+  function tableHtml(t, base, width, font) {
+    const tw = Math.min(100, Math.round((t.w / width) * 100)), border = t.none ? 'none' : t.lw + 'pt solid ' + t.col;
     const cg = '<colgroup>' + t.xs.slice(1).map((x, i) => '<col style="width:' + ((x - t.xs[i]) / t.w * 100).toFixed(2) + '%">').join('') + '</colgroup>';
     let h = '';
-    for (let r = 0; r < t.ys.length - 1; r++) h += '<tr>' + t.cells.filter(c => c.r === r).sort((a, b) => a.c - b.c).map(c => '<td' + (c.c2 > c.c ? ' colspan="' + (c.c2 - c.c + 1) + '"' : '') + (c.r2 > c.r ? ' rowspan="' + (c.r2 - c.r + 1) + '"' : '') + ' style="border:' + border + ';padding:2pt 4pt;vertical-align:' + (c.middle ? 'middle' : 'top') + (c.fill ? ';background-color:' + c.fill : '') + '">' + ((c.pics || '') + cellHtml(c, base) || '&nbsp;') + '</td>').join('') + '</tr>';
+    for (let r = 0; r < t.ys.length - 1; r++) h += '<tr>' + t.cells.filter(c => c.r === r).sort((a, b) => a.c - b.c).map(c => '<td' + (c.c2 > c.c ? ' colspan="' + (c.c2 - c.c + 1) + '"' : '') + (c.r2 > c.r ? ' rowspan="' + (c.r2 - c.r + 1) + '"' : '') + ' style="border:' + border + ';padding:2pt 4pt;vertical-align:' + (c.middle ? 'middle' : 'top') + (c.fill ? ';background-color:' + c.fill : '') + '">' + ((c.pics || '') + cellHtml(c, base, font) || '&nbsp;') + '</td>').join('') + '</tr>';
     return '<table style="border-collapse:collapse;width:' + (tw > 92 ? 100 : tw) + '%">' + cg + '<tbody>' + h + '</tbody></table>';
   }
+  // ════ Lectura fina: color, fuente, subrayado y columnas sin bordes ════
+  const FUENTE = n => /times|liberationserif|nimbusrom/i.test(n) ? 'Times New Roman' : /calibri|carlito/i.test(n) ? 'Calibri' : /courier|consol|liberationmono/i.test(n) ? 'Courier New' : /verdana|dejavusans/i.test(n) ? 'Verdana' : /georgia/i.test(n) ? 'Georgia' : /cambria|caladea/i.test(n) ? 'Cambria' : /tahoma/i.test(n) ? 'Tahoma' : /centurygothic/i.test(n) ? 'Century Gothic' : /arial|helvetica|liberationsans|nimbussan/i.test(n) ? 'Arial' : '';
+  // El color se toma de la página ya dibujada: fondo = tono dominante, tinta = lo que más se aleja de él
+  function colorTexto(x, it, k) {
+    const w = Math.round(it.w * k), h = Math.round(it.h * k); if (w < 2 || h < 2) return '';
+    const d = x.getImageData(Math.max(0, Math.round(it.x * k)), Math.max(0, Math.round((it.y - it.h * .8) * k)), Math.min(w, 600), h).data, G = {};
+    for (let i = 0; i < d.length; i += 4) { const q = (d[i] >> 5) << 6 | (d[i + 1] >> 5) << 3 | d[i + 2] >> 5; (G[q] = G[q] || [0, 0, 0, 0]); G[q][0]++; G[q][1] += d[i]; G[q][2] += d[i + 1]; G[q][3] += d[i + 2]; }
+    const bg = Object.values(G).sort((a, b) => b[0] - a[0])[0].slice(1).map((v, _, a) => v), n = Object.values(G).sort((a, b) => b[0] - a[0])[0][0], B = bg.map(v => v / n);
+    let max = 0; const P = []; for (let i = 0; i < d.length; i += 4) { const q = Math.abs(d[i] - B[0]) + Math.abs(d[i + 1] - B[1]) + Math.abs(d[i + 2] - B[2]); if (q > 90) { P.push([q, d[i], d[i + 1], d[i + 2]]); if (q > max) max = q; } }
+    const T = P.filter(p => p[0] > max * .8); if (!T.length) return '';
+    const c = [1, 2, 3].map(j => Math.round(T.reduce((a, p) => a + p[j], 0) / T.length));
+    if (Math.max(...c) < 90 && Math.max(...c) - Math.min(...c) < 40) return ''; // negro normal
+    return hex(c);
+  }
+  function subrayados(items, art) {
+    art.H = art.H.filter(l => {
+      if (l.w > 2 || art.V.some(v => (Math.abs(v.p - l.a) < 3 || Math.abs(v.p - l.b) < 3) && v.a <= l.p + 2 && v.b >= l.p - 2)) return true;
+      const on = items.filter(i => l.p > i.y - .5 && l.p < i.y + i.h * .3 && i.x + i.w / 2 > l.a && i.x + i.w / 2 < l.b); if (!on.length) return true;
+      if (l.a < Math.min(...on.map(i => i.x)) - 3 || l.b > Math.max(...on.map(i => i.x + i.w)) + 3) return true;
+      on.forEach(i => { i.u = true; }); return false;
+    });
+  }
+  const estilo = (t, r, font) => { const css = (r.c ? 'color:' + r.c + ';' : '') + (r.f && r.f !== font ? "font-family:'" + r.f + "';" : ''); if (r.u) t = '<u>' + t + '</u>'; return css ? '<span style="' + css + '">' + t + '</span>' : t; };
+  const VIN = /^((?:<[^>]+>)*)\s*([•●▪◦‣\-–]|\d{1,2}[).]|[a-z][).])((?:<\/[^>]+>)*)\s+/;
+  // Columnas alineadas sin líneas dibujadas → tabla sin bordes
+  function sinBordes(lines) {
+    const out = [], usados = new Set(), ok = l => l.seg.length >= 2 && !/^([•●▪◦‣\-–]|\d{1,2}[).]|[a-z][).])$/.test(l.seg[0].s.trim()) && l.seg.every(g => g.s.length < 70);
+    for (let i = 0; i < lines.length; i++) {
+      if (!ok(lines[i])) continue;
+      const cols = lines[i].seg.map(g => g.x), R = [lines[i]];
+      for (let j = i + 1; j < lines.length; j++) { const l = lines[j]; if (!ok(l) || l.y - R[R.length - 1].y > l.h * 2.6 || !l.seg.every(g => cols.some(c => Math.abs(c - g.x) < 5))) break; R.push(l); }
+      if (R.length < 3 && !(R.length === 2 && cols.length >= 3)) continue;
+      const fin = Math.max(...R.map(l => l.end)), xs = cols.map(c => c - 2).concat(fin + 4), ys = R.map(l => l.y - l.h).concat(R[R.length - 1].y + 3), cells = [];
+      R.forEach((l, r) => cols.forEach((c, k) => { const g = l.seg.find(g => Math.abs(g.x - c) < 5); cells.push({ r, c: k, r2: r, c2: k, x: xs[k], y: ys[r], w: xs[k + 1] - xs[k], h: ys[r + 1] - ys[r], fill: '', items: g ? g.items : [] }); }));
+      out.push({ x: xs[0], y: ys[0], w: xs[xs.length - 1] - xs[0], h: ys[ys.length - 1] - ys[0], xs, ys, cells, col: '', lw: 0, none: true });
+      R.forEach(l => usados.add(l)); i += R.length - 1;
+    }
+    return { tables: out, lines: lines.filter(l => !usados.has(l)) };
+  }
+  const FONTS_OK = ['Arial', 'Calibri', 'Times New Roman', 'Verdana', 'Georgia', 'Courier New'];
   async function readPdf(file) {
     const pdf = await openPdf(file), warn = new Set();
     if (pdf.numPages > 120) throw new Error('El PDF tiene más de 120 páginas. Divídelo.');
-    const pages = []; let size = 'letter', orient = 'portrait';
+    const pages = [], fuentes = {}; let size = 'letter', orient = 'portrait';
     for (let n = 1; n <= pdf.numPages; n++) {
       const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
       if (n === 1) { orient = vp.width > vp.height ? 'landscape' : 'portrait'; const l = Math.max(vp.width, vp.height); size = l > 940 ? 'legal' : l > 815 ? 'a4' : 'letter'; }
       let art = { H: [], V: [], F: [], X: [], I: [] }; try { art = await pageArt(pg, vp); } catch (e) { warn.add('No se pudo leer el dibujo de alguna página: revisa sus tablas.'); }
       const font = k => { try { return pg.commonObjs.get(k).name || ''; } catch (e) { return ''; } };
-      let items = tc.items.filter(i => i.str && i.str.trim()).map(i => { const fn = font(i.fontName) + ' ' + ((tc.styles[i.fontName] || {}).fontFamily || ''); return { s: i.str.replace(/[\uF000-\uF0FF]/g, '•'), x: i.transform[4], y: vp.height - i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || i.height || 10, rot: Math.abs(i.transform[1]) > .01, b: /bold|black|heavy/i.test(fn), i: /italic|oblique/i.test(fn) }; });
+      let items = tc.items.filter(i => i.str && i.str.trim()).map(i => { const fn = font(i.fontName) + ' ' + ((tc.styles[i.fontName] || {}).fontFamily || ''); return { s: i.str.replace(/[\uF000-\uF0FF]/g, '•'), x: i.transform[4], y: vp.height - i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || i.height || 10, rot: Math.abs(i.transform[1]) > .01, f: FUENTE(fn), b: /bold|black|heavy/i.test(fn), i: /italic|oblique/i.test(fn) }; });
       const sello = selloPdf(items, art); items = sello.items;
+      let hoja = null; const k = 2;
+      try { const v2 = pg.getViewport({ scale: k }), cv = canvas(v2.width, v2.height), x = cv.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v2 }).promise; sello.tapar(x, k); hoja = cv; items.forEach(i => { if (!i.rot) i.c = colorTexto(x, i, k); }); } catch (e) { console.warn(e); }
+      items.forEach(i => { if (i.f) fuentes[i.f] = (fuentes[i.f] || 0) + i.s.length; });
+      subrayados(items, art);
       const { tables, figs } = layout(art, vp.width, vp.height);
       // una caja que solo contenía el sello no deja tabla vacía
       for (let i = tables.length - 1; i >= 0; i--) { const t = tables[i]; if (sello.boxes.some(b => touch(t, b, 2)) && t.h < 70 && t.cells.every(c => !(c.imgs || []).length && !items.some(q => q.x > c.x && q.x < c.x + c.w && q.y > c.y && q.y < c.y + c.h))) tables.splice(i, 1); }
       const inside = (i, o) => { const cx = i.x + i.w / 2, cy = i.y - i.h * .3; return cx > o.x && cx < o.x + o.w && cy > o.y && cy < o.y + o.h; };
       // Recortes (diagramas y fotos) tal como se ven en la página
       const pics = figs.concat(tables.flatMap(t => t.cells.flatMap(c => c.imgs || [])));
-      if (pics.length) try {
-        const k = 2, v2 = pg.getViewport({ scale: k }), cv = canvas(v2.width, v2.height), x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
-        await pg.render({ canvasContext: x, viewport: v2 }).promise; sello.tapar(x, k);
-        pics.forEach(b => { const o = canvas(b.w * k, b.h * k); o.getContext('2d').drawImage(cv, b.x * k, b.y * k, b.w * k, b.h * k, 0, 0, o.width, o.height); b.src = o.toDataURL(b.photo ? 'image/jpeg' : 'image/png', .9); });
-      } catch (e) { warn.add('Alguna imagen del PDF no se pudo extraer: usa «Copia exacta».'); }
+      if (pics.length) { if (hoja) pics.forEach(b => { const o = canvas(b.w * k, b.h * k); o.getContext('2d').drawImage(hoja, b.x * k, b.y * k, b.w * k, b.h * k, 0, 0, o.width, o.height); b.src = o.toDataURL(b.photo ? 'image/jpeg' : 'image/png', .9); }); else warn.add('Alguna imagen del PDF no se pudo extraer: usa «Copia exacta».'); }
       tables.forEach(t => t.cells.forEach(c => { c.items = items.filter(i => inside(i, c)); c.pics = (c.imgs || []).filter(m => m.src).map(m => '<p style="margin:0;text-align:center"><img src="' + m.src + '" width="' + Math.round(Math.min(m.w, c.w - 8) * 1.33) + '" style="max-width:100%;height:auto" alt=""></p>').join(''); if (c.items.length) { const top = Math.min(...c.items.map(i => i.y - i.h)) - c.y, bot = c.y + c.h - Math.max(...c.items.map(i => i.y)); c.middle = top > 4 && Math.abs(top - bot) < 5; } }));
       const used = new Set(tables.flatMap(t => t.cells.flatMap(c => c.items)));
       figs.filter(f => !f.photo).forEach(f => items.filter(i => inside(i, f)).forEach(i => { used.add(i); (f.text = f.text || []).push(i.s); }));
-      const lines = rows(items.filter(i => !used.has(i))); lines.forEach(l => l.H = vp.height);
+      const sb = sinBordes(rows(items.filter(i => !used.has(i)))), lines = sb.lines; lines.forEach(l => l.H = vp.height); tables.push(...sb.tables);
       const blocks = lines.concat(
         tables.map(t => { const rw = []; for (let r = 0; r < t.ys.length - 1; r++) rw.push(t.cells.filter(c => c.r === r).sort((a, b) => a.c - b.c).map(c => rows(c.items).map(l => l.t).join(' '))); return { y: t.y, table: t, rows: rw, t: rw.map(r => r.join(' ')).join(' '), H: vp.height, seg: [], items: [], h: 0, x: t.x }; }),
         figs.filter(f => f.src && !(f.y + f.h < vp.height * .14 && f.h < vp.height * .1) && f.y < vp.height * .92).map(f => ({ y: f.y, fig: f, t: '', H: vp.height, seg: [], items: [], h: 0, x: f.x }))
@@ -26405,22 +26440,25 @@ window.QIMP = (function () {
     const hs = {}; body.filter(l => !l.table && !l.fig).forEach(l => { const k = Math.round(l.h); hs[k] = (hs[k] || 0) + l.t.length; });
     body.filter(l => l.table).forEach(l => l.table.cells.forEach(c => (c.items || []).forEach(i => { const k = Math.round(i.h); hs[k] = (hs[k] || 0) + i.s.length * .5; })));
     const base = +((Object.entries(hs).sort((a, b) => b[1] - a[1])[0] || [10])[0]);
+    const font = (Object.entries(fuentes).sort((a, b) => b[1] - a[1])[0] || ['Arial'])[0], hoja0 = FONTS_OK.includes(font) ? font : 'Arial';
+    const pinta = items => rows(items, hoja0).map(q => q.html).join(' ');
     const bl = []; let para = null;
-    const flush = () => { if (para) { const al = para.al !== 'left' ? ' style="text-align:' + para.al + '"' : ''; bl.push({ t: para.li ? 'li' : 'html', h: para.li ? '' : '<p' + al + '>' + para.h + '</p>', lvl: 0, ord: para.ord, inner: para.h, css: '', type: '', n: para.n || 1, plain: para.h.replace(/<[^>]+>/g, '') }); para = null; } };
+    const flush = () => { if (para) { const just = para.lineas > 1 && para.llenas === para.lineas - 1 && para.al === 'left', css = (just ? 'text-align:justify;' : para.al !== 'left' ? 'text-align:' + para.al + ';' : '') + (!para.li && para.al === 'left' && para.x - xl > 14 ? 'margin-left:' + Math.round(para.x - xl) + 'pt;' : ''); const al = css ? ' style="' + css + '"' : ''; bl.push({ t: para.li ? 'li' : 'html', h: para.li ? '' : '<p' + al + '>' + para.h + '</p>', lvl: 0, ord: para.ord, inner: para.h, css: '', type: '', n: para.n || 1, plain: para.h.replace(/<[^>]+>/g, '') }); para = null; } };
     for (let i = 0; i < body.length; i++) {
       const l = body[i], prev = body[i - 1];
-      if (l.table) { flush(); bl.push({ t: 'tbl', h: tableHtml(l.table, base, width), rows: l.rows }); continue; }
+      if (l.table) { flush(); bl.push({ t: 'tbl', h: tableHtml(l.table, base, width, hoja0), rows: l.rows }); continue; }
       if (l.fig) { flush(); const f = l.fig, c = f.x + f.w / 2; bl.push({ t: 'html', h: '<p style="text-align:' + (Math.abs(c - mid) < width * .1 ? 'center' : c > mid ? 'right' : 'left') + '"><img src="' + f.src + '" width="' + Math.round(f.w * 1.33) + '" style="max-width:100%;height:auto" alt="' + E((f.text || []).join(' ').slice(0, 900)) + '"></p>' }); continue; }
       const al = Math.abs((l.x + l.end) / 2 - mid) < 8 && l.x > xl + 25 ? 'center' : l.end > xr - 6 && l.x > xl + width * .45 ? 'right' : 'left';
-      const t = l.html, bold = l.items.every(x => x.b);
+      const t = pinta(l.items), bold = l.items.every(x => x.b);
       const isHead = l.t.length < 110 && (l.h >= base * 1.18 || (bold && l.t.length < 80) || /^control de cambios$/i.test(plain(l.t)) || /^\d+(\.\d+)*\.?\s+[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{3,}$/.test(l.t));
       const bm = l.t.match(/^\s*([•●▪◦‣\-–])\s+(.*)$/), om = l.t.match(/^\s*(\d{1,2}|[a-z])[).]\s+(.*)$/);
-      if (isHead) { flush(); const lv = l.h >= base * 1.4 ? 2 : /^\d+\.\d+\.\d+/.test(l.t) ? 4 : /^\d+\.\d+/.test(l.t) ? 3 : 2; bl.push({ t: 'html', h: '<h' + lv + ' style="text-align:' + al + ';text-transform:none">' + E(l.t) + '</h' + lv + '>' }); continue; }
-      if (bm || om) { flush(); para = { li: true, ord: !!om, n: om ? parseInt(om[1], 10) || 1 : 1, h: E((bm || om)[2]), x: l.x, al: 'left' }; continue; }
+      if (isHead) { flush(); const lv = l.h >= base * 1.4 ? 2 : /^\d+\.\d+\.\d+/.test(l.t) ? 4 : /^\d+\.\d+/.test(l.t) ? 3 : 2; bl.push({ t: 'html', h: '<h' + lv + ' style="text-align:' + al + ';text-transform:none">' + pinta(l.items) + '</h' + lv + '>' }); continue; }
+      if (bm || om) { flush(); para = { li: true, ord: !!om, n: om ? parseInt(om[1], 10) || 1 : 1, h: t.replace(VIN, '$1$3'), x: l.x, al: 'left' }; continue; }
       const cont = para && prev && !prev.table && !prev.fig && prev.p === l.p && l.y - prev.y < l.h * 1.75 && !(para.li && l.x < para.x + 2) && (para.li || prev.end > xl + width * .75);
       const across = para && prev && prev.p !== l.p && !/[.:;!?]\s*$/.test(prev.t) && /^[a-záéíóúñ(]/.test(l.t);
+      if (cont || across) { para.lineas = (para.lineas || 1) + 1; if (prev.end > xr - 4) para.llenas = (para.llenas || 0) + 1; }
       if (cont || across) para.h = /[a-záéíóúñ]-$/.test(para.h) && /^[a-záéíóúñ]/.test(t) ? para.h.slice(0, -1) + t : para.h + ' ' + t;
-      else { flush(); para = { h: t, x: l.x, al }; }
+      else { flush(); para = { h: t, x: l.x, al, lineas: 1, llenas: 0 }; }
     }
     flush();
     const assemble = L => { let h = '', open = ''; L.forEach(b => { if (b.t === 'li') { const tag = b.ord ? 'ol' : 'ul'; if (open !== tag) { if (open) h += '</' + open + '>'; h += '<' + tag + (b.ord && b.n > 1 ? ' start="' + b.n + '"' : '') + '>'; open = tag; } h += '<li>' + b.inner + '</li>'; } else { if (open) h += '</' + open + '>'; open = ''; h += b.h; } }); return h + (open ? '</' + open + '>' : ''); };
@@ -26428,7 +26466,7 @@ window.QIMP = (function () {
     const src = body.filter(l => !l.fig).map(l => l.table ? l.table.cells.map(c => rows(c.items || []).map(q => q.t).join('\n')).join('\n') : l.t).join('\n').replace(/([a-záéíóúñ])-\n([a-záéíóúñ])/g, '$1$2').replace(/^\s*([•●▪◦‣\-–]|\d{1,2}[).]|[a-z][).])\s+/gm, '');
     const covered = body.filter(l => l.fig).map(l => (l.fig.text || []).join(' ')).join(' ');
     const first = pages[0] ? pages[0].blocks.filter(l => !l.fig).slice(0, 8).map(l => l.rows ? l.rows.map(r => r.join(' | ')).join('\n') : l.seg.map(s => s.s).join(' | ')).join('\n') : '';
-    return { blocks: bl, assemble, headTxt: headTxt || first, src, covered, page: { size, orient, margin: 'normal', fs: Math.max(9, Math.min(12, Math.round(base))), font: 'Arial' }, warn, scanned, pages: pdf.numPages };
+    return { blocks: bl, assemble, headTxt: headTxt || first, src, covered, page: { size, orient, margin: 'normal', fs: Math.max(9, Math.min(12, Math.round(base))), font: hoja0 }, warn, scanned, pages: pdf.numPages };
   }
   // Busca el primer renglón totalmente en blanco a partir de una altura
   function blankRow(x, W, from, to, dir, need) {
@@ -26584,85 +26622,11 @@ window.QIMP = (function () {
     classify(it);
   }
 
-  // ════ Motor LibreOffice (ventana aparte) ════
-  const motor = { on: false, ready: false, failed: false, msg: '', pct: 0, seen: 0, since: 0, jobs: new Map(), ch: null, frame: null, id: '-' + Math.random().toString(36).slice(2, 9) };
-  const hidden = () => 'credentialless' in HTMLIFrameElement.prototype && !!window.BroadcastChannel;   // Chrome y Edge actuales
-  const loading = () => !motor.ready && !motor.failed && !!motor.since;
-  function motorChannel() {
-    if (motor.ch || !('BroadcastChannel' in window)) return;
-    motor.ch = new BroadcastChannel('qualisig-motor' + motor.id);
-    motor.ch.onmessage = e => {
-      const m = e.data;
-      if (m.t === 'estado') {
-        const changed = !motor.on || motor.ready !== m.ready || motor.msg !== m.msg;
-        motor.on = true; motor.seen = Date.now(); motor.msg = m.msg; motor.pct = m.pct;
-        const now = m.ready && !motor.ready; motor.ready = m.ready;
-        if (now) { motor.failed = false; upgrade(); }
-        else if (m.failed && !motor.failed) fail(m.msg);
-        if (changed) paintMotor();
-      } else if (m.t === 'pdf' || m.t === 'fallo') {
-        const j = motor.jobs.get(m.id); if (!j) return; motor.jobs.delete(m.id);
-        m.t === 'pdf' ? j.ok(m.buf) : j.no(new Error(m.msg));
-      }
-    };
-    setInterval(() => {
-      if (motor.on && Date.now() - motor.seen > (motor.jobs.size ? 90000 : 15000)) { motor.on = motor.ready = false; motor.jobs.forEach(j => j.no(new Error('El motor se detuvo.'))); motor.jobs.clear(); fail('El motor se detuvo.'); }
-      else if (loading() && !motor.on && Date.now() - motor.since > 45000) fail('El motor no respondió.');
-    }, 2000);
-  }
-  function fail(msg) { if (S) S.items.forEach(x => { x.want = false; }); motor.failed = true; motor.msg = msg; motor.since = 0; paint(); paintMotor(); }
-  // Se enciende solo al abrir «Importar»; queda vivo para las siguientes veces
-  function motorStart(userClick) {
-    motorChannel(); if (!motor.ch || motor.ready) return;
-    if (!userClick && loading()) return;
-    motor.failed = false; motor.on = false; motor.since = Date.now();
-    if (hidden()) {
-      if (motor.frame) motor.frame.remove();
-      const f = motor.frame = document.createElement('iframe'); f.src = 'motor.html?c=' + motor.id; f.title = 'Motor de documentos'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
-      f.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;bottom:0;border:0;opacity:0;pointer-events:none';
-      document.body.appendChild(f);
-    } else if (userClick) {   // otros navegadores solo lo permiten en una ventana aparte
-      if (!window.open('motor.html?c=' + motor.id, 'qualisig-motor', 'width=520,height=300')) { A().toast('Permite las ventanas emergentes de Qualisig para abrir el motor.', 'error'); motor.since = 0; }
-    } else motor.since = 0;
-  }
-  function motorPdf(file) {
-    return file.arrayBuffer().then(buf => new Promise((ok, no) => {
-      const id = Math.random().toString(36).slice(2);
-      motor.jobs.set(id, { ok: b => ok(new File([b], file.name.replace(/\.docx$/i, '.pdf'), { type: 'application/pdf' })), no });
-      motor.ch.postMessage({ t: 'conv', id, name: file.name, buf });
-    }));
-  }
   // Páginas en imagen del documento; se calculan una sola vez
   async function pages(it, step) {
     if (it.img) return it.img;
-    let pdf = it.file;
-    if (it.ext === 'docx') { if (!motor.ready) throw new Error('Abre el motor LibreOffice para la copia exacta.'); pdf = await motorPdf(it.file); }
-    return (it.img = await imagesPdf(pdf, step));
+    return (it.img = await imagesPdf(it.file, step));
   }
-  async function exact(it) {
-    it.step = 'Copiando con LibreOffice…'; paint();
-    try { await pages(it); it.mode = 'img'; it.warn = ['Copia en imagen hecha con LibreOffice: tablas, imágenes, diagramas y gráficos quedan como al imprimir. El texto no se edita; si necesitas editarlo, cambia a «Texto editable».']; }
-    catch (e) { it.mode = 'txt'; it.warn.unshift('No se pudo hacer la copia exacta (' + (e.message || e) + '). Quedó como texto editable.'); }
-  }
-  // Los Word que ya estaban en la lista pasan a copia exacta cuando el motor queda listo
-  function upgrade() {
-    if (!S) return;
-    S.items.filter(it => it.ext === 'docx' && it.state === 'ready' && it.want).forEach(it => {
-      it.want = false; it.state = 'reading'; S.queue = S.queue.then(async () => { if (!S || !S.items.includes(it)) return; await exact(it); it.state = 'ready'; paint(); });
-    });
-    paint();
-  }
-  function paintMotor() {
-    const box = S && S.ov.querySelector('.qimp-mot'); if (!box) return;
-    const st = motor.ready ? 'ok' : motor.failed ? 'bad' : loading() ? 'go' : 'off';
-    box.className = 'qimp-mot ' + st; box.hidden = !motor.since && !motor.ready && !motor.failed;
-    const T = { ok: ['Copia exacta activada', 'Los Word entran idénticos a como se imprimen.'],
-      go: ['Preparando la copia exacta de Word', (motor.on ? motor.msg + ' ' + Math.round(motor.pct) + ' %. ' : '') + 'Puedes ir soltando tus documentos. La primera vez tarda más porque descarga 77 MB.'],
-      bad: ['No se pudo encender la copia exacta', motor.msg + ' Los Word entran como texto editable.'],
-      off: ['Copia exacta de Word', 'En este navegador el motor se abre en una ventana aparte. Con Chrome o Edge se enciende solo.'] }[st];
-    box.innerHTML = '<div><b>' + T[0] + '</b><span>' + E(T[1]) + '</span></div>' + (st === 'bad' || st === 'off' ? '<button type="button" class="gd-btn sm" data-a="motor">' + (st === 'bad' ? 'Reintentar' : 'Abrir motor') + '</button>' : '');
-  }
-
   // ════ Validación de la fila ════
   function problems(it) {
     const P = [], c = A().CFG(it.inst) || {};
@@ -26685,7 +26649,6 @@ window.QIMP = (function () {
   }
   const status = it => {
     if (it.state !== 'ready') return it.state;
-    if (it.ext === 'docx' && it.want && loading()) return 'motor';
     const p = problems(it); if (p.length) return 'fix';
     if (duplicate(it) && !it.force) return 'dup';
     if (it.fid < 100 && it.mode === 'txt' && !it.accept) return 'check';
@@ -26732,13 +26695,13 @@ window.QIMP = (function () {
   // ════ Interfaz ════
   const IC = p => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   const UP = IC('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'), XX = IC('<path d="M18 6 6 18M6 6l12 12"/>');
-  const LBL = { motor: 'Esperando copia exacta', wait: 'En cola', reading: 'Leyendo', ok: 'Listo', fix: 'Faltan datos', dup: 'Duplicado', check: 'Revisar', saving: 'Guardando', done: 'Importado', error: 'No se pudo' };
+  const LBL = { wait: 'En cola', reading: 'Leyendo', ok: 'Listo', fix: 'Faltan datos', dup: 'Duplicado', check: 'Revisar', saving: 'Guardando', done: 'Importado', error: 'No se pudo' };
   const canImport = () => { const G = A(); return !!(G && (G.isAdmin() || G.allow('doc.crear'))); };
   function open() {
     if (!canImport()) return A().toast('No tienes permiso para crear documentos.', 'error');
     if (S && S.ov.isConnected) return;
     const ov = document.createElement('div'); ov.className = 'qimp'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Importar documentos');
-    ov.innerHTML = '<div class="qimp-box"><header><div><h2>Importar documentos</h2><p>Word (.docx) o PDF. Nada se guarda hasta que lo confirmes.</p></div><button type="button" class="qimp-x" data-a="close" aria-label="Cerrar">' + XX + '</button></header><div class="qimp-bd"><div class="qimp-drop" tabindex="0" role="button">' + UP + '<b>Arrastra aquí tus documentos</b><span>o haz clic para elegirlos · hasta ' + MAXN + ' a la vez</span></div><div class="qimp-mot"></div><div class="qimp-cfg"></div><ul class="qimp-list"></ul></div><footer></footer><input type="file" multiple accept=".docx,.pdf,.doc" hidden></div>';
+    ov.innerHTML = '<div class="qimp-box"><header><div><h2>Importar documentos</h2><p>Word (.docx) o PDF. Nada se guarda hasta que lo confirmes.</p></div><button type="button" class="qimp-x" data-a="close" aria-label="Cerrar">' + XX + '</button></header><div class="qimp-bd"><div class="qimp-drop" tabindex="0" role="button">' + UP + '<b>Arrastra aquí tus documentos</b><span>o haz clic para elegirlos · hasta ' + MAXN + ' a la vez</span></div><div class="qimp-cfg"></div><ul class="qimp-list"></ul></div><footer></footer><input type="file" multiple accept=".docx,.pdf,.doc" hidden></div>';
     document.body.appendChild(ov);
     S = { ov, items: [], estado: A().isAdmin() ? 'publicado' : 'elaboracion', keep: true, el: A().uid(), rev: '', apr: '', defInst: '', open: null, busy: false, queue: Promise.resolve() };
     const input = ov.querySelector('input[type=file]'), drop = ov.querySelector('.qimp-drop');
@@ -26748,7 +26711,7 @@ window.QIMP = (function () {
     ov.ondrop = e => { e.preventDefault(); ov.classList.remove('drag'); add(e.dataTransfer.files); };
     ov.addEventListener('click', onClick); ov.addEventListener('change', onChange);
     document.addEventListener('keydown', esc, true);
-    paint(); paintMotor();
+    paint();
   }
   function esc(e) { if (e.key === 'Escape' && S && S.ov.isConnected) { e.stopPropagation(); const pv = document.querySelector('.qimp-pv'); if (pv) pv.remove(); else close(); } }
   function close(force) {
@@ -26791,7 +26754,6 @@ window.QIMP = (function () {
       (p && p.subs ? fld('subId', 'Subproceso', sel('subId', sorted(p.subs), it.subId)) : '') +
       fld('version', 'Versión', inp('version', it.version, 'number')) +
       fld('vig', 'Fecha de vigencia', inp('vig', it.vig, 'date'), pr.some(x => /vigencia/.test(x))) +
-      (it.ext === 'docx' ? fld('mode', 'Cómo importar el Word', '<select data-f="mode">' + opts([['txt', 'Texto editable'], ['img', 'Copia exacta (imagen)']], it.want ? 'img' : it.mode) + '</select>') : '') +
       (it.ext === 'pdf' ? fld('mode', 'Cómo importar el PDF', '<select data-f="mode">' + opts(it.scanned ? [['img', 'Copia exacta (escaneado)']] : [['txt', 'Texto editable'], ['img', 'Copia exacta (imagen)']], it.mode) + '</select>') : '') +
       '</div>';
     if (S.estado === 'publicado') { const f = it.firm || {}; h += '<p class="qimp-sg">' + [['el', 'Elaboró'], ['rev', 'Revisó'], ['apr', 'Aprobó']].map(([k, l]) => '<span>' + l + ': <b>' + E((f[k] || {}).texto || 'no aparece en el archivo') + '</b></span>').join('') + '</p>'; }
@@ -26815,7 +26777,7 @@ window.QIMP = (function () {
     if (fk) { const n = list.querySelector('li.open [data-f="' + fk + '"]'); if (n) n.focus(); }
     ov.querySelector('.qimp-bd').scrollTop = sc;
     const c = {}; S.items.forEach(it => { const s = status(it); c[s] = (c[s] || 0) + 1; });
-    const pend = (c.fix || 0) + (c.dup || 0) + (c.check || 0), ok = c.ok || 0, reading = (c.wait || 0) + (c.reading || 0) + (c.motor || 0);
+    const pend = (c.fix || 0) + (c.dup || 0) + (c.check || 0), ok = c.ok || 0, reading = (c.wait || 0) + (c.reading || 0);
     ov.querySelector('footer').innerHTML = S.items.length ? '<span class="sum" aria-live="polite">' + [ok + (ok === 1 ? ' listo' : ' listos'), pend ? pend + ' por revisar' : '', c.error ? c.error + ' con error' : '', c.done ? c.done + ' importado' + (c.done > 1 ? 's' : '') : '', reading ? 'preparando ' + reading : ''].filter(Boolean).join(' · ') + '</span><button type="button" class="gd-btn" data-a="close">' + (c.done && !ok && !pend ? 'Terminar' : 'Cerrar') + '</button>' + (!ok && !S.busy && !pend && !reading ? '' : '<button type="button" class="gd-btn pri" data-a="go"' + (!ok || S.busy || reading ? ' disabled' : '') + '>' + (S.busy ? 'Importando…' : 'Importar ' + ok) + '</button>') : '';
   }
   function preview(it) {
@@ -26842,7 +26804,6 @@ window.QIMP = (function () {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, li = b.closest('li[data-k]'), it = li && S.items.find(x => x.k === li.dataset.k);
     if (a === 'close') return close();
-    if (a === 'motor') { motorStart(true); paint(); return paintMotor(); }
     if (a === 'go') return run();
     if (a === 'toggle') { S.open = S.open === it.k ? null : it.k; return paint(); }
     if (a === 'rm') { S.items = S.items.filter(x => x !== it); return paint(); }
@@ -26857,13 +26818,6 @@ window.QIMP = (function () {
     const it = S.items.find(x => x.k === li.dataset.k), k = t.dataset.f;
     it[k] = t.type === 'checkbox' ? t.checked : k === 'version' ? Math.max(1, parseInt(t.value, 10) || 1) : k === 'codigo' ? t.value.trim().toUpperCase() : t.value;
     if (k === 'inst' || k === 'codigo') classify(it);
-    if (k === 'mode') {
-      it.want = false;
-      if (it.ext === 'docx' && t.value === 'img' && !it.img) {
-        if (motor.ready) { it.state = 'reading'; S.queue = S.queue.then(async () => { await exact(it); it.state = 'ready'; paint(); }); }
-        else { it.mode = 'txt'; it.want = true; motorStart(true); paintMotor(); }
-      }
-    }
     // Se repinta después para no romper el foco al pasar de un campo a otro
     setTimeout(paint, 0);
   }
