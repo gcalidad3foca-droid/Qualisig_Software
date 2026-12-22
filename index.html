@@ -20059,8 +20059,7 @@ window.GDL = (function(){
         [MAIN[0], MAIN[1], MAIN[2], () => DOCS.open(i, id, v)],
         ['fa-id-card', 'Ver ficha', 'Datos, responsables y cambios, sin abrir el documento', () => DOCS.ficha(i, id)]]],
       ['Descargar', [
-        ['fa-file-pdf', 'PDF · copia ' + (dflt === 'c' ? 'controlada' : 'no controlada'), 'Recomendada para este estado', () => GDS.quick(i, id, v, dflt)],
-        ['fa-file-pdf', 'PDF · copia ' + (dflt === 'c' ? 'no controlada' : 'controlada'), dflt === 'c' ? 'Con marca de agua de copia no controlada' : 'Sin marca de borrador', () => GDS.quick(i, id, v, dflt === 'c' ? 'nc' : 'c')]]],
+        ['fa-file-pdf', 'Descargar PDF', 'Con encabezado y firmas', () => GDS.quick(i, id, v, dflt)]]],
       ['Compartir', [
         ['fa-copy', 'Copiar código', codigo, () => DOCS.copyCode(codigo)],
         ['fa-link', 'Copiar enlace', 'Abre este documento directamente', () => DOCS.copyLink(i, id)]]]
@@ -20647,7 +20646,6 @@ window.DOCS = (function(){
         opt('tipo', 'Un tipo', cnt('tipo'), '<select class="gd-sel" data-s="tipo">' + T.map(x => '<option' + (x === tipo ? ' selected' : '') + '>' + E(x) + '</option>').join('') + '</select>') + opt('act', 'Todos los activos', cnt('act')) + '</div>' +
         (kind !== 'act' ? '<label class="pd-ck"><input type="checkbox" id="pd-sa"' + (soloAct ? ' checked' : '') + '> Incluir solo documentos activos</label>' : '') + '</section>' +
         '<section class="pd-g"><div class="pd-r"><span>Formato</span>' + sg('fmt', [['pdf', 'PDF'], ['docx', 'Word (.docx)']], fmt) + '</div>' +
-        (fmt === 'pdf' ? '<div class="pd-r"><span>Copia</span>' + sg('copy', [['auto', 'Según estado'], ['c', 'Controlada'], ['nc', 'No controlada']], copy) + '</div>' : '') +
         '<div class="pd-r"><span>Entrega</span>' + sg('mode', [['zip', 'Un solo ZIP'], ['sep', 'Archivos separados']], mode) + '</div></section>' +
         (n > 60 ? '<div class="gd-note warn" style="margin:0 0 12px">Máximo 60 documentos por descarga. Reduce la selección.</div>' : '') +
         '<footer><span class="sum"><b>' + n + '</b> ' + (n === 1 ? 'documento' : 'documentos') + ' · ' + LB + ' · ' + (mode === 'zip' ? 'ZIP' : 'separados') + '</span><button class="gd-btn" data-x="n">Cancelar</button><button class="gd-btn pri" data-x="y"' + (!n || n > 60 ? ' disabled' : '') + '>Descargar</button></footer></div>';
@@ -22422,10 +22420,10 @@ window.GDS = (function(){
 
   // ── Exportación ────────────────────────────────
   const COPY = { nc: ['COPIA NO CONTROLADA', '#FFE9C9', '#9A4B00', '#F0B05A'], c: ['COPIA CONTROLADA', '#DDF3E4', '#14663F', '#8FD0A8'] };
-  const badge = k => { const c = COPY[k]; return '<div style="display:block;width:100%;box-sizing:border-box;margin:0 0 6px;padding:4px 0;text-align:center;background:' + c[1] + ';color:' + c[2] + ';border:1px solid ' + c[3] + ';border-radius:4px;font:bold 10.5pt Arial,sans-serif;letter-spacing:.08em">' + c[0] + '</div>'; };
+  const badge = () => '';
   function exportMenu(btn, kind){
     const dflt = st.d.estado === 'publicado' ? 'c' : 'nc', fn = kind === 'pdf' ? pdf : word;
-    menu(btn, [['fa-stamp', COPY.nc[0].charAt(0) + COPY.nc[0].slice(1).toLowerCase() + (dflt === 'nc' ? '  ·  sugerida' : ''), () => fn('nc')], ['fa-stamp', COPY.c[0].charAt(0) + COPY.c[0].slice(1).toLowerCase() + (dflt === 'c' ? '  ·  sugerida' : ''), () => fn('c')]].concat(kind === 'pdf' ? [['fa-print', 'Imprimir (diálogo del navegador)', () => pdfPrint(dflt)]] : []));
+    menu(btn, [[kind === 'pdf' ? 'fa-file-pdf' : 'fa-file-word', 'Descargar ' + (kind === 'pdf' ? 'PDF' : 'Word'), () => fn(dflt)]].concat(kind === 'pdf' ? [['fa-print', 'Imprimir (diálogo del navegador)', () => pdfPrint(dflt)]] : []));
   }
   function liveImgs(){ return st.ed ? [...st.ed.getBody().querySelectorAll('img')] : [...document.querySelectorAll('.gd-sheet .vw img')]; }
   function parts(){
@@ -22868,12 +22866,10 @@ window.GDS = (function(){
     }
     // contenido
     const base = { font: pg.font, sz: pg.fs * 2 };
-    const cb = mk(), ch = mk(), cf = mk(), cbd = COPY[k];
+    const cb = mk(), ch = mk(), cf = mk();
     const bodyXml = blocks(bodyEl, base, cb, { maxW: contentPx });
-    const bd = '<w:pBdr>' + ['top','left','bottom','right'].map(x => '<w:' + x + ' w:val="single" w:sz="6" w:space="2" w:color="' + cbd[3].slice(1) + '"/>').join('') + '</w:pBdr>';
-    const badgeXml = '<w:p><w:pPr>' + bd + '<w:shd w:val="clear" w:color="auto" w:fill="' + cbd[1].slice(1) + '"/><w:spacing w:before="0" w:after="80"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:b/><w:color w:val="' + cbd[2].slice(1) + '"/><w:spacing w:val="20"/><w:sz w:val="21"/></w:rPr><w:t>' + cbd[0] + '</w:t></w:r></w:p>';
     const small = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="100" w:lineRule="exact"/></w:pPr></w:p>';
-    const hdrXml = badgeXml + blocks(headEl, { font: 'Arial', sz: 18 }, ch, { maxW: 105 }) + small;
+    const hdrXml = blocks(headEl, { font: 'Arial', sz: 18 }, ch, { maxW: 105 }) + small;
     const pgNum = '<w:p><w:pPr><w:spacing w:before="40" w:after="0"/><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:color w:val="68758E"/><w:sz w:val="15"/></w:rPr><w:t xml:space="preserve">Página </w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:sz w:val="15"/><w:color w:val="68758E"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:color w:val="68758E"/><w:sz w:val="15"/></w:rPr><w:t xml:space="preserve"> de </w:t></w:r><w:fldSimple w:instr="NUMPAGES"><w:r><w:rPr><w:sz w:val="15"/><w:color w:val="68758E"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p>';
     const ftrXml = blocks(footEl, { font: 'Arial', sz: 15 }, cf, { maxW: 100 }) + pgNum;
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
@@ -26527,8 +26523,8 @@ window.QIMP = (function () {
     it.hash = await hashFile(f); it.ext = ext; it.img = null;
     const R = ext === 'docx' ? await readDocx(f) : await readPdf(f);
     const D = detect(f, R);
-    it.html = R.assemble(D.bl);
-    const fid = fidelity(R.src, it.html + ' ' + D.removed.join(' ').replace(/\|/g, ' ') + ' ' + (R.covered || ''));
+    it.html = sinSello(R.assemble(D.bl));
+    const fid = fidelity(R.src.replace(/copia\s+(no\s+)?controlada/gi, ''), it.html + ' ' + D.removed.join(' ').replace(/\|/g, ' ') + ' ' + (R.covered || ''));
     it.fid = fid.pct; it.miss = fid.miss; it.nwords = fid.total;
     it.page = R.page; it.warn = [...R.warn]; it.pages = R.pages || 0; it.scanned = !!R.scanned;
     Object.assign(it, D.meta, { headHint: (R.headTxt || '') + ' ' + D.removed.join(' ') });
@@ -26824,9 +26820,15 @@ window.QIMP = (function () {
     // Se repinta después para no romper el foco al pasar de un campo a otro
     setTimeout(paint, 0);
   }
+  // El sello «COPIA (NO) CONTROLADA» del archivo original no se copia
+  function sinSello(html) {
+    const d = document.createElement('div'); d.innerHTML = html; const re = /^\W*copia\s+(no\s+)?controlada\W*$/i;
+    d.querySelectorAll('p,h1,h2,h3,h4,h5,li,div,table').forEach(n => { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t.length < 40 && re.test(t) && !n.querySelector('img')) n.remove(); });
+    return d.innerHTML;
+  }
   async function word(file) {
     const R = await readDocx(file);
-    return { html: R.assemble(R.blocks), warn: [...R.warn] };
+    return { html: sinSello(R.assemble(R.blocks)), warn: [...R.warn] };
   }
   return { open, word, can: canImport, _t: { fidelity, findCode, findDate, parse, status, state: () => S } };
 })();
