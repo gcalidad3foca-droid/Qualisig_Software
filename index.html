@@ -25662,6 +25662,7 @@ window.QIMP = (function () {
   const PDFWK = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
   const EMFJS_U = 'https://cdn.jsdelivr.net/npm/rtf.js@3.0.9/dist/EMFJS.bundle.min.js';
   const WMFJS_U = 'https://cdn.jsdelivr.net/npm/rtf.js@3.0.9/dist/WMFJS.bundle.min.js';
+  const OCR_U = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   const MAXFILE = 25 * 1048576, MAXHTML = 8 * 1048576, MAXN = 100;
   const A = () => window.GDAPI;
   const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -26260,12 +26261,27 @@ window.QIMP = (function () {
   }
   const uniq = v => v.sort((a, b) => a - b).filter((x, i, A) => !i || x - A[i - 1] > 2.5);
   const cover = (segs, pos, a, b) => { let c = 0, end = a; segs.filter(s => Math.abs(s.p - pos) <= 2.5).sort((x, y) => x.a - y.a).forEach(s => { const lo = Math.max(end, s.a), hi = Math.min(b, s.b); if (hi > lo) { c += hi - lo; end = hi; } }); return c / Math.max(1, b - a); };
+  // Una tabla partida por el salto de página suele quedar sin borde abajo o arriba (o sin bordes laterales)
+  function cerrar(hs, vs) {
+    if (!hs.length || !vs.length) return;
+    let xs = uniq(vs.map(s => s.p));
+    const a = Math.min(...hs.map(s => s.a)), b = Math.max(...hs.map(s => s.b)), ys = uniq(hs.map(s => s.p)), col = hs[0].col, w = hs[0].w;
+    if (ys.length >= 2 && ys.every(y => cover(hs, y, a, b) > .95)) {
+      [a, b].forEach(x => { if (!xs.some(q => Math.abs(q - x) < 4)) vs.push({ p: x, a: ys[0], b: ys[ys.length - 1], col, w }); });
+      xs = uniq(vs.map(s => s.p));
+    }
+    if (xs.length < 2) return;
+    const y0 = Math.min(...vs.map(s => s.a)), y1 = Math.max(...vs.map(s => s.b)), x0 = xs[0], x1 = xs[xs.length - 1];
+    if (y1 - y0 < 12 || cover(vs, x0, y0, y1) < .9 || cover(vs, x1, y0, y1) < .9) return;
+    [y0, y1].forEach(y => { if (cover(hs, y, x0, x1) < .85) hs.push({ p: y, a: x0, b: x1, col, w }); });
+  }
   // Cuadrículas completas = tablas; lo demás que esté dibujado = diagrama
   function layout(art, W, H) {
     const items = art.H.map(s => ({ x: s.a, y: s.p, w: s.b - s.a, h: 0, k: 'H', s })).concat(art.V.map(s => ({ x: s.p, y: s.a, w: 0, h: s.b - s.a, k: 'V', s })));
     const tables = [], loose = [];
     clusters(items, 2.5).forEach(g => {
       const hs = g.filter(o => o.k === 'H').map(o => o.s), vs = g.filter(o => o.k === 'V').map(o => o.s);
+      cerrar(hs, vs);
       const xs = uniq(vs.map(s => s.p)), ys = uniq(hs.map(s => s.p));
       const ok = xs.length >= 2 && ys.length >= 2 && xs.length <= 30 && cover(hs, ys[0], xs[0], xs[xs.length - 1]) > .85 && cover(hs, ys[ys.length - 1], xs[0], xs[xs.length - 1]) > .85 && cover(vs, xs[0], ys[0], ys[ys.length - 1]) > .85 && cover(vs, xs[xs.length - 1], ys[0], ys[ys.length - 1]) > .85;
       const bb = ok && { x: xs[0], y: ys[0], w: xs[xs.length - 1] - xs[0], h: ys[ys.length - 1] - ys[0] };
@@ -26311,7 +26327,7 @@ window.QIMP = (function () {
         const r = runs[runs.length - 1]; if (r && r.b === i.b && r.i === i.i && r.c === i.c && r.f === i.f && r.u === i.u) r.s += sp + i.s; else runs.push({ s: (r ? sp : '') + i.s, b: i.b, i: i.i, c: i.c, f: i.f, u: i.u });
         end = i.x + i.w;
       });
-      l.t = l.seg.map(s => s.s).join(' ');
+      l.seg.forEach(g => { g.s = g.s.trim(); }); l.t = l.seg.map(s => s.s).join(' ');
       l.html = runs.map(r => { let t = E(r.s); if (r.i) t = '<em>' + t + '</em>'; if (r.b) t = '<strong>' + t + '</strong>'; return estilo(t, r, font); }).join('');
     });
     return L;
@@ -26320,7 +26336,7 @@ window.QIMP = (function () {
   function cellHtml(c, base, font) {
     const L = rows(c.items || [], font), out = []; let prev = null;
     L.forEach(l => {
-      const join = prev && !VIN.test(l.html) && l.y - prev.y < l.h * 1.7 && prev.end > c.x + c.w * .72;
+      const join = prev && (l.items[0].cont && !prev.items[0].cont || !VIN.test(l.html) && l.y - prev.y < l.h * 1.7 && prev.end > c.x + c.w * .72);
       const lm = l.x - c.x, rm = c.x + c.w - l.end, al = lm > 7 && Math.abs(lm - rm) < 6 ? 'center' : lm > c.w * .35 && rm < 9 ? 'right' : 'left';
       if (join) out[out.length - 1].h += ' ' + l.html; else out.push({ h: l.html, al, sz: Math.round(l.h), y: l.y });
       prev = l;
@@ -26374,9 +26390,85 @@ window.QIMP = (function () {
     return { tables: out, lines: lines.filter(l => !usados.has(l)) };
   }
   const FONTS_OK = ['Arial', 'Calibri', 'Times New Roman', 'Verdana', 'Georgia', 'Courier New'];
+  // ════ Tablas que continúan en la página siguiente ════
+  const textoCelda = c => plain(rows(c.items || []).map(l => l.t).join(' '));
+  const matriz = t => { const R = []; for (let r = 0; r < t.ys.length - 1; r++) R.push(t.cells.filter(c => c.r === r).sort((a, b) => a.c - b.c).map(textoCelda)); return R; };
+  function unirTablas(body) {
+    body.forEach(l => { if (l.table) l.fin = l.table.y + l.table.h; });
+    for (let i = 1; i < body.length; i++) {
+      const b = body[i]; if (!b.table) continue;
+      let j = i - 1; while (j >= 0 && !body[j].table && !body[j].fig && /contin[uú]a|continuaci[oó]n/i.test(body[j].t) && body[j].t.length < 60) j--;
+      const a = body[j]; if (!a || !a.table || b.p !== a.p + 1 || !a.table.none !== !b.table.none) continue;
+      const A = a.table, B = b.table;
+      if (Math.abs(A.x - B.x) > 9 || Math.abs(A.x + A.w - B.x - B.w) > 9 || a.fin < a.H * .5 || B.y > b.H * .45) continue;
+      const mayor = A.xs.length >= B.xs.length ? A.xs : B.xs, menor = mayor === A.xs ? B.xs : A.xs;
+      if (!menor.every(x => mayor.some(y => Math.abs(x - y) < 6))) continue;
+      const X = mayor.slice(), pos = x => X.reduce((m, v, k) => Math.abs(v - x) < Math.abs(X[m] - x) ? k : m, 0);
+      const re = t => t.cells.map(c => ({ ...c, c: pos(t.xs[c.c]), c2: pos(t.xs[c.c2 + 1]) - 1 }));
+      const ca = re(A), cb = re(B), ra = matriz(A), rb = matriz(B), nA = A.ys.length - 1;
+      // encabezado que se repite en la hoja siguiente
+      let skip = 0; while (skip < rb.length - 1 && skip < ra.length && norm(ra[skip].join('|')) === norm(rb[skip].join('|'))) skip++;
+      // fila partida por el salto: sigue con la primera columna vacía y la frase inconclusa
+      let partida = false;
+      const primera = cb.filter(c => c.r === skip), ultima = ca.filter(c => c.r2 === nA - 1);
+      const t0 = primera.find(c => c.c === 0);
+      if (X.length > 2 && (!t0 || !textoCelda(t0)) && primera.some(c => textoCelda(c))) partida = primera.some(c => { const q = textoCelda(c), u = ultima.find(u => u.c === c.c); return q && u && textoCelda(u) && (/^[a-záéíóúñ(]/.test(q) || !/[.:;!?]$/.test(textoCelda(u))); });
+      const desde = skip + (partida ? 1 : 0), off = nA - desde, cells = ca.slice();
+      if (partida) primera.forEach(c => { const u = ultima.find(u => u.c === c.c); if (!u) return; u.items = (u.items || []).concat((c.items || []).map(it => ({ ...it, y: it.y + 10000, cont: true }))); u.pics = (u.pics || '') + (c.pics || ''); });
+      cb.forEach(c => { if (c.r >= desde) cells.push({ ...c, r: c.r + off, r2: c.r2 + off }); });
+      const n = nA + (B.ys.length - 1) - desde;
+      a.table = { ...A, xs: X, cells, ys: Array.from({ length: n + 1 }, (_, k) => k), };
+      a.fin = B.y + B.h; a.H = b.H; a.p = b.p;
+      a.rows = matriz(a.table); a.t = a.rows.map(r => r.join(' ')).join(' ');
+      body.splice(j + 1, i - j); i = j;
+    }
+  }
+  // ════ Páginas escaneadas: texto con OCR (Tesseract, libre) y líneas leídas de la imagen ════
+  let ocrW = null;
+  async function ocr(cv) {
+    if (!ocrW) { await A().loadScript(OCR_U); ocrW = window.Tesseract.createWorker('spa', 1).catch(e => { ocrW = null; throw e; }); }
+    return (await (await ocrW).recognize(cv)).data;
+  }
+  function lineasImagen(x, W, H, k) {
+    const d = x.getImageData(0, 0, W, H).data, ink = new Uint8Array(W * H);
+    for (let i = 0, p = 0; i < ink.length; i++, p += 4) ink[i] = d[p] * .3 + d[p + 1] * .59 + d[p + 2] * .11 < 160 ? 1 : 0;
+    const barrer = (n, m, at, min) => {
+      const L = [];
+      for (let a = 0; a < n; a++) { let ini = -1, hueco = 0; for (let b = 0; b <= m; b++) { const v = b < m && (at(a, b) || (a > 0 && at(a - 1, b)) || (a < n - 1 && at(a + 1, b))); if (v) { if (ini < 0) ini = b; hueco = 0; } else if (ini >= 0 && (++hueco > 1 || b === m)) { const fin = b - hueco; if (fin - ini >= min) { const l = L.find(l => a - l.p2 <= 2 && Math.abs(l.a - ini) < 8 && Math.abs(l.b - fin) < 8); if (l) l.p2 = a; else L.push({ p1: a, p2: a, a: ini, b: fin }); } ini = -1; hueco = 0; } } }
+      return L.filter(l => l.p2 - l.p1 <= 4 * k).map(l => ({ p: (l.p1 + l.p2) / 2 / k, a: l.a / k, b: l.b / k, col: '#000000', w: .7 }));
+    };
+    return { ink, H: barrer(H, W, (y, c) => ink[y * W + c], 36 * k), V: barrer(W, H, (c, y) => ink[y * W + c], 15 * k) };
+  }
+  // Fotos y logos de un escaneado: manchas grandes que no son texto ni líneas
+  function fotosImagen(ink, W, H, k, words) {
+    const g = Math.round(7 * k), nx = Math.ceil(W / g), ny = Math.ceil(H / g), on = new Uint8Array(nx * ny), seen = new Uint8Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let n = 0; for (let y = j * g; y < Math.min(H, (j + 1) * g); y += 2) for (let x = i * g; x < Math.min(W, (i + 1) * g); x += 2) n += ink[y * W + x]; on[j * nx + i] = n > g * g / 4 * .3 ? 1 : 0; }
+    words.forEach(w => { const b = w.bbox; for (let j = Math.floor(b.y0 / g); j <= Math.floor(b.y1 / g); j++) for (let i = Math.floor(b.x0 / g); i <= Math.floor(b.x1 / g); i++) if (j < ny && i < nx) on[j * nx + i] = 0; });
+    const out = [];
+    for (let s = 0; s < on.length; s++) {
+      if (!on[s] || seen[s]) continue;
+      const q = [s]; seen[s] = 1; let x0 = nx, y0 = ny, x1 = 0, y1 = 0, n = 0;
+      while (q.length) { const c = q.pop(), i = c % nx, j = c / nx | 0; n++; x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const a = i + dx, b = j + dy, t = b * nx + a; if (a >= 0 && b >= 0 && a < nx && b < ny && on[t] && !seen[t]) { seen[t] = 1; q.push(t); } }); }
+      const w = (x1 - x0 + 1) * g / k, h = (y1 - y0 + 1) * g / k;
+      if (w > 45 && h > 35 && n / ((x1 - x0 + 1) * (y1 - y0 + 1)) > .35) out.push({ x: x0 * g / k, y: y0 * g / k, w, h });
+    }
+    return out;
+  }
+  async function leerEscaneo(cv, k) {
+    const x = cv.getContext('2d', { willReadFrequently: true }), L = lineasImagen(x, cv.width, cv.height, k);
+    // sin las rayas de las tablas el OCR lee mucho mejor lo que hay en cada celda
+    const limpia = canvas(cv.width, cv.height), y = limpia.getContext('2d'); y.drawImage(cv, 0, 0); y.fillStyle = '#fff';
+    L.H.forEach(l => y.fillRect(l.a * k - 2, l.p * k - 3, (l.b - l.a) * k + 4, 7));
+    L.V.forEach(l => y.fillRect(l.p * k - 3, l.a * k - 2, 7, (l.b - l.a) * k + 4));
+    const data = await ocr(limpia);
+    const words = (data.words || []).filter(w => w.confidence > 35 && /[\p{L}\p{N}•%$]/u.test(w.text) || w.confidence > 75);
+    const items = words.map(w => { const l = w.line && w.line.bbox || w.bbox, h = Math.max(7, Math.min(30, (l.y1 - l.y0) / k * .8)); return { s: w.text + ' ', x: w.bbox.x0 / k, y: (l.y0 + (l.y1 - l.y0) * .78) / k, w: (w.bbox.x1 - w.bbox.x0) / k, h: Math.round(h), f: '', b: false, i: false }; });
+    return { items, art: { H: L.H, V: L.V, F: [], X: [], I: fotosImagen(L.ink, cv.width, cv.height, k, words) } };
+  }
   async function readPdf(file) {
     const pdf = await openPdf(file), warn = new Set();
     if (pdf.numPages > 120) throw new Error('El PDF tiene más de 120 páginas. Divídelo.');
+    let conOcr = 0;
     const pages = [], fuentes = {}; let size = 'letter', orient = 'portrait';
     for (let n = 1; n <= pdf.numPages; n++) {
       const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
@@ -26384,8 +26476,13 @@ window.QIMP = (function () {
       let art = { H: [], V: [], F: [], X: [], I: [] }; try { art = await pageArt(pg, vp); } catch (e) { warn.add('No se pudo leer el dibujo de alguna página: revisa sus tablas.'); }
       const font = k => { try { return pg.commonObjs.get(k).name || ''; } catch (e) { return ''; } };
       let items = tc.items.filter(i => i.str && i.str.trim()).map(i => { const fn = font(i.fontName) + ' ' + ((tc.styles[i.fontName] || {}).fontFamily || ''); return { s: i.str.replace(/[\uF000-\uF0FF]/g, '•'), x: i.transform[4], y: vp.height - i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || i.height || 10, rot: Math.abs(i.transform[1]) > .01, f: FUENTE(fn), b: /bold|black|heavy/i.test(fn), i: /italic|oblique/i.test(fn) }; });
-      const sello = selloPdf(items, art); items = sello.items;
       let hoja = null; const k = 2;
+      if (items.reduce((a, i) => a + i.s.length, 0) < 25) try {
+        const v3 = pg.getViewport({ scale: 2.5 }), c3 = canvas(v3.width, v3.height), x3 = c3.getContext('2d', { willReadFrequently: true }); x3.fillStyle = '#fff'; x3.fillRect(0, 0, c3.width, c3.height);
+        await pg.render({ canvasContext: x3, viewport: v3 }).promise;
+        const R = await leerEscaneo(c3, 2.5); if (R.items.length > 3) { items = R.items; art = R.art; conOcr++; }
+      } catch (e) { console.warn(e); warn.add('No se pudo reconocer el texto de una página escaneada (revisa la conexión).'); }
+      const sello = selloPdf(items, art); items = sello.items;
       try { const v2 = pg.getViewport({ scale: k }), cv = canvas(v2.width, v2.height), x = cv.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: x, viewport: v2 }).promise; sello.tapar(x, k); hoja = cv; items.forEach(i => { if (!i.rot) i.c = colorTexto(x, i, k); }); } catch (e) { console.warn(e); }
       items.forEach(i => { if (i.f) fuentes[i.f] = (fuentes[i.f] || 0) + i.s.length; });
       subrayados(items, art);
@@ -26408,6 +26505,7 @@ window.QIMP = (function () {
     }
     const plainLines = pages.flatMap(p => p.blocks);
     const scanned = plainLines.reduce((a, l) => a + l.t.length, 0) < 40 * pdf.numPages;
+    if (conOcr) warn.add('Página(s) escaneada(s): el texto se reconoció con OCR. Revisa cifras, nombres y tildes antes de publicar.');
     // Encabezados y pies repetidos (renglones o tablas)
     const sig = l => norm(l.t).replace(/\d+/g, '#'), edgeZ = l => l.y < l.H * .17 || l.y > l.H * .87, freq = {};
     pages.forEach(p => new Set(p.blocks.filter(l => l.t && edgeZ(l)).map(sig)).forEach(s => { freq[s] = (freq[s] || 0) + 1; }));
@@ -26428,15 +26526,7 @@ window.QIMP = (function () {
       if (rep(l) || /^(p[aá]gina\s*)?\d+\s*(de|\/)\s*\d+$/i.test(plain(l.t))) { if (i === 0) headTxt += (l.rows ? l.rows.map(r => r.join(' | ')).join('\n') : l.seg.map(s => s.s).join(' | ')) + '\n'; return; }
       l.p = i; body.push(l);
     }));
-    // Una tabla que sigue en la página siguiente vuelve a ser una sola
-    for (let i = body.length - 1; i > 0; i--) {
-      const b = body[i], a = body[i - 1];
-      if (!a.table || !b.table || b.p !== a.p + 1 || a.table.xs.length !== b.table.xs.length || a.table.xs.some((x, k) => Math.abs(x - b.table.xs[k]) > 3)) continue;
-      const skip = b.rows.length > 1 && a.rows[0].join('|') === b.rows[0].join('|') ? 1 : 0, off = a.table.ys.length - 1 - skip;
-      a.table.cells.push(...b.table.cells.filter(c => c.r >= skip).map(c => ({ ...c, r: c.r + off, r2: c.r2 + off })));
-      for (let r = skip; r < b.rows.length; r++) a.table.ys.push(a.table.ys[a.table.ys.length - 1] + 1);
-      a.rows = a.rows.concat(b.rows.slice(skip)); a.t += ' ' + b.rows.slice(skip).map(r => r.join(' ')).join(' '); body.splice(i, 1);
-    }
+    unirTablas(body);
     const hs = {}; body.filter(l => !l.table && !l.fig).forEach(l => { const k = Math.round(l.h); hs[k] = (hs[k] || 0) + l.t.length; });
     body.filter(l => l.table).forEach(l => l.table.cells.forEach(c => (c.items || []).forEach(i => { const k = Math.round(i.h); hs[k] = (hs[k] || 0) + i.s.length * .5; })));
     const base = +((Object.entries(hs).sort((a, b) => b[1] - a[1])[0] || [10])[0]);
@@ -26466,7 +26556,7 @@ window.QIMP = (function () {
     const src = body.filter(l => !l.fig).map(l => l.table ? l.table.cells.map(c => rows(c.items || []).map(q => q.t).join('\n')).join('\n') : l.t).join('\n').replace(/([a-záéíóúñ])-\n([a-záéíóúñ])/g, '$1$2').replace(/^\s*([•●▪◦‣\-–]|\d{1,2}[).]|[a-z][).])\s+/gm, '');
     const covered = body.filter(l => l.fig).map(l => (l.fig.text || []).join(' ')).join(' ');
     const first = pages[0] ? pages[0].blocks.filter(l => !l.fig).slice(0, 8).map(l => l.rows ? l.rows.map(r => r.join(' | ')).join('\n') : l.seg.map(s => s.s).join(' | ')).join('\n') : '';
-    return { blocks: bl, assemble, headTxt: headTxt || first, src, covered, page: { size, orient, margin: 'normal', fs: Math.max(9, Math.min(12, Math.round(base))), font: hoja0 }, warn, scanned, pages: pdf.numPages };
+    return { blocks: bl, assemble, headTxt: headTxt || first, src, covered, page: { size, orient, margin: 'normal', fs: Math.max(9, Math.min(12, Math.round(base))), font: hoja0 }, warn, scanned, ocr: conOcr, pages: pdf.numPages };
   }
   // Busca el primer renglón totalmente en blanco a partir de una altura
   function blankRow(x, W, from, to, dir, need) {
@@ -26611,10 +26701,11 @@ window.QIMP = (function () {
     it.html = sinSello(R.assemble(D.bl));
     const fid = fidelity(R.src.replace(/copia\s+(no\s+)?controlada/gi, ''), it.html + ' ' + D.removed.join(' ').replace(/\|/g, ' ') + ' ' + (R.covered || ''));
     it.fid = fid.pct; it.miss = fid.miss; it.nwords = fid.total;
-    it.page = R.page; it.warn = [...R.warn]; it.pages = R.pages || 0; it.scanned = !!R.scanned;
+    it.page = R.page; it.warn = [...R.warn]; it.pages = R.pages || 0; it.scanned = !!R.scanned && !R.ocr;
     Object.assign(it, D.meta, { headHint: (R.headTxt || '') + ' ' + D.removed.join(' ') });
-    it.mode = it.scanned ? 'img' : 'txt';
-    if (it.scanned) it.warn.unshift('PDF escaneado (es una foto): se importa como copia exacta por páginas; el texto no se puede editar.');
+    it.mode = it.scanned ? 'img' : 'txt';   // con OCR deja de ser «escaneado»
+    if (R.ocr) it.mode = 'txt';
+    if (it.scanned) it.warn.unshift('PDF escaneado en el que no se pudo reconocer texto: se importa como copia exacta por páginas; no se puede editar.');
     else if (ext === 'pdf') it.warn.unshift('Texto y tablas editables. Un PDF no guarda la estructura original: revisa «Ver cómo queda». Si tienes el Word, súbelo: queda más fiel.');
     if (it.fid < 100 && ext === 'docx') it.warn.unshift('Faltan ' + it.miss.length + ' palabra' + (it.miss.length === 1 ? '' : 's') + ' frente al original: ' + it.miss.slice(0, 8).join(', ') + (it.miss.length > 8 ? '…' : '') + '.');
     if (it.html.length > MAXHTML) throw new Error('El contenido supera 8 MB (imágenes muy pesadas). Comprime las imágenes en Word y vuelve a subirlo.');
