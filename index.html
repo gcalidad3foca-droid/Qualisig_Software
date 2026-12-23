@@ -25721,7 +25721,7 @@ window.QIMP = (function () {
   }
 
   // ════ Sellos «COPIA CONTROLADA / NO CONTROLADA» del archivo original: nunca se copian ════
-  const SELLO = /^\W*copia\s+(no\s+)?controlada\W*$/i;
+  const SELLO = /^\W*copia\s*(no\s*)?controlada(\W*(des)?actualizad[oa]|\W*obsolet[oa]|\W*vigente)?\W*$/i;
   const esSello = t => SELLO.test(String(t || '').replace(/\s+/g, ' ').trim());
   const mayus = t => t === t.toUpperCase();
   // En Word: cintillos, cuadros de texto, formas, tablas y renglones que solo son el sello
@@ -25759,11 +25759,65 @@ window.QIMP = (function () {
     ['F', 'X', 'I'].forEach(k => { art[k] = art[k].filter(o => !dentro(o)); });
     return { boxes, items: items.filter(i => !fuera.has(i)), tapar: (x, k) => { x.fillStyle = '#fff'; boxes.forEach(b => x.fillRect(b.x * k, b.y * k, b.w * k, b.h * k)); } };
   }
+  async function leerWord(file) {
+    const b = new Uint8Array(await file.arrayBuffer());
+    if (b[0] === 0x50 && b[1] === 0x4B) return readDocx(file);
+    if (b[0] === 0xD0 && b[1] === 0xCF) throw new Error('Formato .doc antiguo: ábrelo en Word y guárdalo como .docx.');
+    let t = new TextDecoder('utf-8').decode(b);
+    if (!/<html|<body|<table|mime-version/i.test(t.slice(0, 6000))) throw new Error('El archivo no es un documento de Word válido. Ábrelo en Word y guárdalo como .docx.');
+    if (/charset=["']?(windows-1252|iso-8859-1)/i.test(t.slice(0, 3000)) && t.includes('\ufffd')) t = new TextDecoder('windows-1252').decode(b);
+    return readHtml(t);
+  }
+  // Paquete MHTML (así exportan a Word muchas plataformas): página + imágenes
+  function abreMhtml(t) {
+    const m = t.slice(0, 4000).match(/boundary="?([^"\r\n;]+)"?/i); if (!/mime-version/i.test(t.slice(0, 600)) || !m) return { html: t, res: {} };
+    const res = {}; let html = '';
+    t.split('--' + m[1]).forEach(parte => {
+      const k = parte.search(/\r?\n\r?\n/); if (k < 0) return; const h = parte.slice(0, k), tipo = (h.match(/content-type:\s*([\w\/+.-]+)/i) || [])[1] || '', enc = (h.match(/content-transfer-encoding:\s*([\w-]+)/i) || [])[1] || '', cs = (h.match(/charset="?([\w-]+)/i) || [])[1] || 'utf-8';
+      let c = parte.slice(k).replace(/^\s+/, '');
+      const texto = () => { if (/quoted-printable/i.test(enc)) { const q = c.replace(/=\r?\n/g, ''), o = []; for (let i = 0; i < q.length; i++) { if (q[i] === '=' && /^[0-9A-F]{2}$/i.test(q.substr(i + 1, 2))) { o.push(parseInt(q.substr(i + 1, 2), 16)); i += 2; } else { const n = q.charCodeAt(i); if (n < 128) o.push(n); else o.push(...new TextEncoder().encode(q[i])); } } return new TextDecoder(cs).decode(new Uint8Array(o)); }
+        if (/base64/i.test(enc)) return new TextDecoder(cs).decode(Uint8Array.from(atob(c.replace(/\s/g, '')), x => x.charCodeAt(0))); return c; };
+      if (/text\/html/i.test(tipo) && !html) html = texto();
+      else if (/^image\//i.test(tipo) && /base64/i.test(enc)) { const src = 'data:' + tipo + ';base64,' + c.replace(/\s|-+$/g, ''); [(h.match(/content-location:\s*(\S+)/i) || [])[1], (h.match(/content-id:\s*<?([^>\s]+)/i) || [])[1]].forEach((n, i) => { if (n) res[i ? 'cid:' + n : n] = src; }); }
+    });
+    return { html: html || t, res };
+  }
+  async function readHtml(texto) {
+    const { html, res } = abreMhtml(texto), doc = new DOMParser().parseFromString(html, 'text/html'), warn = new Set();
+    // los estilos de la hoja pasan a cada elemento
+    const css = [...doc.querySelectorAll('style')].map(x => x.textContent).join('\n').replace(/<!--|-->/g, '');
+    if (css && window.CSSStyleSheet) { try { const sh = new CSSStyleSheet(); sh.replaceSync(css.replace(/@import[^;]+;/g, '')); [...sh.cssRules].forEach(r => { if (!r.selectorText || !r.style) return; try { doc.body.querySelectorAll(r.selectorText).forEach(el => { el.setAttribute('style', r.style.cssText + ';' + (el.getAttribute('style') || '')); }); } catch (e) {} }); } catch (e) {} }
+    doc.body.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,input,button,svg').forEach(n => n.remove());
+    doc.body.querySelectorAll('*').forEach(n => { [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || a.name === 'class' || a.name === 'id' || /javascript:/i.test(a.value)) n.removeAttribute(a.name); }); });
+    doc.body.querySelectorAll('img').forEach(i => { const v = i.getAttribute('src') || '', d = res[v] || res[v.split('/').pop()] || (/^data:image\//i.test(v) ? v : ''); if (d) i.setAttribute('src', d); else i.remove(); });
+    let els = [...doc.body.childNodes];
+    const abre = n => n.nodeType === 1 && /^(DIV|SECTION|ARTICLE|MAIN|HEADER|FOOTER|CENTER)$/.test(n.tagName) && n.querySelector('table,div,p,h1,h2,h3,ul,ol') && !esSello(n.textContent);
+    for (let g = 0; g < 8 && els.some(abre); g++) els = els.flatMap(n => abre(n) ? [...n.childNodes] : [n]);
+    const bl = []; let suelto = '';
+    const cierra = () => { if (plain(suelto.replace(/<[^>]+>/g, ''))) bl.push({ t: 'html', h: '<p>' + suelto + '</p>' }); suelto = ''; };
+    els.forEach(n => {
+      if (n.nodeType === 3) { suelto += E(n.nodeValue); return; } if (n.nodeType !== 1) return;
+      if (/^(SPAN|B|I|U|STRONG|EM|A|FONT|BR|SUP|SUB)$/.test(n.tagName)) { suelto += n.outerHTML; return; }
+      cierra();
+      if (n.tagName === 'TABLE') bl.push({ t: 'tbl', h: n.outerHTML });
+      else if (plain(n.textContent) || n.tagName === 'IMG' || n.querySelector('img')) bl.push({ t: 'html', h: n.outerHTML });
+    });
+    cierra();
+    if (!bl.length) throw new Error('El archivo no tiene contenido legible.');
+    const src = bl.map(b => textOfHtml(b.h)).join('\n');
+    return { blocks: bl, assemble: L => L.map(b => b.h).join(''), headTxt: '', src, page: { size: 'carta', orient: 'vertical', margin: 'normal', fs: 11, font: 'Arial' }, warn, covered: '', foto: null };
+  }
   async function readDocx(file) {
     await A().loadScript(JSZIP);
     let zip; try { zip = await window.JSZip.loadAsync(await file.arrayBuffer()); } catch (e) { throw new Error('El archivo está dañado o protegido con contraseña.'); }
     const rz = await xml(zip, '_rels/.rels'), pr_ = rz && [...rz.getElementsByTagName('*')].find(x => /\/officeDocument$/.test(x.getAttribute('Type') || ''));
     const main = (pr_ && pr_.getAttribute('Target') || 'word/document.xml').replace(/^\//, ''), doc = await xml(zip, main); if (!doc) throw new Error('No es un documento Word válido.');
+    { const ch = [...doc.getElementsByTagName('*')].filter(x => x.localName === 'altChunk');
+      if (ch.length && ![...doc.getElementsByTagName('*')].some(x => x.localName === 't' && x.textContent.trim())) {
+        const r_ = await xml(zip, main.replace(/([^/]+)$/, '_rels/$1.rels')), ids = ch.map(c => at(c, 'id')), t_ = r_ && [...r_.documentElement.children].find(x => ids.includes(x.getAttribute('Id')));
+        const n_ = t_ && t_.getAttribute('Target'), f_ = n_ && (zip.file(n_.replace(/^\//, '')) || zip.file(main.replace(/[^/]+$/, '') + n_));
+        if (f_) return readHtml(await f_.async('string'));
+      } }
     selloDocx(doc);
     const stx = await xml(zip, 'word/styles.xml'), numx = await xml(zip, 'word/numbering.xml'), thx = await xml(zip, 'word/theme/theme1.xml');
     const theme = { colors: {}, fonts: {} };
@@ -26607,7 +26661,7 @@ window.QIMP = (function () {
     pages.forEach(p => new Set(p.blocks.filter(l => l.t && edgeZ(l)).map(sig)).forEach(s => { freq[s] = (freq[s] || 0) + 1; }));
     const rep = l => l.t && edgeZ(l) && pages.length > 1 && freq[sig(l)] >= Math.max(2, pages.length * .6);
     const xl = Math.min(...pages.flatMap(p => p.blocks.filter(l => !l.fig).map(l => l.x)), 999), xr = Math.max(...pages.flatMap(p => p.blocks.map(l => l.table ? l.table.x + l.table.w : l.end || 0)), 0), width = Math.max(100, xr - xl), mid = (xl + xr) / 2;
-    let headTxt = ''; const body = [];
+    let headTxt = '', corte = ''; const body = [];
     // Encabezado institucional (código, versión, vigencia): Qualisig ya pone el suyo
     pages.forEach((p, i) => {
       const txt = l => l.rows ? l.rows.map(r => r.join(' ')).join(' ') : l.t;
@@ -26615,14 +26669,17 @@ window.QIMP = (function () {
       marks.filter(l => l.table && l.table.y + l.table.h > p.H * .25).forEach(l => {
         const t = l.table; let ult = -1; l.rows.forEach((r, k) => { if (t.ys[k] < p.H * .2 && DEENC.test(r.join(' | '))) ult = k; }); if (ult < 0) return;
         t.cells.filter(c => c.r <= ult).forEach(c => { ult = Math.max(ult, c.r2); });
+        if (i === 0) corte += l.rows.slice(0, ult + 1).map(r => r.join(' | ')).join('\n') + '\n';
         t.cells = t.cells.filter(c => c.r > ult).map(c => ({ ...c, r: c.r - ult - 1, r2: c.r2 - ult - 1 }));
         t.ys = t.ys.slice(ult + 1); t.h -= t.ys[0] - t.y; t.y = t.ys[0]; l.y = t.y; l.rows = l.rows.slice(ult + 1); l.t = l.rows.map(r => r.join(' ')).join(' '); l.recortada = true;
       });
+      p.blocks = p.blocks.filter(l => !(l.recortada && !l.table.cells.length));
+      if (i === 0) headTxt = corte;
       const enc = marks.filter(l => !l.recortada); if (!enc.length) return;
       let hy = Math.max(...enc.map(l => l.table ? l.y + l.table.h : l.y));
       if (!enc.some(l => l.table)) p.blocks.forEach(l => { if (!l.table && !l.fig && l.y > hy && l.y - hy < 17 && l.y < p.H * .24 && !/^\d+(\.\d+)*\.?\s/.test(l.t)) hy = l.y; });
       const head = p.blocks.filter(l => !l.fig && !l.recortada && (l.table ? l.y < hy - 4 : l.y <= hy + 1));
-      if (i === 0) headTxt = head.map(l => l.rows ? l.rows.map(r => r.join(' | ')).join('\n') : l.seg.map(s => s.s).join(' | ')).join('\n') + '\n';
+      if (i === 0) headTxt = corte + head.map(l => l.rows ? l.rows.map(r => r.join(' | ')).join('\n') : l.seg.map(s => s.s).join(' | ')).join('\n') + '\n';
       p.blocks = p.blocks.filter(l => !head.includes(l));
     });
     pages.forEach((p, i) => p.blocks.forEach(l => {
@@ -26798,14 +26855,16 @@ window.QIMP = (function () {
       if (k >= 0) { const q = bl.splice(0, k + 1).map(lineas); head += '\n' + q.join('\n'); removed.push(q.join(' ')); } }
     for (let i = bl.length - 1; i >= 0; i--) if (bl[i].t === 'tbl') { const t = cellsText(bl[i]); if (isSignTable(t)) { sign = t; removed.push(t); bl.splice(i, 1); break; } }
     if (!sign && isSignTable((R.headTxt || '').slice(0, 600))) sign = R.headTxt;
+    while (bl.length && bl[0].t !== 'tbl' && !/<img /.test(bl[0].h || '') && /^[\s.·,;:_\-]*$/.test(textOfHtml(bl[0].h || bl[0].inner || ''))) bl.shift();
     const first = bl.slice(0, 25).map(b => textOfHtml(b.h || b.inner || '')).join('\n');
     const arriba = bl.slice(0, 4).map(b => b.t === 'tbl' ? cellsText(b).split('\n').slice(0, 8).join('\n') : textOfHtml(b.h || b.inner || '')).join('\n');
     const real = R.sinEnc ? '' : head, E1 = etiquetas(real), E2 = etiquetas(arriba), lee = k => E1[k] || E2[k] || '';
     const codigo = codigoEtiqueta(E1.codigo) || findCode(real) || codigoEtiqueta(E2.codigo) || findCode(fname.replace(/_/g, ' ')) || findCode(first.slice(0, 160));
     head = separa(head);
     const hay = norm(fname + ' ' + head + ' ' + first.slice(0, 600));
+    const deQuien = t => /\bviu\b|\bcofca\b|clinica oftalmologica/.test(t) ? 'viu' : /fundacion oftalmologica|\bfoca\b/.test(t) ? 'foca' : '';
     const inF = norm(fname).match(/(^|[^a-z])(foca|cofca|viu)([^a-z]|$)/);
-    const inst = inF ? (inF[2] === 'viu' ? 'viu' : 'foca') : /viu clinica|\bviu\b/.test(hay) ? 'viu' : /fundacion oftalmologica|\bfoca\b|\bcofca\b|fundacion/.test(hay) ? 'foca' : '';
+    const inst = inF ? (inF[2] === 'foca' ? 'foca' : 'viu') : deQuien(norm(R.sinEnc ? '' : head)) || deQuien(hay) || (/fundacion/.test(hay) ? 'foca' : '');
     const vm = String(lee('version')).match(/^\D{0,3}(\d{1,3})(?![\d\/-])/) || head.match(/versi[oó]n\s*(?:n[°ºo]\.?)?\s*[:|\s]\s*(\d{1,3})(?![\d\/-])/i) || fname.match(/(?:^|[\s_-])v(?:er(?:si[oó]n)?)?[\s_.-]*(\d{1,3})(?![\d])/i);
     const vl = head.split(/\n/).find(l => /vigencia|fecha de (emisi|aprob)/i.test(l)) || '';
     const vig = findDate(lee('vig')) || findDate(vl) || findDate(head);
@@ -26826,11 +26885,13 @@ window.QIMP = (function () {
     if (!title) title = plain(fname.replace(CODE, ' ').replace(/(^|[\s_-])(foca|cofca|viu)([\s_-]|$)/ig, ' ').replace(/(^|[\s_-])v(er(si[oó]n)?)?[\s_.-]*\d{1,3}(?=$|[\s_-])/i, ' ').replace(/[_]+/g, ' ').replace(/^[\s\-–.]+|[\s\-–.]+$/g, ''));
     if (caja(title)) title = title.toUpperCase();
     if (title === title.toUpperCase()) title = title.charAt(0) + title.slice(1).toLowerCase();
+    title = title.replace(/(^|[^\p{L}])(cofca|foca|viu|sst|sg-sst|eps|ips|pqrs?f?)(?![\p{L}])/giu, (m, a, b) => a + b.toUpperCase());
     // Control de cambios del propio documento
     const cambios = [];
     const ci = bl.findIndex(b => /control de cambios/i.test(textOfHtml(b.h || '').slice(0, 40)));
     if (ci >= 0) { const tb = bl.slice(ci + 1, ci + 4).find(b => b.t === 'tbl'); if (tb) cellsText(tb).split('\n').forEach(r => { const c = r.split('|').map(plain); if (c.length < 3) return; const v = c.map(x => /^\d{1,3}$/.test(x) ? +x : 0).find(Boolean), f = c.map(findDate).find(Boolean), d = c.filter(x => x.length > 6 && !findDate(x)).sort((a, b) => b.length - a.length)[0]; if (v && d) cambios.push({ version: v, fecha: f, descripcion: d }); }); }
     const version = vm ? +vm[1] : cambios.reduce((a, c) => Math.max(a, c.version), 0) || 1;   // puede ser 0
+    while (bl.length && bl[0].t !== 'tbl' && !/<img /.test(bl[0].h || '') && (x => /^[\s.·,;:_\-]*$/.test(x) || esSello(x))(textOfHtml(bl[0].h || bl[0].inner || ''))) bl.shift();
     return { bl, removed, firme: !!(codigoEtiqueta(E1.codigo) || findCode(real) || codigoEtiqueta(E2.codigo) || findCode(fname.replace(/_/g, ' '))), conVer: !!(vm || cambios.length), meta: { inst, codigo, titulo: title.slice(0, 140), version, vig, procTxt: lee('proceso'), firm: signNames(sign || ''), cambios } };
   }
   // Tipo y proceso a partir del código (abreviaturas configuradas) o del nombre
@@ -26855,12 +26916,11 @@ window.QIMP = (function () {
   async function hashFile(f) { try { const b = await crypto.subtle.digest('SHA-256', await f.arrayBuffer()); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return f.name + f.size; } }
   async function parse(it) {
     const f = it.file, ext = (f.name.split('.').pop() || '').toLowerCase();
-    if (ext === 'doc') throw new Error('Formato .doc antiguo: ábrelo en Word y guárdalo como .docx.');
-    if (!/^(docx|docm|dotx|dotm|pdf)$/.test(ext)) throw new Error('Solo se admiten archivos Word (.docx) y PDF.');
+    if (!/^(doc|docx|docm|dotx|dotm|pdf|html?|mht|mhtml)$/.test(ext)) throw new Error('Solo se admiten archivos Word (.docx) y PDF.');
     if (!f.size) throw new Error('El archivo está vacío.');
     if (f.size > MAXFILE) throw new Error('El archivo pesa más de 25 MB.');
     const word_ = ext !== 'pdf'; it.hash = await hashFile(f); it.ext = word_ ? 'docx' : ext; it.img = null;
-    const R = word_ ? await readDocx(f) : await readPdf(f);
+    const R = word_ ? await leerWord(f) : await readPdf(f);
     R.headTxt = sinHF(R.headTxt);   // la fecha de descarga no es la vigencia
     let D = detect(f, R), foto = false;
     if (R.foto && (!D.firme || !D.conVer)) {
@@ -26873,7 +26933,7 @@ window.QIMP = (function () {
       catch (e) { /* sin lector de imágenes se continúa con lo que se pudo leer */ }
     }
     it.html = sinHuella(sinSello(R.assemble(D.bl)));
-    const fid = fidelity(sinHF(R.src).replace(/copia\s+(no\s+)?controlada/gi, ''), it.html.replace(/<\/?(sup|sub)>/g, '') + ' ' + sinHF(D.removed.join(' ')).replace(/\|/g, ' ') + ' ' + (R.covered || ''));
+    const fid = fidelity(sinHF(R.src).replace(/copia\s+(no\s+)?controlada(\s*((des)?actualizad[oa]|obsolet[oa]|vigente)(?![a-záéíóúñ]))?/gi, ''), it.html.replace(/<\/?(sup|sub)>/g, '') + ' ' + sinHF(D.removed.join(' ')).replace(/\|/g, ' ') + ' ' + (R.covered || ''));
     it.fid = fid.pct; it.miss = fid.miss; it.nwords = fid.total;
     it.page = R.page; it.warn = [...R.warn]; if (foto) it.warn.push('Parte del encabezado es una imagen y se leyó con reconocimiento de texto: confirma código, versión y fecha.'); it.pages = R.pages || 0; it.scanned = !!R.scanned && !R.ocr;
     Object.assign(it, D.meta, { headHint: (R.headTxt || '') + ' ' + D.removed.join(' ') });
@@ -27136,7 +27196,7 @@ window.QIMP = (function () {
     if (!canImport()) return A().toast('No tienes permiso para crear documentos.', 'error');
     if (S && S.ov.isConnected) return;
     const ov = document.createElement('div'); ov.className = 'qimp'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Importar documentos');
-    ov.innerHTML = '<div class="qimp-box"><header><div><h2>Importar documentos</h2><p>Word (.docx) o PDF. El código y la versión identifican cada documento. Nada se guarda hasta que lo confirmes.</p></div><button type="button" class="qimp-x" data-a="close" aria-label="Cerrar">' + XX + '</button></header><div class="qimp-bd"><div class="qimp-drop" tabindex="0" role="button">' + UP + '<b>Arrastra aquí tus documentos</b><span>o haz clic para elegirlos · hasta ' + MAXN + ' a la vez</span></div><div class="qimp-cfg"></div><ul class="qimp-list"></ul></div><footer></footer><input type="file" multiple accept=".docx,.docm,.dotx,.dotm,.pdf,.doc" hidden></div>';
+    ov.innerHTML = '<div class="qimp-box"><header><div><h2>Importar documentos</h2><p>Word (.docx) o PDF. El código y la versión identifican cada documento. Nada se guarda hasta que lo confirmes.</p></div><button type="button" class="qimp-x" data-a="close" aria-label="Cerrar">' + XX + '</button></header><div class="qimp-bd"><div class="qimp-drop" tabindex="0" role="button">' + UP + '<b>Arrastra aquí tus documentos</b><span>o haz clic para elegirlos · hasta ' + MAXN + ' a la vez</span></div><div class="qimp-cfg"></div><ul class="qimp-list"></ul></div><footer></footer><input type="file" multiple accept=".docx,.docm,.dotx,.dotm,.pdf,.doc,.html,.htm,.mht,.mhtml" hidden></div>';
     document.body.appendChild(ov);
     S = { ov, items: [], estado: A().isAdmin() ? 'publicado' : 'elaboracion', keep: true, el: A().uid(), rev: '', apr: '', defInst: '', open: null, busy: false, queue: Promise.resolve() };
     const input = ov.querySelector('input[type=file]'), drop = ov.querySelector('.qimp-drop');
@@ -27280,7 +27340,7 @@ window.QIMP = (function () {
     return d.innerHTML;
   }
   async function word(file) {
-    const R = await readDocx(file);
+    const R = await leerWord(file);
     return { html: sinSello(R.assemble(R.blocks)), warn: [...R.warn] };
   }
   return { cc: controlCambios, open, word, can: canImport, _t: { fidelity, findCode, findDate, parse, status, state: () => S } };
