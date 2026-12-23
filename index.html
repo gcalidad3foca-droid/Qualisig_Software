@@ -7689,6 +7689,7 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
       <button class="nav-tab" data-tip="Indicadores" id="tab-indicadores" onclick="switchModule('indicadores')"><i class="fas fa-bullseye"></i><span>Indicadores</span></button>
       <button class="nav-tab" data-tip="ISO 9001" id="tab-autoeval" onclick="switchModule('autoeval')"><i class="fas qs-iso-i" aria-hidden="true"></i><span>ISO 9001</span></button>
       <button class="nav-tab" data-tip="Documentos" id="tab-documental" onclick="switchModule('documental')"><i class="fas fa-file-lines"></i><span>Documentos</span><b class="qs-nb"></b></button>
+      <button class="nav-tab" data-tip="Reportes" id="tab-reportes" onclick="switchModule('reportes')" hidden><i class="fas fa-bullhorn"></i><span>Reportes</span></button>
     </nav>
     <button class="qs-install" id="qs-install" type="button" onclick="qsInstall()" data-tip="Instalar app" title="Instalar Qualisig como aplicación"><i class="fas fa-download"></i><span>Instalar app</span></button>
     <div class="qs-sfoot">
@@ -8460,6 +8461,7 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
     <!-- ══ MODULE: CAPACITACIONES ══════════════ -->
     <!-- ══ MODULE: AUTOEVALUACIÓN ISO 9001:2015 ══ -->
     <div class="module" id="module-documental"><div class="gd" id="gd-root"></div></div>
+    <div class="module" id="module-reportes"><div id="rp-root"></div></div>
     <div class="module iso" id="module-autoeval"><div id="iso-root"></div></div>
 
     <div class="module" id="module-capacitaciones">
@@ -11217,6 +11219,7 @@ function switchModule(name) {
   if (name === 'equipo')         renderEquipo();
   if (name === 'indicadores')    initIndicadoresModule();
   if (name === 'autoeval')       ISOA.init();
+  if (name === 'reportes')       QREP.init();
   if (name === 'documental')     { try { DOCS.init(); } catch(e){ console.error(e); } try { GDAI.warm(); } catch(e){} }
   if (name !== 'documental')     { try { DOCS.leave(); } catch(e){} }
 }
@@ -24676,6 +24679,463 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
   const iv = setInterval(() => { const r = root(); if (!r) return; clearInterval(iv); new MutationObserver(() => { clearTimeout(t); t = setTimeout(fix, 60); }).observe(r, { childList: true, subtree: true }); }, 700);
 })();
 
+</script>
+<style id="rp-css">#module-reportes{--rp-bg:#fff;--rp-b:#E4E9F2;--rp-t:#0E1A33;--rp-m:#5C6880;--rp-s:#F3F5FA;--rp-a:#1F47B8;color:var(--rp-t)}
+html.qs-dark #module-reportes,body.qs-dark #module-reportes{--rp-bg:#141C2E;--rp-b:#26324A;--rp-t:#E8ECF5;--rp-m:#9AA6BF;--rp-s:#1B2539;--rp-a:#7C9BFF}
+#tab-reportes[hidden]{display:none!important}
+.rp{max-width:1280px;margin:0 auto;padding:22px 24px 40px}
+.rp-h{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.rp-h h2{font-size:22px;margin:0;letter-spacing:-.01em;color:var(--rp-t)}.rp-h p{margin:3px 0 0;color:var(--rp-m);font-size:13px}
+.rp-tabs{display:flex;gap:4px;border-bottom:1px solid var(--rp-b);margin-bottom:18px;overflow-x:auto}
+.rp-tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 13px;font:600 13px inherit;font-family:inherit;color:var(--rp-m);cursor:pointer;white-space:nowrap}
+.rp-tabs button[aria-selected=true]{color:var(--rp-a);border-bottom-color:var(--rp-a)}
+.rp-card{background:var(--rp-bg);border:1px solid var(--rp-b);border-radius:14px;padding:18px;min-width:0}
+.rp-card h3{font-size:13.5px;margin:0 0 12px;color:var(--rp-t)}
+.rp-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
+.rp-kpi{background:var(--rp-bg);border:1px solid var(--rp-b);border-radius:14px;padding:14px 16px;text-align:left;cursor:pointer;font-family:inherit;color:var(--rp-t)}
+.rp-kpi b{display:block;font-size:28px;line-height:1.15}.rp-kpi span{font-size:12px;color:var(--rp-m)}
+.rp-kpi.mal b{color:#C0262D}
+.rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rp-bar{display:grid;grid-template-columns:minmax(90px,42%) 1fr 34px;gap:10px;align-items:center;font-size:12.5px;padding:4px 0}
+.rp-bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-bar i{display:block;height:9px;border-radius:0 4px 4px 0;background:var(--rp-a);min-width:2px}
+.rp-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.rp-mes{display:flex;gap:8px;align-items:flex-end;height:150px}
+.rp-mes div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:11px;color:var(--rp-m)}
+.rp-mes i{width:100%;max-width:34px;background:var(--rp-a);border-radius:4px 4px 0 0}
+.rp-fil{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.rp input[type=search],.rp input[type=date],.rp input[type=text],.rp select,.rp textarea{border:1px solid var(--rp-b);border-radius:9px;background:var(--rp-bg);color:var(--rp-t);font:13px inherit;font-family:inherit;padding:8px 10px;min-height:36px}
+.rp-fil input[type=search]{flex:1;min-width:200px}
+.rp-btn{border:1px solid var(--rp-b);background:var(--rp-bg);color:var(--rp-t);border-radius:9px;padding:8px 14px;font:600 13px inherit;font-family:inherit;cursor:pointer;display:inline-flex;gap:8px;align-items:center;min-height:36px}
+.rp-btn.pri{background:#1F47B8;border-color:#1F47B8;color:#fff}.rp-btn:hover{filter:brightness(.97)}
+.rp-tw{overflow-x:auto;background:var(--rp-bg);border:1px solid var(--rp-b);border-radius:14px}
+.rp table{width:100%;border-collapse:collapse;font-size:13px}
+.rp th{text-align:left;font-size:11.5px;color:var(--rp-m);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--rp-b);white-space:nowrap}
+.rp td{padding:11px 12px;border-bottom:1px solid var(--rp-b);vertical-align:top}
+.rp tbody tr{cursor:pointer}.rp tbody tr:hover{background:var(--rp-s)}.rp tbody tr:last-child td{border-bottom:0}
+.rp td code{font:600 12px ui-monospace,Menlo,monospace;white-space:nowrap}
+.rp td small{display:block;color:var(--rp-m);font-size:11.5px}
+.rp-est{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:600;font-size:12px}
+.rp-est::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c)}
+.rp-mod{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--rp-s);border:1px solid var(--rp-b);white-space:nowrap}
+.rp-venc{color:#C0262D;font-weight:700}
+.rp-vacio{padding:44px 20px;text-align:center;color:var(--rp-m);font-size:13.5px}
+.rp-det{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.rp-flujo{display:flex;gap:4px;margin:0 0 16px;flex-wrap:wrap}
+.rp-flujo button{flex:1;min-width:110px;border:0;border-top:4px solid var(--rp-b);background:none;padding:8px 2px;font:600 12px inherit;font-family:inherit;color:var(--rp-m);cursor:pointer;text-align:left}
+.rp-flujo button.on{border-top-color:var(--rp-a);color:var(--rp-t)}
+.rp-flujo button:disabled{cursor:default}
+.rp-dl>div{display:grid;grid-template-columns:40% 1fr;gap:12px;padding:8px 0;border-top:1px solid var(--rp-b);font-size:13px}
+.rp-dl dt{color:var(--rp-m)}.rp-dl dd{margin:0;white-space:pre-wrap;word-break:break-word}
+.rp-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rp-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--rp-m);min-width:0}
+.rp-form .f{grid-column:1/-1}.rp-form textarea{min-height:74px;resize:vertical}
+.rp-log{margin:0;padding:0;list-style:none}.rp-log li{padding:8px 0;border-top:1px solid var(--rp-b);font-size:12.5px;white-space:pre-wrap;word-break:break-word}.rp-log small{display:block;color:var(--rp-m)}
+.rp-adj{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.rp-adj a{border:1px solid var(--rp-b);border-radius:10px;padding:6px;font-size:12px;color:var(--rp-t);text-decoration:none;text-align:center;max-width:130px;word-break:break-all}
+.rp-adj img{display:block;width:116px;height:88px;object-fit:cover;border-radius:6px;margin-bottom:4px}
+.rp-qr{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:14px;align-items:start}
+.rp-poster{background:#fff;color:#0E1A33;border:1px solid var(--rp-b);border-radius:14px;padding:26px 22px;text-align:center}
+.rp-poster h4{font-size:20px;margin:0 0 6px;color:#0E1A33}.rp-poster p{font-size:12.5px;margin:6px 0;color:#38455F}.rp-poster svg{width:220px;height:220px;margin:10px auto;display:block}
+@media(max-width:980px){.rp-kpis{grid-template-columns:repeat(2,1fr)}.rp-grid,.rp-det,.rp-qr{grid-template-columns:1fr}}
+@media(max-width:640px){.rp{padding:16px 12px 90px}.rp-form{grid-template-columns:1fr}.rp-dl>div{grid-template-columns:1fr;gap:2px}}
+@media(max-width:640px){
+.rp-lista thead{display:none}.rp-lista table,.rp-lista tbody,.rp-lista tr,.rp-lista td{display:block}
+.rp-lista tr{padding:12px 14px;border-bottom:1px solid var(--rp-b);display:flex;flex-wrap:wrap;gap:6px 12px}
+.rp .rp-lista td{padding:0;border:0}.rp-lista td:nth-child(1){flex:1}.rp-lista td:nth-child(3){flex-basis:100%;order:3}
+.rp-lista td:nth-child(4),.rp-lista td:nth-child(5){order:4}.rp-lista td:nth-child(6){display:none}.rp-lista td:nth-child(7){order:5;margin-left:auto}.rp-lista td:nth-child(7)::after{content:' días'}
+#main-nav-tabs:has(#tab-reportes:not([hidden])) .nav-tab span{font-size:9px!important;letter-spacing:-.02em}
+#main-nav-tabs:has(#tab-reportes:not([hidden])) .nav-tab{min-width:0!important;padding-left:1px!important;padding-right:1px!important}
+}
+</style>
+<script id="rp-js">
+/* Definiciones compartidas portal publico <-> modulo Reportes (generado) */
+(function(){
+const sedesPorInstitucion = {
+    foca: [
+      "Foca quirúrgica Barranquilla", "Foca Sede dos", "Foca Viva", "Foca Alkarawi",
+      "Foca Alegra", "Casona", "Foca Santa Marta Sala Azul", "Foca Santa Marta Sede Burano",
+      "Foca Cartagena Sede Castillo Grande", "Foca Cartagena Sede San Felipe", "Foca Valledupar",
+      "Foca Riohacha", "Foca Sabana larga 1", "Foca Sabanalarga 2", "Foca Malambo",
+      "Foca Barano", "Foca Galapa"
+    ],
+    viu: [
+      "VIU Quirúrgica Barranquilla", "Sede Mall Plaza Sala Azul", "VIU Viva", "VIU Valledupar"
+    ]
+  };
+const servicios = [
+    "Cirugía", "Consulta Externa", "Consulta Prioritaria", "Ayudas Diagnosticas",
+    "Baños", "Sala de espera", "Admisiones", "Área Administrativa",
+    "Área de dispensación de medicamentos", "Servicio farmacéutico interno", "Sala de procedimiento"
+  ];
+const L=t=>t.split("|"), NS="No sabe / No está seguro", SINO=["Sí","No",NS];
+const F=(k,l,t,x={})=>({k,l,t,req:true,...x}), S=(k,l,o,x)=>F(k,l,"sel",{o:L(o),...x}), M=(k,l,o,x)=>F(k,l,"multi",{o:L(o),...x});
+const nombre=F("nombre","Nombre del reportante","text"), sede=F("sede","Sede","sede"), auto=F("fechaReporte","Fecha y hora de reporte","auto",{req:false});
+const ev=(l="Evidencias")=>F("evidencias",l,"files",{req:false}), desc=(h,l="Descripción de lo ocurrido")=>F("descripcion",l,"area",{help:h});
+const anon=[F("anonimo","Deseo realizar un reporte anónimo.","check",{req:false,help:"El formulario no pide datos de identificación. No se puede garantizar anonimato absoluto: la infraestructura podría registrar datos técnicos."}),
+ F("nombre","Nombre completo","text",{si:v=>!v.anonimo}),F("cargo","Cargo o área","text",{req:false,si:v=>!v.anonimo}),F("contacto","Medio de contacto","text",{req:false,si:v=>!v.anonimo})];
+const sedeX=F("sede","Sede","sede",{extra:["No identificada","No aplica"]});
+const persona=v=>/accidente|enfermedad/.test(v.clasificacion||"")||v.afectacion;
+const PD="Protección de Datos Personales",SI="Seguridad de la Información",AMBOS=PD+" y "+SI,NOSE="No sé cómo clasificarlo";
+const T_PD=L("Acceso no autorizado a datos personales|Divulgación no autorizada de datos personales|Envío de información a destinatario incorrecto|Tratamiento de datos sin autorización cuando sea requerida|Uso de datos para finalidades no autorizadas|Pérdida o extravío de documentos|Hurto o pérdida de dispositivos con datos personales|Publicación no autorizada de imágenes o videos|Uso de canales de comunicación no autorizados|Alteración no autorizada de datos personales|Eliminación o destrucción indebida de datos|Incumplimiento de los derechos del titular|Tratamiento inadecuado de datos sensibles|Tratamiento inadecuado de datos personales de menores de edad|Transferencia o transmisión no autorizada de datos personales|Conservación o disposición inadecuada de datos personales|Otro").slice(0,-1),T_SI=L("Acceso no autorizado a sistemas de información|Compromiso o uso indebido de credenciales|Software malicioso (malware)|Secuestro de información (ransomware)|Phishing o ingeniería social|Suplantación de identidad digital|Pérdida o hurto de activos de información|Fuga o filtración de información|Alteración no autorizada de información|Eliminación o pérdida de información|Indisponibilidad de sistemas o servicios|Falla de infraestructura tecnológica|Falla en copias de seguridad|Uso de software o dispositivos no autorizados|Vulnerabilidad de seguridad identificada|Otro").slice(0,-1);
+const ns=v=>v.clasificacion===NOSE, verPD=v=>[PD,AMBOS,NOSE].includes(v.clasificacion)||v.hayDatos, verSI=v=>[SI,AMBOS,NOSE].includes(v.clasificacion)||v.hayActivo;
+const grupos=v=>{const g=[];if(v.clasificacion!==SI)g.push([ns(v)?PD:"",T_PD]);if(v.clasificacion!==PD)g.push([ns(v)?SI:"",T_SI]);g.push(["",["Otro"]]);return g;};
+const ATR={"Confidencialidad":"Acceso, consulta o divulgación no autorizada de información.","Integridad":"Modificación, alteración o afectación de la exactitud y completitud de la información.","Disponibilidad":"Imposibilidad o dificultad para acceder a la información o a los sistemas cuando se requieren.",[NS]:"El reportante no logra identificar el atributo de seguridad afectado."};
+const PEL={"Biológico":"Virus, bacterias, hongos, parásitos, picaduras, mordeduras, fluidos o excrementos.","Físico":"Ruido, iluminación, vibración, temperaturas extremas, radiaciones ionizantes y radiaciones no ionizantes.","Psicosocial":"Gestión organizacional, características de la organización del trabajo, características del grupo social de trabajo, condiciones de la tarea, interfase persona-tarea y jornada de trabajo.","Biomecánico":"Postura prolongada, mantenida o forzada; esfuerzo, movimiento repetitivo y manipulación manual de cargas.","Condiciones de seguridad":"Mecánico, eléctrico, locativo, tecnológico, accidentes de tránsito, públicos, trabajo en alturas y trabajo en espacios confinados.","Fenómenos naturales":"Movimiento sísmico, vendaval, inundación, derrumbe, lluvias y granizadas.","Químico":"Gases, vapores, polvos, ácidos y solventes de limpieza.",[NS]:"El reportante no logra identificar el tipo de peligro asociado a la situación."};
+const trab=v=>v.involucrado==="Sí, identificada";
+const MOD=[
+{p:"SP",c:"#D6456A",t:"Seguridad del Paciente",d:"Reporte de eventos adversos, incidentes y situaciones de atención insegura.",r:"Líder de Seguridad del Paciente",i:'<path d="M12 21s-7-4.6-7-10.5A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 7 4.5C19 16.4 12 21 12 21Z"/>',f:[anon[0],F("nombre","Nombre del reportante","text",{si:v=>!v.anonimo}),
+ S("clasificacion","Clasificación preliminar del evento","Evento adverso|Incidente (sin daño al paciente)|Indicio de atención insegura|Complicación clínica|No sé cómo clasificarlo",{help:"La clasificación definitiva la realizará el equipo de Seguridad del Paciente después del análisis."}),
+ S("tipo","¿Qué tipo de evento deseas reportar?","Caída de paciente|Trauma, golpe o lesión accidental|Identificación incorrecta del paciente|Evento relacionado con medicamentos|Evento relacionado con dispositivos médicos|Evento relacionado con equipos biomédicos|Evento relacionado con procedimientos quirúrgicos|Evento relacionado con anestesia o sedación|Infección asociada a la atención en salud (IAAS)|Falla en el proceso asistencial|Falla en la comunicación asistencial|Evento relacionado con el diagnóstico|Evento relacionado con ayudas diagnósticas|Evento relacionado con la historia clínica|Evento relacionado con el consentimiento informado|Evento relacionado con referencia y contrarreferencia|Evento relacionado con gases medicinales|Evento relacionado con infraestructura y ambiente físico|Quemadura o lesión térmica o química|Otro",{esp:"Especifique el tipo de evento"}),
+ sede,F("servicio","Servicio donde se presentó el evento","sel",{o:servicios}),F("fecha","Fecha del incidente o evento","date",{unk:"Fecha desconocida"}),auto,
+ S("pacienteEstado","Identificación del paciente","Identificado|No identificado|No aplica",{opc:v=>v.clasificacion==="Indicio de atención insegura"}),
+ F("paciente","Número o dato de identificación del paciente","text",{si:v=>v.pacienteEstado==="Identificado"}),
+ desc("Describa de forma clara y objetiva lo sucedido, incluyendo qué ocurrió, dónde, cuándo y cómo se identificó el evento. Enfóquese en los hechos observados, sin hacer suposiciones ni señalar responsables. Incluya únicamente la información necesaria para la gestión del reporte."),ev("Fotografías o evidencias")]},
+{p:"PDPSI",c:"#7C3AED",t:"Protección de Datos Personales y Seguridad de la Información",d:"Reporte de incidentes e incumplimientos relacionados con el tratamiento y protección de datos personales, así como situaciones que comprometan la seguridad de la información institucional.",i:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9a2 2 0 0 1 4 0v2"/>',f:[nombre,sede,
+ S("clasificacion","Clasificación preliminar del reporte",[PD,SI,NOSE].join("|")),
+ S("tipo","¿Qué tipo de situación deseas reportar?","",{opc:ns,si:v=>v.clasificacion,dyn:v=>grupos(v),esp:"Especifica la situación *"}),
+ M("adicionales","Tipificaciones adicionales","",{req:false,si:v=>v.clasificacion===AMBOS||ns(v),dyn:v=>grupos(v)}),
+ F("hayDatos","Hay datos personales afectados","check",{req:false,si:v=>v.clasificacion===SI}),
+ F("hayActivo","Hay un activo de información involucrado","check",{req:false,si:v=>v.clasificacion===PD}),
+ M("tipoDato","Tipo de dato personal comprometido","Datos públicos|Datos semiprivados|Datos privados|Datos sensibles|"+NS,{x:NS,si:verPD,opc:ns}),
+ S("menores","¿La situación involucra datos personales de niños, niñas o adolescentes?",SINO.join("|"),{si:verPD,opc:ns}),
+ M("titulares","¿De quién son los datos personales afectados?","Paciente o usuario|Familiar o acompañante|Empleado o colaborador|Excolaborador|Proveedor|Contratista|Otro tercero|No identificado",{x:"No identificado",si:verPD,opc:ns}),
+ F("numero","Número aproximado de personas afectadas","num",{si:verPD,opc:ns,unk:"No se conoce"}),
+ S("sistema","Sistema o activo afectado","Historia clínica electrónica|Correo institucional|Red / Wi-Fi|Equipos de cómputo|Servidores|Aplicativo web|Copias de seguridad|Dispositivos móviles|Medios de almacenamiento extraíble|Bases de datos|Documentos físicos|Otro|No identificado|No aplica",{si:verSI,opc:ns}),
+ M("atributos","¿Qué atributo de seguridad considera afectado?",Object.keys(ATR).join("|"),{x:NS,si:verSI,opc:ns,info:ATR}),
+ F("fecha","Fecha y hora de ocurrencia","dt",{unk:"No se conoce"}),F("deteccion","Fecha y hora de identificación o detección","dt"),auto,
+ S("estado","Estado actual del incidente","Activo / En curso|Controlado|No estoy seguro"),
+ desc("Describa de forma clara y objetiva lo sucedido, indicando qué ocurrió, dónde, cuándo y cómo se identificó la situación, los datos personales, sistemas o activos de información comprometidos y las medidas adoptadas hasta el momento, cuando aplique. Enfóquese en los hechos observados, sin realizar suposiciones ni señalar responsables. Evite incluir información personal que no sea necesaria para la gestión del reporte."),ev()]},
+{p:"SST",c:"#D97706",t:"Seguridad y Salud en el Trabajo",d:"Reporte de accidentes, incidentes laborales, actos y condiciones inseguras.",r:"Responsable del SG-SST",i:'<path d="M4 20h16"/><path d="M6 20V10l6-5 6 5v10"/><path d="M10 20v-6h4v6"/>',f:[nombre,
+ S("involucrado","¿Hay un trabajador involucrado o afectado?","Sí, identificada|No identificado|No aplica"),
+ F("trabajador","Nombre completo del trabajador involucrado o afectado","text",{si:trab}),
+ F("documento","Número de identificación del trabajador involucrado o afectado","text",{si:trab}),sede,F("servicio","Área o servicio donde ocurrió","sel",{o:servicios}),
+ S("clasificacion","Clasificación preliminar del reporte","Presunto accidente de trabajo|Incidente de trabajo (casi accidente)|Sospecha de enfermedad laboral|Condición insegura|Acto inseguro|Otro",{help:"Es preliminar y deberá ser validada por el responsable del SG-SST."}),
+ S("tipo","¿Qué tipo de situación deseas reportar?","Caída al mismo nivel|Caída a diferente nivel|Golpe o choque contra objetos|Caída de objetos|Atrapamiento|Corte o laceración|Accidente cortopunzante|Exposición a fluidos biológicos|Exposición a sustancias químicas|Sobreesfuerzo físico|Movimientos repetitivos|Posturas prolongadas o inadecuadas|Contacto eléctrico|Quemadura|Agresión física o verbal|Accidente de tránsito|Exposición a factores psicosociales|Condición locativa insegura|Falla de maquinaria, equipos o herramientas|Uso inadecuado o ausencia de elementos de protección personal (EPP)|Otro"),
+ F("peligro","Tipo de peligro asociado","cards",{info:PEL}),
+ F("afectacion","Hubo una afectación física o de salud","check",{req:false,si:v=>v.clasificacion&&!/accidente|enfermedad/.test(v.clasificacion)}),
+ S("parte","Parte del cuerpo afectada","Cabeza|Rostro|Ojos|Cuello|Hombros|Brazos|Codos|Muñecas|Manos y dedos|Tórax|Abdomen|Espalda|Cadera|Piernas|Rodillas|Tobillos|Pies|Múltiples partes del cuerpo|No aplica|Otro",{si:persona}),
+ F("fecha","Fecha y hora del evento","dt",{unk:"Fecha desconocida"}),auto,S("atencion","¿Requirió atención médica?","Sí|No|No aplica",{si:persona}),desc("Describa de forma clara y objetiva lo sucedido, indicando qué ocurrió, dónde, cuándo y cómo se identificó la situación, así como las condiciones presentes al momento del evento y las medidas adoptadas, cuando aplique. Enfóquese en los hechos observados, sin hacer suposiciones ni señalar responsables."),ev()]},
+{p:"SARLAFT",c:"#0F766E",t:"SARLAFT – LA/FT/FPADM",d:"Reporte de señales de alerta y posibles operaciones inusuales relacionadas con el lavado de activos, financiación del terrorismo y financiación de la proliferación de armas de destrucción masiva.",r:"Oficial de Cumplimiento o responsable autorizado",i:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="M12 8v5M12 16h.01"/>',
+ sub:"Sistema de Administración del Riesgo de Lavado de Activos, Financiación del Terrorismo y Financiación de la Proliferación de Armas de Destrucción Masiva.",
+ aviso:"🔒 La información suministrada será tratada de manera reservada y gestionada exclusivamente por el personal autorizado. El presente formulario constituye un canal interno de reporte y no corresponde a un Reporte de Operación Sospechosa (ROS) ante la UIAF. La clasificación definitiva y la necesidad de realizar reportes externos corresponden al Oficial de Cumplimiento o responsable autorizado.",f:[...anon,sedeX,
+ S("clasificacion","Clasificación preliminar del reporte","Señal de alerta|Posible operación inusual|Posible operación sospechosa|Incumplimiento de controles SARLAFT|No sé cómo clasificarlo|Otro"),
+ S("tipo","¿Qué tipo de situación deseas reportar?","Operaciones en efectivo inusuales|Fraccionamiento de operaciones|Pagos realizados por terceros sin justificación aparente|Inconsistencias en documentación|Posible falsedad o adulteración documental|Negativa injustificada a suministrar información|Inconsistencias en el origen de los recursos|Operaciones sin justificación económica aparente|Posible coincidencia en listas restrictivas o vinculantes|Inconsistencias en la identificación del beneficiario final|Movimientos financieros atípicos|Contratación con contrapartes de riesgo|Incumplimiento de la debida diligencia|Omisión de controles SARLAFT|Otro"),
+ S("contraparte","Contraparte relacionada","Paciente o usuario|Proveedor|Contratista|Colaborador|Cliente institucional|Accionista o asociado|Aliado estratégico|Otro|No identificado"),
+ F("area","Área o proceso relacionado","text"),F("fecha","Fecha de identificación de la situación","date",{unk:"Fecha desconocida"}),auto,F("valor","Valor aproximado de la operación (COP)","num",{req:false}),
+ desc("Describa de manera clara y objetiva la situación identificada, indicando los hechos observados, las personas o contrapartes relacionadas, las fechas y demás información relevante, cuando se conozca. Evite emitir juicios, realizar acusaciones o afirmar la existencia de actividades ilícitas sin el análisis correspondiente.","Descripción de los hechos"),ev("Documentos, fotografías o evidencias")]},
+{p:"SICOF",c:"#9F1239",t:"SICOF – Corrupción, Opacidad y Fraude",d:"Reporte de posibles situaciones de corrupción, opacidad y fraude.",r:"Responsable designado del SICOF",i:'<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7h6ZM19 7l-3 7h6Z"/>',
+ sub:"Subsistema de Administración del Riesgo de Corrupción, Opacidad y Fraude.",aviso:"🔒 La información suministrada será tratada de manera reservada y su consulta estará restringida al personal autorizado para la gestión y análisis del reporte.",f:[...anon,sedeX,
+ S("clasificacion","Clasificación preliminar del reporte","Posible acto de corrupción|Posible acto de fraude|Posible acto de opacidad|Conflicto de interés|Incumplimiento de controles institucionales|No sé cómo clasificarlo|Otro"),
+ S("tipo","¿Qué tipo de situación deseas reportar?","Soborno o cohecho|Conflicto de interés no declarado|Favorecimiento indebido de terceros|Apropiación indebida de recursos|Fraude financiero o contable|Fraude en facturación de servicios de salud|Falsificación o adulteración documental|Manipulación de información institucional|Ocultamiento de información|Irregularidades en contratación|Irregularidades en compras y adquisiciones|Cobros indebidos|Abuso de autoridad|Uso indebido de recursos institucionales|Recepción indebida de regalos o beneficios|Obstrucción de actividades de control o auditoría|Otro"),
+ S("area","Área o proceso relacionado","Gerencia|Contratación|Compras y adquisiciones|Facturación|Cartera|Contabilidad|Tesorería|Talento Humano|Atención Asistencial|Admisiones|Servicio Farmacéutico|Tecnología de la Información|Calidad|Otro|No identificado"),
+ F("fecha","Fecha de ocurrencia o identificación de la situación","date",{unk:"Fecha desconocida"}),auto,
+ desc("Describa los hechos identificados de manera clara y objetiva, indicando qué ocurrió, dónde, cuándo y cómo tuvo conocimiento de la situación. Incluya únicamente la información relevante y evite realizar acusaciones o emitir juicios sin contar con los elementos correspondientes.","Descripción de los hechos"),ev("Documentos, fotografías o evidencias")]}];
+
+
+window.QREP_DEF={sedes:sedesPorInstitucion,servicios,MOD,L,T_PD,T_SI,PD,SI,AMBOS,NOSE,DB:'https://qualisig-auditorias-default-rtdb.firebaseio.com',INST:{foca:{n:'FOCA',d:'Fundación Oftalmológica del Caribe'},viu:{n:'VIU',d:'Clínica Oftalmológica Internacional'}}};
+})();
+/* ═══ Módulo Reportes · seguimiento de los reportes recibidos por QR ═══ */
+window.QREP=(function(){
+'use strict';
+const D=window.QREP_DEF, MODS=D.MOD.map(m=>m.p), INFO={}; D.MOD.forEach(m=>INFO[m.p]=m);
+const CORTO={SP:'Paciente',PDPSI:'Datos y seguridad',SST:'SST',SARLAFT:'SARLAFT',SICOF:'SICOF'};
+const ESTADOS=[['Recibido','#D97706'],['En análisis','#2563EB'],['En gestión','#7C3AED'],['En seguimiento','#0F766E'],['Cerrado','#157A3C']];
+const PLAZO={Alta:5,Media:15,Baja:30};
+const BOOT_EMAILS=['adminbolcas@qualisig.co'];
+const S={uid:null,admin:false,rol:{},rep:{},ges:{},refs:[],tab:'panel',sel:null,fil:{q:'',mod:'',inst:'',estado:'',sede:'',desde:'',hasta:'',venc:false},conocidos:null,acceso:{},admins:{}};
+const $=id=>document.getElementById(id);
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=(m,t)=>{try{showToast(m,t||'info');}catch(e){}};
+const fecha=t=>t?new Date(t).toLocaleString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const dia=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'America/Bogota'});
+const yo=()=>{const u=auth.currentUser||{};let n='';try{n=(_allPerfiles[u.uid]||{}).nombre||'';}catch(e){}return n||u.displayName||u.email||'';};
+const puedeGestionar=m=>S.admin||S.rol[m]==='gestor';
+const misMods=()=>S.admin?MODS:MODS.filter(m=>S.rol[m]);
+
+/* ── acceso y datos en vivo ── */
+const lee=p=>db.ref(p).once('value').then(s=>s.val()).catch(()=>null);
+async function boot(u){
+  S.refs.forEach(r=>r.off());S.refs=[];S.rep={};S.ges={};S.rol={};S.admin=false;S.conocidos=null;S.sel=null;S.uid=u?u.uid:null;
+  const tab=$('tab-reportes');if(!tab)return;
+  if(!u){tab.hidden=true;return;}
+  S.admin=BOOT_EMAILS.includes((u.email||'').toLowerCase())||(await lee('config/reportes/admins/'+u.uid))===true;
+  if(!S.admin)await Promise.all(MODS.map(async m=>{const v=await lee('config/reportes/acceso/'+m+'/'+u.uid);if(v==='gestor'||v==='lector')S.rol[m]=v;}));
+  if(S.uid!==u.uid)return;
+  tab.hidden=!misMods().length;if(tab.hidden)return;
+  misMods().forEach(m=>{
+    const a=db.ref('reportes/'+m),b=db.ref('reportes_gestion/'+m);S.refs.push(a,b);
+    a.on('value',s=>{S.rep[m]=s.val()||{};cambio();},()=>{S.rep[m]={};S.error=true;cambio();});
+    b.on('value',s=>{S.ges[m]=s.val()||{};cambio();},()=>{S.ges[m]={};cambio();});
+  });
+}
+function lista(){
+  const out=[];misMods().forEach(m=>Object.entries(S.rep[m]||{}).forEach(([id,r])=>{
+    const g=(S.ges[m]||{})[id]||{},d=r.data||{},estado=g.estado||'Recibido',prioridad=g.prioridad||'Media';
+    const fin=estado==='Cerrado'?(g.cerradoEn||g.updatedAt||Date.now()):Date.now(),dias=Math.max(0,Math.floor((fin-(r.createdAt||0))/864e5));
+    const copia=!!(r.remitidoDe&&(S.rep[r.remitidoDe]||{})[id.slice(0,-(r.remitidoDe.length+1))]);
+    out.push({copia,id,m,r,g,d,estado,prioridad,dias,vencido:estado!=='Cerrado'&&dias>PLAZO[prioridad],anon:d.anonimo==='Sí'});}));
+  return out.sort((a,b)=>(b.r.createdAt||0)-(a.r.createdAt||0));
+}
+let rT=0;
+function cambio(){
+  clearTimeout(rT);rT=setTimeout(()=>{
+    const L=lista(),ids=new Set(L.map(x=>x.m+x.id));
+    if(S.conocidos){const n=L.filter(x=>!S.conocidos.has(x.m+x.id));if(n.length)toast(n.length===1?'Nuevo reporte: '+n[0].r.radicado:n.length+' reportes nuevos','info');}
+    if(misMods().every(m=>S.rep[m]))S.conocidos=ids;
+    const t=$('tab-reportes'),p=L.filter(x=>x.estado==='Recibido').length;let b=t.querySelector('.qs-nb');if(!b){b=document.createElement('b');b.className='qs-nb';t.append(b);}b.textContent=p||'';b.style.display=p?'':'none';
+    if($('module-reportes').classList.contains('active')){
+      // no repintar encima de lo que la persona está escribiendo
+      const f=document.activeElement;if(S.sel&&f&&f.closest&&f.closest('#rp-form, #rp-nota'))return;
+      if(S.tab==='accesos'||S.tab==='qr')return;
+      render();}
+  },120);
+}
+function filtrados(){
+  const f=S.fil,q=f.q.trim().toLowerCase();
+  return lista().filter(x=>(!f.mod||x.m===f.mod)&&(!f.inst||x.r.inst===f.inst)&&(!f.estado||(f.estado==='abiertos'?x.estado!=='Cerrado':x.estado===f.estado))&&(!f.sede||x.d.sede===f.sede)&&(!f.venc||x.vencido)&&(!f.desde||dia(x.r.createdAt)>=f.desde)&&(!f.hasta||dia(x.r.createdAt)<=f.hasta)&&(!q||[x.r.radicado,x.g.responsable,...Object.values(x.d)].join(' ').toLowerCase().includes(q)));
+}
+
+/* ── vistas ── */
+function init(){render();}
+function render(){
+  const root=$('rp-root');if(!root)return;
+  const tabs=[['panel','Panel'],['lista','Seguimiento'],['informes','Informes'],['qr','Código QR']].concat(S.admin?[['accesos','Accesos']]:[]);
+  root.innerHTML=`<div class="rp"><div class="rp-h"><div><h2>Portal de reportes</h2><p>Reportes recibidos por QR, en tiempo real. ${S.admin?'Ves todos los tipos.':'Ves: '+esc(misMods().map(m=>CORTO[m]).join(', '))+'.'}</p></div></div><div class="rp-tabs" role="tablist">${tabs.map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${t}</button>`).join('')}</div><div id="rp-body"></div></div>`;
+  const b=$('rp-body');
+  if(S.error&&!lista().length){b.innerHTML='<div class="rp-card rp-vacio">No se pudieron leer los reportes. Verifica que las reglas de seguridad del módulo estén publicadas en Firebase.</div>';}
+  else if(S.sel)detalle(b);else({panel,lista:tabla,informes,qr,accesos}[S.tab]||panel)(b);
+}
+function barras(tit,pares,max){
+  const m=Math.max(1,...pares.map(p=>p[1]));
+  return `<div class="rp-card"><h3>${tit}</h3>${pares.length?pares.slice(0,max||8).map(([k,n])=>`<div class="rp-bar" title="${esc(k)}: ${n}"><span>${esc(k)}</span><span><i style="width:${n/m*100}%"></i></span><b>${n}</b></div>`).join(''):'<div class="rp-vacio">Sin datos todavía</div>'}</div>`;
+}
+const contar=(L,fn)=>{const o={};L.forEach(x=>{const k=fn(x);if(k)o[k]=(o[k]||0)+1;});return Object.entries(o).sort((a,b)=>b[1]-a[1]);};
+function panel(b){
+  const L=lista().filter(x=>!x.copia),ab=L.filter(x=>x.estado!=='Cerrado'),cer=L.filter(x=>x.estado==='Cerrado');
+  const prom=cer.length?Math.round(cer.reduce((s,x)=>s+x.dias,0)/cer.length):null;
+  const kpis=[[L.length,'Reportes totales',{}],[L.filter(x=>x.estado==='Recibido').length,'Sin gestionar',{estado:'Recibido'}],[ab.length,'Abiertos',{estado:'abiertos'}],[L.filter(x=>x.vencido).length,'Fuera de plazo',{venc:true},'mal'],[cer.length,'Cerrados'+(prom!=null?` · ${prom} días en promedio`:''),{estado:'Cerrado'}]];
+  const meses=[];const n=new Date();for(let i=5;i>=0;i--){const d=new Date(n.getFullYear(),n.getMonth()-i,1),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');meses.push([d.toLocaleDateString('es-CO',{month:'short'}),L.filter(x=>dia(x.r.createdAt).startsWith(k)).length]);}
+  const mx=Math.max(1,...meses.map(m=>m[1]));
+  b.innerHTML=`<div class="rp-kpis">${kpis.map((k,i)=>`<button class="rp-kpi ${k[3]&&k[0]?k[3]:''}" data-kpi="${i}"><b>${k[0]}</b><span>${k[1]}</span></button>`).join('')}</div><div class="rp-grid">
+  <div class="rp-card"><h3>Reportes por mes</h3><div class="rp-mes">${meses.map(m=>`<div title="${m[0]}: ${m[1]}"><span>${m[1]||''}</span><i style="height:${m[1]/mx*110}px"></i><span>${m[0]}</span></div>`).join('')}</div></div>
+  ${barras('Por tipo de reporte',contar(L,x=>CORTO[x.m]))}${barras('Por sede',contar(L,x=>x.d.sede))}${barras('Situaciones más frecuentes',contar(L,x=>x.d.tipo))}${barras('Por estado',contar(L,x=>x.estado))}${barras('Por institución',contar(L,x=>x.r.inst))}</div>`;
+  b.querySelectorAll('[data-kpi]').forEach(e=>e.onclick=()=>{S.fil=Object.assign({q:'',mod:'',inst:'',estado:'',sede:'',desde:'',hasta:'',venc:false},kpis[+e.dataset.kpi][2]);S.tab='lista';render();});
+}
+const opt=(v,t,s)=>`<option value="${esc(v)}" ${v===s?'selected':''}>${esc(t)}</option>`;
+function filtrosHTML(){
+  const f=S.fil,sedes=[...new Set(lista().map(x=>x.d.sede).filter(Boolean))].sort();
+  return `<div class="rp-fil"><input type="search" data-f="q" placeholder="Buscar radicado, palabra o responsable" value="${esc(f.q)}" aria-label="Buscar">
+  <select data-f="mod" aria-label="Tipo">${opt('','Todos los tipos',f.mod)}${misMods().map(m=>opt(m,CORTO[m],f.mod)).join('')}</select>
+  <select data-f="inst" aria-label="Institución">${opt('','FOCA y VIU',f.inst)}${opt('FOCA','FOCA',f.inst)}${opt('VIU','VIU',f.inst)}</select>
+  <select data-f="estado" aria-label="Estado">${opt('','Todos los estados',f.estado)}${opt('abiertos','Abiertos',f.estado)}${ESTADOS.map(e=>opt(e[0],e[0],f.estado)).join('')}</select>
+  <select data-f="sede" aria-label="Sede">${opt('','Todas las sedes',f.sede)}${sedes.map(s=>opt(s,s,f.sede)).join('')}</select>
+  <input type="date" data-f="desde" value="${f.desde}" title="Desde" aria-label="Desde"><input type="date" data-f="hasta" value="${f.hasta}" title="Hasta" aria-label="Hasta">
+  ${f.venc?'<button class="rp-btn" data-act="quitar-venc">Fuera de plazo ✕</button>':''}</div>`;
+}
+const estHTML=e=>`<span class="rp-est" style="--c:${(ESTADOS.find(x=>x[0]===e)||ESTADOS[0])[1]}">${esc(e)}</span>`;
+function filas(L){
+  return L.length?`<div class="rp-tw rp-lista"><table><thead><tr><th>Radicado</th><th>Tipo</th><th>Situación</th><th>Sede</th><th>Estado</th><th>Responsable</th><th>Días</th></tr></thead><tbody>${L.map(x=>`<tr tabindex="0" data-open="${x.m}|${esc(x.id)}"><td><code>${esc(x.r.radicado)}</code><small>${fecha(x.r.createdAt)}</small></td><td><span class="rp-mod">${CORTO[x.m]}</span>${x.copia?'<small>Copia remitida</small>':''}</td><td>${esc(x.d.tipo||x.d.clasificacion||'—')}<small>${esc((x.d.descripcion||'').slice(0,90))}</small></td><td>${esc(x.d.sede||'—')}<small>${esc(x.r.inst)}</small></td><td>${estHTML(x.estado)}<small>Prioridad ${esc(x.prioridad.toLowerCase())}</small></td><td>${esc(x.g.responsable||'Sin asignar')}</td><td class="${x.vencido?'rp-venc':''}">${x.dias}${x.vencido?' ⚠':''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="rp-card rp-vacio">No hay reportes con estos filtros.</div>';
+}
+function tabla(b){
+  b.innerHTML=filtrosHTML()+'<div id="rp-res"></div>';$('rp-res').innerHTML=filas(filtrados());
+  enlazarFiltros(b,()=>$('rp-res').innerHTML=filas(filtrados()));
+}
+function enlazarFiltros(b,pinta){
+  b.querySelectorAll('[data-f]').forEach(i=>i.addEventListener(i.tagName==='SELECT'?'change':'input',()=>{S.fil[i.dataset.f]=i.value;pinta();}));
+  const q=b.querySelector('[data-act=quitar-venc]');if(q)q.onclick=()=>{S.fil.venc=false;render();};
+}
+
+/* ── ficha del reporte ── */
+const etiqueta=(m,k)=>(INFO[m].f.find(f=>f.k===k)||{}).l||k;
+function detalle(b){
+  const x=lista().find(y=>y.m===S.sel.m&&y.id===S.sel.id);
+  if(!x){S.sel=null;return render();}
+  const ed=puedeGestionar(x.m),g=x.g,paso=ESTADOS.findIndex(e=>e[0]===x.estado);
+  const campos=INFO[x.m].f.map(f=>f.k).filter(k=>x.d[k]);Object.keys(x.d).forEach(k=>{if(!campos.includes(k))campos.push(k);});
+  const inp=(k,l,t,c)=>`<label class="${c||''}">${l}${t==='area'?`<textarea name="${k}" maxlength="4000" ${ed?'':'disabled'}>${esc(g[k]||'')}</textarea>`:`<input type="${t}" name="${k}" value="${esc(g[k]||'')}" ${ed?'':'disabled'}>`}</label>`;
+  const sel=(k,l,o,v)=>`<label>${l}<select name="${k}" ${ed?'':'disabled'}>${o.map(q=>opt(q,q||'Sin definir',v)).join('')}</select></label>`;
+  const log=Object.values(g.log||{}).sort((a,z)=>z.t-a.t);
+  b.innerHTML=`<div class="rp-fil"><button class="rp-btn" data-act="volver"><i class="fas fa-arrow-left"></i> Volver</button><span style="flex:1"></span><button class="rp-btn" data-act="pdf"><i class="fas fa-file-pdf"></i> Informe PDF del caso</button></div>
+  <div class="rp-card" style="margin-bottom:14px"><div class="rp-h" style="margin:0 0 12px"><div><h2>${esc(x.r.radicado)}</h2><p>${esc(INFO[x.m].t)} · ${esc(x.r.inst)} · recibido ${fecha(x.r.createdAt)} · ${x.anon?'reporte anónimo':'reporte identificado'}${x.r.remitidoDe?' · remitido desde '+esc(CORTO[x.r.remitidoDe]||x.r.remitidoDe):''}</p></div><div class="${x.vencido?'rp-venc':''}">${x.dias} días ${x.estado==='Cerrado'?'hasta el cierre':'abierto'}${x.vencido?' · fuera de plazo':''}</div></div>
+  <div class="rp-flujo">${ESTADOS.map((e,i)=>`<button data-est="${e[0]}" class="${i<=paso?'on':''}" ${ed?'':'disabled'}>${e[0]}</button>`).join('')}</div></div>
+  <div class="rp-det"><div class="rp-card"><h3>Lo que se reportó</h3><dl class="rp-dl">${campos.map(k=>`<div><dt>${esc(etiqueta(x.m,k))}</dt><dd>${esc(x.d[k])}</dd></div>`).join('')}</dl>
+  ${x.r.nAdj?`<h3 style="margin-top:18px">Evidencias (${+x.r.nAdj})</h3><div class="rp-adj" id="rp-adj">${S.sel.adj?'':'<button class="rp-btn" data-act="adj"><i class="fas fa-paperclip"></i> Ver evidencias</button>'}</div>`:''}</div>
+  <div style="display:flex;flex-direction:column;gap:14px;min-width:0"><form class="rp-card" id="rp-form"><h3>Gestión del caso</h3><div class="rp-form">
+  ${sel('prioridad','Prioridad',['Alta','Media','Baja'],x.prioridad)}${inp('responsable','Responsable asignado','text')}
+  ${inp('clasificacion','Clasificación definitiva','text','f')}
+  ${inp('fechaAnalisis','Fecha de análisis','date')}${sel('prevenibilidad','Prevenibilidad',['','Prevenible','No prevenible','No aplica'],g.prevenibilidad||'')}
+  ${inp('analisis','Análisis','area','f')}${inp('acciones','Acciones definidas','area','f')}${inp('resultado','Resultado','area','f')}
+  ${inp('fechaSeguimiento','Fecha de seguimiento','date')}<label>Fecha de cierre<input type="text" disabled value="${g.cerradoEn?fecha(g.cerradoEn):'—'}"></label>
+  ${inp('observaciones','Observaciones','area','f')}</div>${ed?'<div class="rp-fil" style="margin:14px 0 0"><button class="rp-btn pri" type="submit">Guardar gestión</button></div>':'<p style="font-size:12px;color:var(--rp-m)">Tienes acceso de solo lectura.</p>'}</form>
+  <div class="rp-card"><h3>Trazabilidad</h3>${ed?`<div class="rp-fil" id="rp-nota"><input type="text" id="rp-nt" maxlength="1000" placeholder="Escribe una nota de seguimiento" style="flex:1"><button class="rp-btn" data-act="nota">Agregar</button></div>
+  <div class="rp-fil"><select id="rp-rem" aria-label="Remitir a"><option value="">Remitir copia a otro proceso…</option>${MODS.filter(m=>m!==x.m).map(m=>opt(m,CORTO[m],'')).join('')}</select><button class="rp-btn" data-act="remitir">Remitir</button></div>`:''}
+  <ul class="rp-log">${log.map(l=>`<li>${esc(l.txt)}<small>${esc(l.nombre)} · ${fecha(l.t)}</small></li>`).join('')}<li>Reporte recibido por el portal<small>${fecha(x.r.createdAt)}</small></li></ul></div></div></div>`;
+  if(S.sel.adj)pintaAdj(S.sel.adj);
+  b.querySelectorAll('[data-est]').forEach(e=>e.onclick=()=>cambiarEstado(x,e.dataset.est));
+  $('rp-form').onsubmit=e=>{e.preventDefault();guardar(x,e.target);};
+}
+const logEntry=txt=>({t:firebase.database.ServerValue.TIMESTAMP,uid:S.uid,nombre:String(yo()).slice(0,100),txt:txt.slice(0,1500)});
+async function escribir(x,campos,textos){
+  const base='reportes_gestion/'+x.m+'/'+x.id+'/',up={};
+  Object.entries(campos).forEach(([k,v])=>up[base+k]=v);
+  textos.forEach(t=>up[base+'log/'+db.ref().push().key]=logEntry(t));
+  up[base+'updatedAt']=firebase.database.ServerValue.TIMESTAMP;up[base+'updatedBy']=S.uid;
+  try{await db.ref().update(up);return true;}catch(e){toast('No se pudo guardar: '+(/PERMISSION/i.test(e.code||e.message)?'faltan permisos.':e.message),'error');return false;}
+}
+async function cambiarEstado(x,e){
+  if(e===x.estado)return;
+  if(e==='Cerrado'&&!((($('rp-form')||{}).resultado||{}).value||x.g.resultado||'').trim())return toast('Antes de cerrar, escribe el resultado y guarda la gestión.','error');
+  const c={estado:e,cerradoEn:e==='Cerrado'?firebase.database.ServerValue.TIMESTAMP:null};
+  const form=$('rp-form'),extra=cambiosForm(x,form);
+  if(await escribir(x,Object.assign(extra.c,c),extra.t.concat('Estado: '+x.estado+' → '+e))){document.activeElement.blur();toast('Estado actualizado','success');}
+}
+const NOMBRES={prioridad:'Prioridad',responsable:'Responsable',clasificacion:'Clasificación definitiva',fechaAnalisis:'Fecha de análisis',prevenibilidad:'Prevenibilidad',analisis:'Análisis',acciones:'Acciones',resultado:'Resultado',fechaSeguimiento:'Fecha de seguimiento',observaciones:'Observaciones'};
+function cambiosForm(x,form){
+  const c={},t=[];if(!form)return{c,t};
+  Object.keys(NOMBRES).forEach(k=>{const el=form.elements[k];if(!el)return;const v=el.value.trim(),a=k==='prioridad'?x.prioridad:(x.g[k]||'');if(v!==a){c[k]=v||null;t.push(NOMBRES[k]+': '+(v?(v.length>160?v.slice(0,160)+'…':v):'(vacío)'));}});
+  return{c,t};
+}
+async function guardar(x,form){
+  const {c,t}=cambiosForm(x,form);if(!t.length)return toast('No hay cambios por guardar.');
+  document.activeElement.blur();
+  if(await escribir(x,c,[t.join('\n')]))toast('Gestión guardada','success');
+}
+async function nota(x){const i=$('rp-nt'),v=i.value.trim();if(!v)return;i.value='';i.blur();if(!await escribir(x,{},['Nota: '+v]))i.value=v;}
+async function remitir(x){
+  const dest=$('rp-rem').value;if(!dest)return toast('Elige el proceso de destino.');
+  if(!confirm(`Se enviará una copia de ${x.r.radicado} a ${CORTO[dest]}, para que la vean las personas con acceso a ese proceso. ¿Continuar?`))return;
+  const id=x.id+'-'+x.m;
+  try{
+    await db.ref('reportes/'+dest+'/'+id).set({v:1,radicado:x.r.radicado,inst:x.r.inst,mod:dest,createdAt:firebase.database.ServerValue.TIMESTAMP,nAdj:0,remitidoDe:x.m,data:x.d});
+    await escribir(x,{},['Remitido a '+CORTO[dest]+(x.r.nAdj?' (sin las evidencias adjuntas)':'')]);toast('Copia remitida','success');
+  }catch(e){toast('No se pudo remitir (puede que ya se haya enviado a ese proceso).','error');}
+}
+async function verAdj(x){
+  const s=await db.ref('reportes_adj/'+x.m+'/'+x.id).once('value').catch(()=>null);
+  if(!s)return toast('No se pudieron abrir las evidencias.','error');
+  S.sel.adj=Object.values(s.val()||{});pintaAdj(S.sel.adj);
+}
+const seguro=d=>/^data:(image\/(jpeg|png|webp|heic)|application\/(pdf|octet-stream|vnd\.openxmlformats-officedocument\.[\w.]+))?;base64,[A-Za-z0-9+/=]+$/.test(d)||/^data:;base64,/.test(d);
+function pintaAdj(L){
+  const c=$('rp-adj');if(!c)return;c.textContent='';
+  L.forEach(a=>{if(!a||!seguro(String(a.data)))return;const l=document.createElement('a');l.href=a.data;l.download=String(a.nombre).replace(/[^\w.\- áéíóúñÁÉÍÓÚÑ]/g,'_');
+    if(/^data:image\/(jpeg|png|webp);/.test(a.data)){const i=document.createElement('img');i.src=a.data;i.alt='';l.append(i);}l.append(document.createTextNode(a.nombre));c.append(l);});
+}
+
+/* ── informes ── */
+const COLS=['Radicado','Fecha de registro','Institución','Módulo','Sede','Clasificación preliminar','Tipificación','Descripción','Modalidad','Estado','Prioridad','Responsable','Clasificación definitiva','Fecha de análisis','Análisis','Acciones','Prevenibilidad','Resultado','Fecha de seguimiento','Fecha de cierre','Observaciones','Días','Fuera de plazo'];
+const fila=x=>[x.r.radicado,fecha(x.r.createdAt),x.r.inst,INFO[x.m].t,x.d.sede,x.d.clasificacion,x.d.tipo,x.d.descripcion,x.anon?'Anónimo':'Identificado',x.estado,x.prioridad,x.g.responsable,x.g.clasificacion,x.g.fechaAnalisis,x.g.analisis,x.g.acciones,x.g.prevenibilidad,x.g.resultado,x.g.fechaSeguimiento,x.g.cerradoEn?fecha(x.g.cerradoEn):'',x.g.observaciones,x.dias,x.vencido?'Sí':'No'];
+/* evita que un texto escrito en el portal se ejecute como fórmula en Excel */
+const celda=v=>typeof v==='number'?v:(/^[=+\-@\t\r]/.test(v||'')?"'"+v:(v||''));
+function excel(){
+  const L=filtrados().filter(x=>!x.copia||S.fil.mod);if(!L.length)return toast('No hay reportes para exportar.');if(!window.XLSX)return toast('La librería de Excel aún no carga. Intenta de nuevo.','error');
+  const wb=XLSX.utils.book_new(),hoja=(n,cols,rows)=>{const ws=XLSX.utils.aoa_to_sheet([cols,...rows]);ws['!cols']=cols.map(c=>({wch:['Descripción','Análisis','Acciones','Resultado','Observaciones'].includes(c)?50:20}));ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(wb,ws,n);};
+  hoja('Consolidado',COLS,L.map(x=>fila(x).map(celda)));
+  misMods().forEach(m=>{const M=L.filter(x=>x.m===m);if(!M.length)return;const ks=[...new Set(M.flatMap(x=>Object.keys(x.d)))];hoja(CORTO[m].slice(0,31),['Radicado','Fecha de registro',...ks.map(k=>etiqueta(m,k))],M.map(x=>[x.r.radicado,fecha(x.r.createdAt),...ks.map(k=>celda(x.d[k]))]));});
+  XLSX.writeFile(wb,'Reportes_'+dia(Date.now())+'.xlsx');
+}
+function pdfBase(titulo,sub,orient){
+  if(!window.jspdf){toast('La librería de PDF aún no carga. Intenta de nuevo.','error');return null;}
+  const doc=new jspdf.jsPDF({orientation:orient||'portrait',unit:'mm',format:'letter'});
+  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(titulo,14,18);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);doc.text(sub,14,24);doc.setTextColor(20);
+  return doc;
+}
+const ESTILO={styles:{fontSize:8.5,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[31,71,184]},margin:{left:14,right:14}};
+const pie=doc=>{const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(120);doc.text(`Información reservada · Generado por ${yo()} el ${fecha(Date.now())} · Página ${i} de ${n}`,14,doc.internal.pageSize.getHeight()-7);}};
+function informePDF(){
+  const L=filtrados().filter(x=>!x.copia||S.fil.mod);if(!L.length)return toast('No hay reportes para el informe.');
+  const doc=pdfBase('Informe de reportes institucionales',`${S.fil.desde||'Inicio'} a ${S.fil.hasta||dia(Date.now())} · ${L.length} reportes`,'landscape');if(!doc)return;
+  const cer=L.filter(x=>x.estado==='Cerrado').length;
+  doc.autoTable(Object.assign({startY:29,head:[['Total','Abiertos','Cerrados','Fuera de plazo','% de cierre']],body:[[L.length,L.length-cer,cer,L.filter(x=>x.vencido).length,Math.round(cer/L.length*100)+'%']]},ESTILO));
+  [['Tipo de reporte',x=>INFO[x.m].t],['Sede',x=>x.d.sede],['Situación',x=>x.d.tipo],['Estado',x=>x.estado]].forEach(([t,f])=>doc.autoTable(Object.assign({startY:doc.lastAutoTable.finalY+6,head:[[t,'Cantidad']],body:contar(L,f),columnStyles:{1:{cellWidth:30,halign:'right'}}},ESTILO)));
+  doc.autoTable(Object.assign({startY:doc.lastAutoTable.finalY+8,head:[['Radicado','Fecha','Tipo','Sede','Situación','Estado','Responsable','Días']],body:L.map(x=>[x.r.radicado,fecha(x.r.createdAt),CORTO[x.m],x.d.sede||'',x.d.tipo||'',x.estado,x.g.responsable||'',x.dias])},ESTILO));
+  pie(doc);doc.save('Informe_reportes_'+dia(Date.now())+'.pdf');
+}
+function casoPDF(x){
+  const doc=pdfBase('Reporte '+x.r.radicado,`${INFO[x.m].t} · ${x.r.inst} · ${fecha(x.r.createdAt)} · ${x.estado}`);if(!doc)return;
+  const col={0:{cellWidth:52,fontStyle:'bold'}};
+  doc.autoTable(Object.assign({startY:29,head:[['Lo que se reportó','']],body:Object.entries(x.d).map(([k,v])=>[etiqueta(x.m,k),v]),columnStyles:col},ESTILO));
+  doc.autoTable(Object.assign({startY:doc.lastAutoTable.finalY+6,head:[['Gestión','']],body:[['Prioridad',x.prioridad],...Object.keys(NOMBRES).filter(k=>k!=='prioridad').map(k=>[NOMBRES[k],x.g[k]||'—']),['Fecha de cierre',x.g.cerradoEn?fecha(x.g.cerradoEn):'—']],columnStyles:col},ESTILO));
+  const log=Object.values(x.g.log||{}).sort((a,z)=>a.t-z.t);
+  if(log.length)doc.autoTable(Object.assign({startY:doc.lastAutoTable.finalY+6,head:[['Fecha','Persona','Trazabilidad']],body:log.map(l=>[fecha(l.t),l.nombre,l.txt]),columnStyles:{0:{cellWidth:32},1:{cellWidth:36}}},ESTILO));
+  pie(doc);doc.save(x.r.radicado+'.pdf');
+}
+function informes(b){
+  const cuenta=()=>$('rp-res').innerHTML=`<p style="margin:0 0 14px;font-size:13px;color:var(--rp-m)"><b>${filtrados().filter(x=>!x.copia||S.fil.mod).length}</b> reportes entran en el informe con los filtros actuales.</p>`;
+  b.innerHTML=filtrosHTML()+`<div class="rp-card"><h3>Descargar</h3><div id="rp-res"></div><div class="rp-fil" style="margin:0"><button class="rp-btn pri" data-act="xlsx"><i class="fas fa-file-excel"></i> Base de datos en Excel</button><button class="rp-btn" data-act="inf"><i class="fas fa-file-pdf"></i> Informe en PDF</button></div></div>`;
+  cuenta();enlazarFiltros(b,cuenta);
+}
+
+/* ── código QR ── */
+const urlBase=()=>location.origin+location.pathname.replace(/[^/]*$/,'')+'reporte/';
+let qrLib=null;
+const cargarQR=()=>window.qrcode?Promise.resolve():(qrLib||(qrLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.onload=ok;s.onerror=()=>{qrLib=null;s.remove();no();};document.head.append(s);})));
+function qr(b){
+  b.innerHTML=`<div class="rp-qr"><div class="rp-card"><h3>Configura el código</h3><div class="rp-form" style="grid-template-columns:1fr">
+  <label>Institución<select id="rp-qi">${opt('','Que la elija quien reporta','')}${opt('foca','FOCA','')}${opt('viu','VIU','')}</select></label>
+  <label>Sede<select id="rp-qs" disabled><option value="">Que la elija quien reporta</option></select></label>
+  <label>Enlace<input type="text" id="rp-url" readonly></label></div>
+  <div class="rp-fil" style="margin:14px 0 0"><button class="rp-btn pri" data-act="png"><i class="fas fa-download"></i> Descargar QR</button><button class="rp-btn" data-act="imprimir"><i class="fas fa-print"></i> Imprimir aviso</button><button class="rp-btn" data-act="copiar">Copiar enlace</button></div>
+  <p style="font-size:12px;color:var(--rp-m);margin:14px 0 0">El enlace solo permite diligenciar y enviar. No muestra reportes ni da entrada a Qualisig.</p></div>
+  <div class="rp-poster" id="rp-poster"><h4>¿Viste algo que debemos saber?</h4><p>Escanea y repórtalo en 3 minutos</p><div id="rp-code"></div><p><b id="rp-pt">Portal de reportes institucionales</b></p><p>Seguridad del paciente · Datos personales · SST · SARLAFT · SICOF</p><p>En una emergencia, avisa primero a tu jefe inmediato.</p></div></div>`;
+  const pinta=()=>{
+    const i=$('rp-qi').value,s=$('rp-qs').value,u=urlBase()+(i?'?i='+i+(s?'&s='+encodeURIComponent(s):''):'');$('rp-url').value=u;
+    $('rp-pt').textContent=i?D.INST[i].n+(s?' · '+s:''):'Portal de reportes institucionales';
+    cargarQR().then(()=>{const q=qrcode(0,'M');q.addData(u);q.make();S.qr=q;$('rp-code').innerHTML=q.createSvgTag({cellSize:6,margin:8,scalable:true});}).catch(()=>$('rp-code').textContent='No se pudo generar el QR. Revisa la conexión.');
+  };
+  $('rp-qi').onchange=()=>{const i=$('rp-qi').value,s=$('rp-qs');s.disabled=!i;s.innerHTML='<option value="">Que la elija quien reporta</option>'+(D.sedes[i]||[]).map(x=>opt(x,x,'')).join('');pinta();};
+  $('rp-qs').onchange=pinta;pinta();
+}
+function qrPNG(){
+  const q=S.qr;if(!q)return toast('El código aún no está listo.');
+  const n=q.getModuleCount(),k=20,m=4,c=document.createElement('canvas');c.width=c.height=(n+m*2)*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let j=0;j<n;j++)if(q.isDark(r,j))x.fillRect((j+m)*k,(r+m)*k,k,k);
+  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='QR_reportes'+($('rp-qi').value?'_'+$('rp-qi').value.toUpperCase():'')+'.png';a.click();
+}
+function imprimir(){
+  const w=window.open('','_blank');if(!w)return toast('El navegador bloqueó la ventana de impresión.','error');
+  w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>Aviso QR</title><style>body{font-family:Arial,sans-serif;text-align:center;color:#0E1A33;margin:40px}h4{font-size:34px;margin:0 0 10px}p{font-size:18px}svg{width:12cm;height:12cm;margin:20px auto;display:block}</style>${$('rp-poster').innerHTML}`);
+  w.document.close();setTimeout(()=>{w.focus();w.print();},300);
+}
+
+/* ── accesos (solo administradores) ── */
+async function accesos(b){
+  b.innerHTML='<div class="rp-card rp-vacio">Cargando…</div>';
+  const [acc,adm,per]=await Promise.all([lee('config/reportes/acceso'),lee('config/reportes/admins'),lee('perfiles')]);
+  if(S.tab!=='accesos'||!S.admin)return;
+  S.acceso=acc||{};S.admins=adm||{};
+  const P=Object.entries(per||{}).map(([uid,p])=>({uid,n:(p&&(p.nombre||p.email))||uid,e:(p&&p.email)||''})).sort((a,z)=>a.n.localeCompare(z.n));
+  b.innerHTML=`<p style="font-size:13px;color:var(--rp-m);margin:0 0 12px">Cada persona ve solo los tipos que le asignes. <b>Lector</b> consulta; <b>Gestor</b> además cambia estados y registra la gestión. <b>Administrador</b> ve todo y asigna accesos.</p>
+  <div class="rp-tw"><table><thead><tr><th>Persona</th>${MODS.map(m=>`<th>${CORTO[m]}</th>`).join('')}<th>Administrador</th></tr></thead><tbody>${P.map(p=>`<tr style="cursor:default"><td>${esc(p.n)}<small>${esc(p.e)}</small></td>${MODS.map(m=>{const v=(S.acceso[m]||{})[p.uid]||'';return `<td><select data-acc="${m}|${esc(p.uid)}" aria-label="${CORTO[m]} para ${esc(p.n)}">${opt('','Sin acceso',v)}${opt('lector','Lector',v)}${opt('gestor','Gestor',v)}</select></td>`;}).join('')}<td><input type="checkbox" data-adm="${esc(p.uid)}" ${S.admins[p.uid]===true?'checked':''} aria-label="Administrador ${esc(p.n)}"></td></tr>`).join('')}</tbody></table></div>`;
+  const set=async(path,v,el)=>{try{await db.ref(path).set(v);toast('Acceso actualizado','success');try{QCF.log('reportes','Cambió un acceso',path,String(v));}catch(e){}}catch(e){toast('No se pudo guardar el acceso. Revisa las reglas de Firebase.','error');}};
+  b.querySelectorAll('[data-acc]').forEach(s=>s.onchange=()=>{const [m,u]=s.dataset.acc.split('|');set('config/reportes/acceso/'+m+'/'+u,s.value||null,s);});
+  b.querySelectorAll('[data-adm]').forEach(c=>c.onchange=()=>set('config/reportes/admins/'+c.dataset.adm,c.checked?true:null,c));
+}
+
+document.addEventListener('click',e=>{
+  if(!e.target.closest||!e.target.closest('#rp-root'))return;
+  const t=e.target.closest('[data-tab]');if(t){S.tab=t.dataset.tab;S.sel=null;return render();}
+  const o=e.target.closest('[data-open]');if(o){const i=o.dataset.open.indexOf('|');S.sel={m:o.dataset.open.slice(0,i),id:o.dataset.open.slice(i+1)};render();return window.scrollTo(0,0);}
+  const a=e.target.closest('[data-act]');if(!a)return;
+  const x=S.sel&&lista().find(y=>y.m===S.sel.m&&y.id===S.sel.id);
+  switch(a.dataset.act){
+    case 'volver':S.sel=null;return render();
+    case 'adj':return verAdj(x);
+    case 'pdf':return casoPDF(x);
+    case 'nota':return nota(x);
+    case 'remitir':return remitir(x);
+    case 'xlsx':return excel();
+    case 'inf':return informePDF();
+    case 'png':return qrPNG();
+    case 'imprimir':return imprimir();
+    case 'copiar':return navigator.clipboard.writeText($('rp-url').value).then(()=>toast('Enlace copiado','success'));
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('#rp-root [data-open]'))e.target.click();if(e.key==='Enter'&&e.target.id==='rp-nt'){e.preventDefault();const x=lista().find(y=>y.m===S.sel.m&&y.id===S.sel.id);nota(x);}});
+auth.onAuthStateChanged(boot);
+return{init};
+})();
 </script>
 <style id="qcf-css">/* ═══ Configuración v2 (QCF) ═══ */
 .qcf-scope{--c-card:#fff;--c-ink:#0E1A33;--c-ink2:#38455F;--c-mut:#68758E;--c-line:#E4E9F2;--c-line2:#EDF0F6;--c-wash:#F7F9FC;--c-brand:#1F47B8;--c-bfill:#1F47B8;--c-bfill2:#193A98;--c-soft:#EBF0FD;--c-bline:#CFDBFA;--c-ok:#15803D;--c-okbg:#E8F6EC;--c-warn:#A15C07;--c-warnbg:#FFF4E0;--c-warnln:#F3DDB0;--c-bad:#B91C1C;--c-badbg:#FDECEC;--c-sh:0 1px 2px rgba(14,26,51,.04),0 14px 34px -24px rgba(14,26,51,.22);font-family:'Geist',system-ui,sans-serif;color:var(--c-ink)}
