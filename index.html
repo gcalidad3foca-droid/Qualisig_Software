@@ -21059,11 +21059,10 @@ window.GDS = (function(){
     return { k:'p', t: { elaboracion:'EN ELABORACIÓN', revision:'EN REVISIÓN', aprobacion:'EN APROBACIÓN' }[d.estado] || 'SIN APROBAR', x: V + ' · Sin aprobar: no usar como versión vigente' };
   }
   const SELLOS = { v:['#1F7A4D', '#EAF6EF', '#14532D', '#9BCDB1'], d:['#B3362D', '#FCEEEC', '#7F211B', '#E7ABA6'], p:['#9A6200', '#FDF3E0', '#6B4400', '#E9C788'], x:['#545C6E', '#EEF0F4', '#333A49', '#BFC5D1'] };
-  function selloHTML(s, extra, exportar){
-    const c = SELLOS[s.k], td = 'border:1px solid ' + c[3] + ';padding:6px 10px;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;line-height:1.3;';
-    const h_ = new Date(), hoy = exportar ? h_.getDate() + ' ' + 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ')[h_.getMonth()] + ' ' + h_.getFullYear() : '';
-    const der = [extra, hoy ? 'Consultado el ' + hoy : ''].filter(Boolean).join(' · ');
-    return '<table class="gd-sello k-' + s.k + '" style="width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 8px"><colgroup><col style="width:23%"><col style="width:' + (der ? 52 : 77) + '%">' + (der ? '<col style="width:25%">' : '') + '</colgroup><tr><td style="' + td + 'background-color:' + c[0] + ';border-color:' + c[0] + ';color:#FFFFFF;font-size:9pt;font-weight:bold;text-align:center">' + s.t + '</td><td style="' + td + 'background-color:' + c[1] + ';color:' + c[2] + ';font-size:8.5pt">' + E(s.x) + '</td>' + (der ? '<td style="' + td + 'background-color:' + c[1] + ';color:' + c[2] + ';font-size:8pt;text-align:right">' + E(der) + '</td>' : '') + '</tr></table>';
+  const NOMBRE = { 'VIGENTE':'Documento activo', 'DESACTUALIZADO':'Documento desactualizado', 'EN ELABORACIÓN':'Documento en elaboración', 'EN REVISIÓN':'Documento en revisión', 'EN APROBACIÓN':'Documento en aprobación', 'SIN APROBAR':'Documento sin aprobar', 'OBSOLETO':'Documento obsoleto', 'INACTIVO':'Documento inactivo', 'ELIMINADO':'Documento eliminado' };
+  function selloHTML(s, extra){
+    const c = SELLOS[s.k];
+    return '<p class="gd-sello k-' + s.k + '" style="text-align:right;margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:8pt;line-height:1.6"><span style="color:' + c[2] + ';background-color:' + c[1] + ';font-weight:bold;padding:2px 9px;border-radius:4px">' + NOMBRE[s.t] + (extra ? ' · Confidencial' : '') + '</span></p>';
   }
   const selloActual = exportar => st.mode !== 'doc' ? '' : selloHTML(sello(st.d, st.snapView && st.snapView.n, eff().fechaPub), st.pg.wm === 'confidencial' ? 'CONFIDENCIAL' : '', exportar);
   const eff = () => st.snapView ? { ...st.d, version: st.snapView.n, fechaPub: st.snapView.fecha, firmas: st.snapView.firmas || {}, estado: 'publicado' } : st.d;
@@ -22308,8 +22307,11 @@ window.GDS = (function(){
     const tabs = vo ? [['ficha', 'Ficha']].concat(canCC() ? [['cc', 'Cambios']] : []) : [['ficha', 'Ficha'], ['cc', 'Cambios'], ['coment', 'Comentarios' + (nc ? ' (' + nc + ')' : '')], ['hist', 'Historial']];
     let h;
     if (t === 'ficha') {
-      const x = fichaParts(d, { i: st.i, snaps: st.snaps, log: st.log, snapView: st.snapView, drawer: true });
-      h = x.datos + x.firmas + x.cambios + x.vers + ((A.isAdmin() || A.can('reasignar')) && FLOW.slice(0, 3).includes(d.estado) ? '<button class="gd-btn sm fc-re" data-a="reasignar"><i class="fas fa-user-gear"></i> Reasignar responsables</button>' : '');
+      const c_ = { i: st.i, snaps: st.snaps, log: st.log, snapView: st.snapView, drawer: true };
+      const n_ = st.snapView && st.snapView.n < (d.version || 0) ? st.snapView.n : 0, sn_ = n_ && pickSnap(st.snaps || {}, n_);
+      const x = sn_ ? null : fichaParts(d, c_);
+      if (sn_) { const { vd, traza, f } = datosVersion(d, st.snaps, sn_, n_); h = datosTbl(vd, { ...c_, log: [] }) + traza + firmasVersion(sn_, vd, f) + cambiosTbl({ ...vd, estado: 'obsoleto' }, { ...c_, log: [] }) + versionsTbl(d, c_); }
+      else h = x.datos + x.firmas + x.cambios + x.vers + ((A.isAdmin() || A.can('reasignar')) && FLOW.slice(0, 3).includes(d.estado) ? '<button class="gd-btn sm fc-re" data-a="reasignar"><i class="fas fa-user-gear"></i> Reasignar responsables</button>' : '');
     } else if (t === 'cc') {
       h = '';
     } else if (t === 'coment') {
@@ -22319,7 +22321,7 @@ window.GDS = (function(){
     } else {
       h = (st.log.length ? st.log.slice().reverse().map(l => '<div class="gd-lg"><b>' + E(l.accion) + '</b> · ' + E(l.nombre) + '<em>' + A.fmtT(l.fecha) + '</em>' + (l.comentario ? '<q>' + E(l.comentario) + '</q>' : '') + '</div>').join('') : '<div class="gd-empty" style="padding:26px 0">Sin movimientos.</div>');
     }
-    dr.innerHTML = '<div class="gd-dr-hd"><b>' + (t === 'ficha' ? 'Detalle del documento' : t === 'cc' ? 'Control de cambios' : t === 'coment' ? 'Observaciones' : 'Movimientos') + '</b><button type="button" data-a="drawer" aria-label="Cerrar"><i class="fas fa-xmark"></i></button></div><div class="tabs">' + tabs.map(x => '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="GDS.dtab(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div><div class="pn">' + h + '</div>';
+    dr.innerHTML = '<div class="gd-dr-hd"><b>' + (t === 'ficha' ? (st.snapView && st.snapView.n < (d.version || 0) ? 'Ficha de la versión ' + pad3(st.snapView.n) : 'Detalle del documento') : t === 'cc' ? 'Control de cambios' : t === 'coment' ? 'Observaciones' : 'Movimientos') + '</b><button type="button" data-a="drawer" aria-label="Cerrar"><i class="fas fa-xmark"></i></button></div><div class="tabs">' + tabs.map(x => '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="GDS.dtab(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div><div class="pn">' + h + '</div>';
     dr.classList.toggle('gd-dr-wide', t === 'cc'); if (t === 'cc') ccMount(dr.querySelector('.pn'));
   }
   function lastRow(d, log){
@@ -22358,15 +22360,20 @@ window.GDS = (function(){
   async function fichaVersion(i, id, n){
     const d = A.docs(i)[id], S = (await db.ref(A.base(i) + '/snapshots/' + id).once('value')).val() || {}, sn = pickSnap(S, n);
     if (!sn) return '<div class="gd-note warn">No se encontró la versión ' + pad3(n) + '.</div>';
+    const { vd, traza, f } = datosVersion(d, S, sn, n);
+    const c = { i, id, n, snaps: S, log: [], snapView: null, drawer: false };
+    const firmas = firmasVersion(sn, vd, f);
+    return datosTbl(vd, c, true) + '<div class="gd-fm-g"><div>' + traza + firmas + versionsTbl(d, c) + '</div><div>' + cambiosTbl({ ...vd, estado: 'obsoleto' }, c) + '</div></div>';
+  }
+  const firmasVersion = (sn, vd, f) => sn.firmas && Object.keys(f).length ? flujoTl({ ...vd, estado: 'obsoleto' }, []).split('<h5 class="fx-h">Comentarios del flujo</h5>')[0] : '<h5 class="fx-h">Responsables y firmas</h5><p class="fx-none">Esta versión no tiene firmas registradas en Qualisig.</p>';
+  function datosVersion(d, S, sn, n){
     const nums = [...new Set(Object.keys(S).map(k => +(k.match(/^v(\d+)/) || [])[1]).filter(x => x >= 0))].sort((a, b) => a - b), sig_ = nums.find(x => x > n), s2 = sig_ != null ? pickSnap(S, sig_) : null;
     const desde = sn.fechaPub || sn.fecha, hasta = s2 && (s2.fechaPub || s2.fecha), f = sn.firmas || {};
     const vd = { ...d, version: n, titulo: sn.titulo || d.titulo, fechaPub: desde, vigIni: null, firmas: f, estado: 'desactualizado', actual: null, nv: null, inactivo: false, actualizado: 0, importado: null, _soloVer: true,
       elaborador: f.elaboro || null, revisor: f.reviso || null, aprobador: f.aprobo || null, cambios: Object.fromEntries(Object.entries(d.cambios || {}).filter(([, c]) => c && c.version <= n)) };
-    const c = { i, id, n, snaps: S, log: [], snapView: null, drawer: false };
     const R = (k, x) => '<tr><th>' + k + '</th><td>' + x + '</td></tr>';
     const traza = '<h5 class="fx-h">Trazabilidad de esta versión</h5><table class="fx-t fx-d">' + R('Vigente desde', desde ? A.iso(desde) : '—') + R('Vigente hasta', hasta ? A.iso(hasta) : '—') + R('Reemplazada por', sig_ != null ? 'Versión ' + pad3(sig_) : '—') + R('Origen', sn.importado ? 'Importada desde un archivo' : 'Elaborada en Qualisig') + '</table>';
-    const firmas = sn.firmas && Object.keys(f).length ? flujoTl({ ...vd, estado: 'obsoleto' }, []).split('<h5 class="fx-h">Comentarios del flujo</h5>')[0] : '<h5 class="fx-h">Responsables y firmas</h5><p class="fx-none">Esta versión no tiene firmas registradas en Qualisig.</p>';
-    return datosTbl(vd, c, true) + '<div class="gd-fm-g"><div>' + traza + firmas + versionsTbl(d, c) + '</div><div>' + cambiosTbl({ ...vd, estado: 'obsoleto' }, c) + '</div></div>';
+    return { vd, traza, f };
   }
   async function fichaModal(i, id){
     const d = A.docs(i)[id]; if (!d) return;
@@ -25138,8 +25145,8 @@ body:has(.gd-st) #qs-nv-sl{display:none!important}
 .fx-aqui{font-size:12px;color:#7A8499;white-space:nowrap}
 #gd-sello .gd-sello{margin-bottom:12px!important}
 #gd-sello td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-#gd-sello{padding:18px var(--mx,24px) 0}
-#gd-sello .gd-sello{margin:0!important}
+#gd-sello{padding:16px var(--mx,24px) 0}
+#gd-sello .gd-sello{margin:0!important;font-size:12px!important}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
