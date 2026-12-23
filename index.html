@@ -22432,7 +22432,7 @@ window.GDS = (function(){
     const raw = st.ed ? st.ed.getContent() : st.html, { mx } = dims(st.pg), s = SIZES[st.pg.size] || SIZES.letter;
     const box = document.createElement('div'); box.innerHTML = raw; const live = liveImgs();
     box.querySelectorAll('img').forEach((im, k) => { const l = live[k]; if (l) { const r = l.getBoundingClientRect(); if (r.width) { im.setAttribute('width', Math.round(r.width)); im.setAttribute('height', Math.round(r.height)); } } im.style.width = ''; im.style.height = ''; });
-    return { html: canonLinks(box.innerHTML), mm: Math.round(mx * .2646), page: s[3] + ' ' + st.pg.orient, head: A.frameHead(eff(), st.i), foot: A.frameFoot(eff()) };
+    return { html: canonLinks(window.QSH ? window.QSH(box.innerHTML) : box.innerHTML), mm: Math.round(mx * .2646), page: s[3] + ' ' + st.pg.orient, head: A.frameHead(eff(), st.i), foot: A.frameFoot(eff()) };
   }
   const wmText = () => { const k = wmKey(); return k && k !== 'none' ? WML[k] : ''; };
   const fname = () => st.d.codigo.replace(/\//g, '-') + ' ' + st.d.titulo.replace(/[\\/:*?"<>|]/g, '');
@@ -22684,7 +22684,7 @@ window.GDS = (function(){
       } else html = (await db.ref(b + '/content/' + id).once('value')).val() || '';
       if (!html.replace(/<[^>]*>|&nbsp;|\s/g, '').length) { quiet || toast('El documento aún no tiene contenido', 'info'); return null; }
       const wk = d.estado === 'obsoleto' ? 'obsoleta' : pg.wm;
-      html = canonLinks(html);
+      html = canonLinks(window.QSH ? window.QSH(html) : html);
       return ({ html, head: A.frameHead(d, i), foot: A.frameFoot(d), pg, wm: wk && wk !== 'none' ? WML[wk] : '', copy, fname: d.codigo.replace(/\//g, '-') + ' ' + d.titulo.replace(/[\\/:*?"<>|]/g, ''), title: d.codigo + ' ' + d.titulo, subject: d.tipoNombre, code: d.codigo + (d.version ? ' · v' + pad3(d.version) : '') });
     } catch (e) { console.error(e); quiet || toast('No se pudo preparar el PDF: ' + e.message, 'error'); return null; }
   }
@@ -26861,6 +26861,7 @@ window.QIMP = (function () {
     if (f.size > MAXFILE) throw new Error('El archivo pesa más de 25 MB.');
     const word_ = ext !== 'pdf'; it.hash = await hashFile(f); it.ext = word_ ? 'docx' : ext; it.img = null;
     const R = word_ ? await readDocx(f) : await readPdf(f);
+    R.headTxt = sinHF(R.headTxt);   // la fecha de descarga no es la vigencia
     let D = detect(f, R), foto = false;
     if (R.foto && (!D.firme || !D.conVer)) {
       try { const F = await R.foto(); if (F.length) { it.step = 'Leyendo el encabezado'; const t = await textoFoto(F); const E_ = detect(f, { ...R, sinEnc: false, headTxt: t + '\n' + (R.sinEnc ? '' : R.headTxt || '') });
@@ -26871,8 +26872,8 @@ window.QIMP = (function () {
           D = { ...E_, meta: { ...m, codigo: mejor ? n.codigo : m.codigo || n.codigo, version: D.conVer ? m.version : n.version, vig: m.vig || n.vig, inst: m.inst || n.inst, titulo: mejor ? n.titulo : m.titulo } }; } } }
       catch (e) { /* sin lector de imágenes se continúa con lo que se pudo leer */ }
     }
-    it.html = sinSello(R.assemble(D.bl));
-    const fid = fidelity(R.src.replace(/copia\s+(no\s+)?controlada/gi, ''), it.html.replace(/<\/?(sup|sub)>/g, '') + ' ' + D.removed.join(' ').replace(/\|/g, ' ') + ' ' + (R.covered || ''));
+    it.html = sinHuella(sinSello(R.assemble(D.bl)));
+    const fid = fidelity(sinHF(R.src).replace(/copia\s+(no\s+)?controlada/gi, ''), it.html.replace(/<\/?(sup|sub)>/g, '') + ' ' + sinHF(D.removed.join(' ')).replace(/\|/g, ' ') + ' ' + (R.covered || ''));
     it.fid = fid.pct; it.miss = fid.miss; it.nwords = fid.total;
     it.page = R.page; it.warn = [...R.warn]; if (foto) it.warn.push('Parte del encabezado es una imagen y se leyó con reconocimiento de texto: confirma código, versión y fecha.'); it.pages = R.pages || 0; it.scanned = !!R.scanned && !R.ocr;
     Object.assign(it, D.meta, { headHint: (R.headTxt || '') + ' ' + D.removed.join(' ') });
@@ -27096,6 +27097,36 @@ window.QIMP = (function () {
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ccx]'); if (b) { e.preventDefault(); e.stopPropagation(); editarCambio(b.dataset.ccx); } }, true);
 
+  // ════ Huella de descarga de otra plataforma: «Nombre Apellido @ 2026-12-22, 15:35:56,» ════
+  const HF = /(?:(?:[A-ZÁÉÍÓÚÑ][\p{L}.'’-]*|de|del|la|los|y)[\s\u00a0]+){1,8}@[\s\u00a0]*(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/\d{4}),?[\s\u00a0]*\d{1,2}:\d{2}(?::\d{2})?(?:[\s\u00a0]*[ap]\.?[\s\u00a0]?m\.?)?[\s\u00a0]*,?/gu;
+  const sinHF = t => String(t || '').replace(HF, '');
+  function sinHuella(html) {
+    if (!html || !/@(?:\s|&nbsp;|<[^>]*>)*\d/.test(html)) return html;
+    const d = document.createElement('div'); d.innerHTML = html; let n = 0;
+    // renglón completo, aunque venga partido en varios estilos
+    d.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,div').forEach(e => { if (e.querySelector('img,table,p,li,div')) return; const t = plain(e.textContent); if (t.length > 160) return; HF.lastIndex = 0; if (HF.test(t) && !plain(sinHF(t)).replace(/[.,;·|-]/g, '')) { const up_ = e.parentElement; e.remove(); n++; if (up_ && up_ !== d && /^(UL|OL)$/.test(up_.tagName) && !up_.children.length) up_.remove(); } });
+    // pegada al final de otro texto
+    const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let x; while ((x = w.nextNode())) { const v = sinHF(x.nodeValue); if (v !== x.nodeValue) { x.nodeValue = v; n++; } }
+    d.querySelectorAll('tr').forEach(tr => { if (n && !tr.querySelector('img') && !plain(tr.textContent) && tr.closest('table').rows.length > 1 && tr === tr.closest('table').rows[tr.closest('table').rows.length - 1]) tr.remove(); });
+    return n ? d.innerHTML : html;
+  }
+  window.QSH = sinHuella;
+  // Limpia lo que ya estaba importado
+  async function limpiarImportados(btn) {
+    const G = A(); btn.disabled = true; let n = 0, v = 0;
+    try {
+      for (const i of G.IK) for (const [id, d] of Object.entries(G.docs(i) || {})) {
+        if (!d || !d.importado) continue; v++; btn.textContent = 'Revisando ' + d.codigo + '…';
+        const base = G.base(i), up = {}, c = (await db.ref(base + '/content/' + id).once('value')).val() || '', c2 = sinHuella(c);
+        if (c2 !== c) up[base + '/content/' + id] = c2;
+        const sn = (await db.ref(base + '/snapshots/' + id).once('value')).val() || {};
+        Object.entries(sn).forEach(([k, s_]) => { if (s_ && s_.importado) { const h = sinHuella(s_.html || ''); if (h !== (s_.html || '')) up[base + '/snapshots/' + id + '/' + k + '/html'] = h; } });
+        if (Object.keys(up).length) { await db.ref().update(up); n++; }
+      }
+      btn.textContent = n ? 'Listo: línea quitada en ' + n + ' documento' + (n > 1 ? 's' : '') : 'Revisados ' + v + ': ninguno tenía la línea';
+    } catch (e) { btn.disabled = false; btn.textContent = 'No se pudo terminar. Volver a intentar'; G.toast('No se pudo limpiar: ' + e.message, 'error'); }
+  }
+
   // ════ Interfaz ════
   const IC = p => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   const UP = IC('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'), XX = IC('<path d="M18 6 6 18M6 6l12 12"/>');
@@ -27138,11 +27169,12 @@ window.QIMP = (function () {
   const sorted = o => Object.entries(o || {}).map(([k, v]) => [k, v.nombre || k]).sort((a, b) => a[1].localeCompare(b[1], 'es'));
   function paintCfg() {
     const G = A(), U = sorted(G.getUsers()), box = S.ov.querySelector('.qimp-cfg'), IK = G.IK;
-    if (!S.items.length) { box.innerHTML = ''; return; }
+    if (!S.items.length) { if (!box.querySelector('[data-a=limpia]')) box.innerHTML = G.isAdmin() ? '<button type="button" class="gd-btn sm" data-a="limpia">Quitar la línea de descarga de documentos ya importados</button>' : ''; return; }
     box.innerHTML = '<div class="qimp-row"><label><span>Entran como</span><select data-g="estado">' + opts(G.isAdmin() ? [['publicado', 'Activos (ya aprobados)'], ['elaboracion', 'En elaboración (pasan por el flujo)']] : [['elaboracion', 'En elaboración (pasan por el flujo)']], S.estado) + '</select></label>' +
       '<label><span>Institución si no se reconoce</span><select data-g="defInst">' + opts(IK.map(k => [k, G.INSTS[k].c]), S.defInst, 'Preguntar') + '</select></label>' +
       (S.estado === 'elaboracion' ? [['el', 'Elabora'], ['rev', 'Revisa'], ['apr', 'Aprueba']].map(([k, l]) => '<label><span>' + l + '</span><select data-g="' + k + '">' + opts(U, S[k], 'Elegir…') + '</select></label>').join('') : '') +
-      '</div><label class="qimp-ck"><input type="checkbox" data-g="keep"' + (S.keep ? ' checked' : '') + '> Guardar también el archivo original como respaldo</label>';
+      '</div><label class="qimp-ck"><input type="checkbox" data-g="keep"' + (S.keep ? ' checked' : '') + '> Guardar también el archivo original como respaldo</label>' +
+      (G.isAdmin() ? '<button type="button" class="gd-btn sm" data-a="limpia">Quitar la línea de descarga de documentos ya importados</button>' : '');
   }
   function detail(it) {
     const G = A(), c = G.CFG(it.inst) || {}, p = (c.procesos || {})[it.procesoId], dup = duplicate(it), pr = problems(it);
@@ -27222,6 +27254,7 @@ window.QIMP = (function () {
     const a = b.dataset.a, li = b.closest('li[data-k]'), it = li && S.items.find(x => x.k === li.dataset.k);
     if (a === 'close') return close();
     if (a === 'go') return run();
+    if (a === 'limpia') return limpiarImportados(b);
     if (a === 'toggle') { S.open = S.open === it.k ? null : it.k; return paint(); }
     if (a === 'rm') { S.items = S.items.filter(x => x !== it); return paint(); }
     if (a === 'preview') return preview(it);
