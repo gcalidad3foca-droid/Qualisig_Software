@@ -22086,6 +22086,7 @@ window.GDS = (function(){
 
   // ── Control de cambios, cambio de forma, nueva versión ──
   const pad3 = n => String(n).padStart(3, '0');
+  window.QCC_add = (h, f, d, v) => addChangeRow(h, f, d, v);
   function addChangeRow(html, fecha, desc, ver){
     const box = document.createElement('div'); box.innerHTML = html;
     const h = [...box.querySelectorAll('h2,h3')].find(x => /CONTROL DE CAMBIOS/i.test(x.textContent));
@@ -22389,7 +22390,8 @@ window.GDS = (function(){
   function cambiosTbl(d, c){
     const lg0 = c ? c.log : st.log, cs0 = Object.values(d.cambios || {}).sort((a, c) => (c.version - a.version) || (c.fecha - a.fecha)), fm0 = (lg0 || []).filter(l => /^Cambio de forma/.test(l.accion || '')).reverse();
     const item = (now, tit, fecha, body, autor) => '<li' + (now ? ' class="now"' : '') + '><div class="vc-h"><b>' + tit + '</b>' + (now ? '<em>En proceso</em>' : '') + '<time>' + A.iso(fecha) + '</time></div><div class="vc-b">' + body + '</div>' + (autor ? '<div class="vc-a">Registrado por ' + E(autor) + '</div>' : '') + '</li>';
-    const li = cs0.map(x => item(d.nv === x.version && d.estado !== 'publicado', 'Versión ' + pad3(x.version), x.fecha, ccView(x), x.autor)).join('') +
+    const kk = k => Object.keys(d.cambios || {}).find(q => d.cambios[q] === k), ed_ = (A.isAdmin() || A.can('versionar')) && d.estado !== 'obsoleto';
+    const li = cs0.map(x => item(d.nv === x.version && d.estado !== 'publicado', 'Versión ' + pad3(x.version), x.fecha, ccView(x) + (ed_ && kk(x) ? '<button type="button" class="gd-btn sm" style="margin-top:6px" data-ccx="' + kk(x) + '"><i class="fas fa-pen"></i> Editar</button>' : ''), x.autor)).join('') +
       fm0.map(l => item(false, E(l.accion.replace('Cambio de forma ', 'Cambio de forma ')), l.fecha, E(l.comentario || ''), l.nombre)).join('');
     return '<h5 class="fx-h">Control de cambios</h5>' + (li ? '<ol class="vc-l">' + li + '</ol>' : '<p class="fx-none">Sin cambios registrados todavía. Aquí aparecerá cada versión con su descripción.</p>');
   }
@@ -26959,7 +26961,7 @@ window.QIMP = (function () {
       try { const safe = it.file.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '_'); original = await _r2SubirArchivo(it.file, 'Documents/originales/' + i + '/' + id + '_' + safe, it.file.type || 'application/octet-stream'); }
       catch (e) { it.note = 'El documento se creó, pero el archivo original no se pudo guardar.'; }
     }
-    const pub = S.estado === 'publicado', vig = it.vig ? Date.UTC(+it.vig.slice(0, 4), +it.vig.slice(5, 7) - 1, +it.vig.slice(8, 10), 12) : null;
+    const pub = S.estado === 'publicado' || it.previa, vig = it.vig ? Date.UTC(+it.vig.slice(0, 4), +it.vig.slice(5, 7) - 1, +it.vig.slice(8, 10), 12) : null;
     const U = G.getUsers(), person = (uid, txt) => uid && U[uid] ? { uid, nombre: U[uid].nombre || '', cargo: U[uid].cargo || '' } : { uid: '', nombre: txt || '', cargo: '' };
     const f = it.firm || {}, el = pub ? person(f.el && f.el.uid, f.el && f.el.texto) : person(S.el), rev = pub ? person(f.rev && f.rev.uid, f.rev && f.rev.texto) : person(S.rev), apr = pub ? person(f.apr && f.apr.uid, f.apr && f.apr.texto) : person(S.apr);
     const d = { codigo, titulo: plain(it.titulo), tipoId: it.tipoId, tipoNombre: t.nombre, procesoId: it.procesoId, procesoNombre: p.nombre, subId: s ? it.subId : null, subNombre: s ? s.nombre : null,
@@ -26983,7 +26985,7 @@ window.QIMP = (function () {
     catch (e) { it.note = 'La versión se guardó, pero el archivo original no se pudo guardar.'; return null; }
   }
   async function saveVersion(it, x) {
-    const G = A(), i = it.inst, base = G.base(i), id = x.id, yo = G.me(), TS = G.TS(), v = it.version || 1, pub = S.estado === 'publicado';
+    const G = A(), i = it.inst, base = G.base(i), id = x.id, yo = G.me(), TS = G.TS(), v = it.version || 1, pub = S.estado === 'publicado' || it.previa;
     let html = it.html;
     if (it.mode === 'img') html = await pages(it, (n, m) => { it.step = 'Copiando página ' + n + ' de ' + m; paint(); });
     else if (html.length > MAXHTML) throw new Error('El contenido supera 8 MB. Usa «Copia exacta» o comprime las imágenes.');
@@ -27021,6 +27023,78 @@ window.QIMP = (function () {
     if (local) { if (x.modo === 'historico') local.impVers = { ...(local.impVers || {}), [v]: true }; else Object.assign(local, { titulo }, pub ? { version: v } : { estado: 'elaboracion', nv: v }); }
     it.id = id; it.codigoFinal = d.codigo + ' · v' + pad3(v);
   }
+
+  // ════ Control de cambios automático entre versiones ════
+  const sinCC = html => { const b = document.createElement('div'); b.innerHTML = html || ''; b.querySelectorAll('h1,h2,h3,h4,p').forEach(h => { if (!/^[\d.\s]*control de cambios\s*:?$/i.test(plain(h.textContent))) return; let n = h.nextElementSibling; while (n && n.tagName !== 'TABLE' && !/^H[1-4]$/.test(n.tagName)) n = n.nextElementSibling; if (n && n.tagName === 'TABLE') n.remove(); h.remove(); }); return b.innerHTML; };
+  // Pone cada versión en la tabla del documento, en orden
+  function tablaCC(html, lista) {
+    const G = A(), pad = n => String(n).padStart(3, '0');
+    lista.forEach(e => {
+      const r = e.nuevo ? window.GDAI.setChangeDesc(html, e.version, e.descripcion) : null; if (r) { html = r; return; }
+      const b = document.createElement('div'); b.innerHTML = html;
+      if ([...b.querySelectorAll('tr')].some(tr => tr.cells.length >= 3 && plain(tr.cells[tr.cells.length - 1].textContent).replace(/^0*/, '') === String(e.version))) return;
+      html = window.QCC_add(html, G.iso(e.fecha), String(e.descripcion).replace(/^[-•*]\s*/gm, lista.length && /\n/.test(e.descripcion) ? '• ' : ''), e.version);
+      html = window.GDAI.setChangeDesc(html, e.version, e.descripcion) || html;
+    });
+    const b = document.createElement('div'); b.innerHTML = html;
+    const tb = [...b.querySelectorAll('tbody')].find(t => t.rows.length && /^\d{3}$/.test(plain(t.rows[t.rows.length - 1].cells[t.rows[t.rows.length - 1].cells.length - 1].textContent)));
+    if (tb) { const num = r => parseInt(plain(r.cells[r.cells.length - 1].textContent), 10) || 0, fil = [...tb.rows]; if (fil.every(r => num(r))) fil.sort((a, c) => num(a) - num(c)).forEach(r => tb.appendChild(r)); }
+    return b.innerHTML;
+  }
+  async function controlCambios(i, id, paso) {
+    const G = A(), base = G.base(i), yo = G.me(), ref = async r => (await db.ref(base + r).once('value')).val();
+    const d = await ref('/docs/' + id); if (!d) return 0;
+    const snaps = (await ref('/snapshots/' + id)) || {}, live = (await ref('/content/' + id)) || '';
+    const ver = {};
+    Object.keys(snaps).sort((a, c) => (+a.split('f')[1] || 0) - (+c.split('f')[1] || 0)).forEach(k => { const m = k.match(/^v(\d+)/); if (m) ver[+m[1]] = { html: snaps[k].html || '', key: k, fecha: snaps[k].fechaPub || snaps[k].fecha, importado: snaps[k].importado }; });
+    if (d.nv && d.estado !== 'publicado') ver[d.nv] = { html: live, fecha: Date.now() };
+    else if (d.estado !== 'publicado') ver[d.version || d.verIni || 1] = { html: live, fecha: d.vigIni || Date.now() };
+    const nums = Object.keys(ver).map(Number).sort((a, c) => a - c), ex = {};
+    Object.entries(d.cambios || {}).forEach(([k, c]) => { if (c) ex[c.version] = [k, c]; });
+    const up = {}, lista = []; let n_ = 0, sinIA = false;
+    for (let j = 0; j < nums.length; j++) {
+      const n = nums[j], prev = j ? nums[j - 1] : 0, [k, c] = ex[n] || [];
+      const auto = !c || /^Versión cargada desde/.test(c.descripcion) || (c.autoTxt && c.descripcion === c.autoTxt && c.de !== prev);
+      if (!auto) { lista.push({ version: n, fecha: c.fecha, descripcion: c.descripcion }); continue; }
+      let txt;
+      if (!prev) txt = n === 1 ? 'Emisión del documento' : 'Primera versión registrada en el sistema';
+      else {
+        if (paso) paso('Comparando la versión ' + pad3(n) + ' con la ' + pad3(prev));
+        const R = window.GDAI.diff(sinCC(ver[prev].html), sinCC(ver[n].html));
+        if (!R.ops.length) txt = '- Nueva versión sin cambios en el contenido';
+        else { try { txt = await window.GDAI.describeChanges(R.ops, d.codigo + ' · ' + d.titulo + '. Versión anterior ' + pad3(prev) + ', nueva versión ' + pad3(n) + '.'); } catch (e) { sinIA = true; txt = window.GDAI.localSummary(R.ops); } }
+      }
+      const e = { version: n, fecha: (c && c.fecha) || ver[n].fecha || Date.now(), descripcion: txt, autoTxt: txt, de: prev, autor: yo.nombre, uid: yo.uid };
+      if (typeof e.fecha !== 'number') e.fecha = Date.now();
+      up[base + '/docs/' + id + '/cambios/' + (k || db.ref().push().key)] = e; lista.push({ ...e, nuevo: true }); n_++;
+    }
+    if (!n_) return { n: 0 };
+    const act = d.nv && d.estado !== 'publicado' ? d.nv : (d.estado === 'publicado' ? d.version : null);
+    if (act && live && window.QCC_add) {
+      const h2 = tablaCC(live, lista.filter(e => e.version <= act));
+      if (h2 !== live) { up[base + '/content/' + id] = h2; if (ver[act] && ver[act].key && ver[act].importado) up[base + '/snapshots/' + id + '/' + ver[act].key + '/html'] = h2; }
+    }
+    await db.ref().update(up);
+    const loc = G.docs(i)[id]; if (loc) { loc.cambios = { ...(loc.cambios || {}) }; Object.entries(up).forEach(([k, v]) => { const m = k.match(/\/cambios\/([^/]+)$/); if (m) loc.cambios[m[1]] = v; }); }
+    return { n: n_, sinIA };
+  }
+  // Corregir a mano la descripción de una versión
+  async function editarCambio(key) {
+    const G = A();
+    for (const i of G.IK) for (const [id, d] of Object.entries(G.docs(i) || {})) {
+      const c = d && d.cambios && d.cambios[key]; if (!c) continue;
+      const r = await G.dlg({ title: 'Control de cambios · versión ' + pad3(c.version), text: d.codigo + ' · ' + d.titulo, ok: 'Guardar', fields: [{ id: 't', label: 'Descripción del cambio', type: 'area', req: true, value: c.descripcion }] });
+      if (!r || !r.t || r.t.trim() === c.descripcion) return;
+      const base = G.base(i), up = {}, t = r.t.trim(), dp = base + '/docs/' + id + '/cambios/' + key;
+      up[dp + '/descripcion'] = t; up[dp + '/descHtml'] = null; up[dp + '/autoTxt'] = null;
+      const live = (await db.ref(base + '/content/' + id).once('value')).val() || '', h2 = window.GDAI.setChangeDesc(live, c.version, t);
+      if (h2) up[base + '/content/' + id] = h2;
+      up[base + '/log/' + id + '/' + db.ref().push().key] = { uid: G.me().uid, nombre: G.me().nombre, accion: 'Control de cambios editado (versión ' + pad3(c.version) + ')', comentario: t, fecha: G.TS() };
+      try { await db.ref().update(up); Object.assign(c, { descripcion: t, descHtml: null, autoTxt: null }); G.toast('Control de cambios actualizado', 'success'); const x = document.querySelector('.gd-fm-o'); if (x) { x.remove(); if (window.GDS && window.GDS.fichaModal) window.GDS.fichaModal(i, id); } else G.rerender(); } catch (e) { G.toast('No se pudo guardar: ' + e.message, 'error'); }
+      return;
+    }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ccx]'); if (b) { e.preventDefault(); e.stopPropagation(); editarCambio(b.dataset.ccx); } }, true);
 
   // ════ Interfaz ════
   const IC = p => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
@@ -27126,10 +27200,19 @@ window.QIMP = (function () {
   async function run() {
     if (S.busy) return; const L = S.items.filter(it => status(it) === 'ok').sort((a, b) => clave(a.codigo).localeCompare(clave(b.codigo)) || (a.version || 1) - (b.version || 1)); if (!L.length) return;
     S.busy = true; S.open = null; const me = S;
+    L.forEach(it => { it.previa = !!it.codigo && L.some(y => y !== it && y.inst === it.inst && clave(y.codigo) === clave(it.codigo) && (y.version || 1) > (it.version || 1)); });
     for (const it of L) {
       it.state = 'saving'; it.step = ''; paint();
       try { await save(it); it.state = 'done'; } catch (e) { it.state = 'error'; it.err = 'No se guardó: ' + (e.message || e) + ' Puedes quitarlo y volver a subirlo.'; }
       paint();
+    }
+    // cuando ya están todas las versiones, se redacta el control de cambios comparando cada una con la anterior
+    const hechos = new Map(); L.filter(x => x.state === 'done').forEach(x => hechos.set(x.inst + '/' + x.id, x));
+    for (const it of hechos.values()) {
+      it.state = 'saving'; it.step = 'Redactando el control de cambios'; paint();
+      try { const r = await controlCambios(it.inst, it.id, t => { it.step = t; paint(); }); if (r && r.sinIA) it.note = 'La IA no respondió: quedó un resumen automático del control de cambios; revísalo en la ficha.'; }
+      catch (e) { it.note = 'Se importó, pero no se pudo generar el control de cambios: ' + (e.message || e); }
+      it.state = 'done'; paint();
     }
     me.busy = false; paint(); A().rerender();
     const n = L.filter(x => x.state === 'done').length; A().toast(n + ' de ' + L.length + ' documento' + (L.length > 1 ? 's' : '') + ' importado' + (n > 1 ? 's' : ''), n === L.length ? 'success' : 'error');
@@ -27167,7 +27250,7 @@ window.QIMP = (function () {
     const R = await readDocx(file);
     return { html: sinSello(R.assemble(R.blocks)), warn: [...R.warn] };
   }
-  return { open, word, can: canImport, _t: { fidelity, findCode, findDate, parse, status, state: () => S } };
+  return { cc: controlCambios, open, word, can: canImport, _t: { fidelity, findCode, findDate, parse, status, state: () => S } };
 })();
 
 /* Santa (trineo) clicable: dice "¡Jo, jo, jo!" + fuegos artificiales sutiles */
