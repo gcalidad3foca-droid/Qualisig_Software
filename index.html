@@ -19645,7 +19645,8 @@ function qaRenderEd() {
       ${u.email ? `<div class="qa-act"><div><b>Contraseña</b><small>Se envía un correo a ${qaEsc(u.email)} para crear una nueva.</small></div><button type="button" class="qa-btn" onclick="qaReset()"><i class="fas fa-key"></i>Enviar enlace</button></div>` : ''}
       ${yo ? '' : ''}</div>`;
   else body = `<div class="qa-pane">
-      <div class="qa-sec" style="padding-top:0"><h4>Perfil rápido</h4><p class="qa-hint">Aplica una base y luego ajuste los detalles.</p><div class="qa-pres">
+      ${window.QREP?QREP.permisos(u.uid):''}
+      <div class="qa-sec"><h4>Perfil rápido</h4><p class="qa-hint">Aplica una base y luego ajuste los detalles.</p><div class="qa-pres">
         <button type="button" class="qa-pre" data-preset="todo"><i class="fas fa-unlock"></i><b>Acceso total</b><small>Ve y hace todo</small></button>
         <button type="button" class="qa-pre" data-preset="auditor"><i class="fas fa-clipboard-user"></i><b>Auditor</b><small>Diligencia, sin borrar ni administrar</small></button>
         <button type="button" class="qa-pre" data-preset="consulta"><i class="fas fa-eye"></i><b>Solo consulta</b><small>Ve los módulos, sin cambiar nada</small></button>
@@ -24680,8 +24681,8 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
 })();
 
 </script>
-<style id="rp-css">#module-reportes{--rp-bg:#fff;--rp-b:#E4E9F2;--rp-t:#0E1A33;--rp-m:#5C6880;--rp-s:#F3F5FA;--rp-a:#1F47B8;color:var(--rp-t)}
-html.qs-dark #module-reportes,body.qs-dark #module-reportes{--rp-bg:#141C2E;--rp-b:#26324A;--rp-t:#E8ECF5;--rp-m:#9AA6BF;--rp-s:#1B2539;--rp-a:#7C9BFF}
+<style id="rp-css">#module-reportes,.rp-cfg{--rp-bg:#fff;--rp-b:#E4E9F2;--rp-t:#0E1A33;--rp-m:#5C6880;--rp-s:#F3F5FA;--rp-a:#1F47B8;color:var(--rp-t)}
+html.qs-dark #module-reportes,body.qs-dark #module-reportes,html.qs-dark .rp-cfg,body.qs-dark .rp-cfg{--rp-bg:#141C2E;--rp-b:#26324A;--rp-t:#E8ECF5;--rp-m:#9AA6BF;--rp-s:#1B2539;--rp-a:#7C9BFF}
 #tab-reportes[hidden]{display:none!important}
 .rp{max-width:1280px;margin:0 auto;padding:22px 24px 40px}
 .rp-h{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}
@@ -24747,6 +24748,10 @@ html.qs-dark #module-reportes,body.qs-dark #module-reportes{--rp-bg:#141C2E;--rp
 #main-nav-tabs:has(#tab-reportes:not([hidden])) .nav-tab span{font-size:9px!important;letter-spacing:-.02em}
 #main-nav-tabs:has(#tab-reportes:not([hidden])) .nav-tab{min-width:0!important;padding-left:1px!important;padding-right:1px!important}
 }
+.rp-sel{border:1px solid #CDD3DF;border-radius:8px;padding:8px 10px;font:13px inherit;font-family:inherit;background:transparent;color:inherit;min-width:150px}
+html.qs-dark .rp-sel,body.qs-dark .rp-sel{background:#1B2539;border-color:#26324A}
+.rp-cfg .rp{max-width:none;margin:0;padding:0}
+#rp-perm{display:grid!important;grid-template-columns:1fr!important}
 </style>
 <script id="rp-js">
 /* Definiciones compartidas portal publico <-> modulo Reportes (generado) */
@@ -24855,19 +24860,32 @@ const misMods=()=>S.admin?MODS:MODS.filter(m=>S.rol[m]);
 
 /* ── acceso y datos en vivo ── */
 const lee=p=>db.ref(p).once('value').then(s=>s.val()).catch(()=>null);
-async function boot(u){
-  S.refs.forEach(r=>r.off());S.refs=[];S.rep={};S.ges={};S.rol={};S.admin=false;S.conocidos=null;S.sel=null;S.uid=u?u.uid:null;
+/* se escuchan los permisos propios: un acceso nuevo aparece sin recargar */
+let perm=[],datos=[],tP=0;
+const sueltaTodo=L=>L.splice(0).forEach(([r,f])=>r.off('value',f));
+const oye=(L,path,ok,no)=>{const r=db.ref(path),f=r.on('value',ok,no||(()=>ok({val:()=>null})));L.push([r,f]);};
+function boot(u){
+  sueltaTodo(perm);sueltaTodo(datos);S.rep={};S.ges={};S.rol={};S.admin=false;S.conocidos=null;S.sel=null;S.firma='';S.uid=u?u.uid:null;
   const tab=$('tab-reportes');if(!tab)return;
-  if(!u){tab.hidden=true;return;}
-  S.admin=BOOT_EMAILS.includes((u.email||'').toLowerCase())||(await lee('config/reportes/admins/'+u.uid))===true;
-  if(!S.admin)await Promise.all(MODS.map(async m=>{const v=await lee('config/reportes/acceso/'+m+'/'+u.uid);if(v==='gestor'||v==='lector')S.rol[m]=v;}));
-  if(S.uid!==u.uid)return;
-  tab.hidden=!misMods().length;if(tab.hidden)return;
+  tab.hidden=true;if(!u)return;
+  const correo=BOOT_EMAILS.includes((u.email||'').toLowerCase()),v={},n=2+MODS.length;
+  const pon=(k,val)=>{v[k]=val;if(Object.keys(v).length<n)return;clearTimeout(tP);tP=setTimeout(()=>aplicar(correo,v),30);};
+  const ver=(k,path)=>oye(perm,path,s=>pon(k,s.val()));
+  ver('app','config/acceso/usuarios/'+u.uid+'/admin');ver('adm','config/reportes/admins/'+u.uid);
+  MODS.forEach(m=>ver(m,'config/reportes/acceso/'+m+'/'+u.uid));
+}
+function aplicar(correo,v){
+  S.admin=correo||v.app===true||v.adm===true;S.rol={};MODS.forEach(m=>{if(v[m]==='gestor'||v[m]==='lector')S.rol[m]=v[m];});
+  const firma=misMods().map(m=>m+(puedeGestionar(m)?'g':'l')).join()+S.admin,tab=$('tab-reportes');
+  tab.hidden=!misMods().length;
+  if(firma===S.firma)return;S.firma=firma;
+  sueltaTodo(datos);S.rep={};S.ges={};S.conocidos=null;S.sel=null;S.error=false;
+  if(tab.hidden){if($('module-reportes').classList.contains('active'))switchModule('auditorias');return;}
   misMods().forEach(m=>{
-    const a=db.ref('reportes/'+m),b=db.ref('reportes_gestion/'+m);S.refs.push(a,b);
-    a.on('value',s=>{S.rep[m]=s.val()||{};cambio();},()=>{S.rep[m]={};S.error=true;cambio();});
-    b.on('value',s=>{S.ges[m]=s.val()||{};cambio();},()=>{S.ges[m]={};cambio();});
+    oye(datos,'reportes/'+m,s=>{S.rep[m]=s.val()||{};cambio();},()=>{S.rep[m]={};S.error=true;cambio();});
+    oye(datos,'reportes_gestion/'+m,s=>{S.ges[m]=s.val()||{};cambio();},()=>{S.ges[m]={};cambio();});
   });
+  if($('module-reportes').classList.contains('active'))render();
 }
 function lista(){
   const out=[];misMods().forEach(m=>Object.entries(S.rep[m]||{}).forEach(([id,r])=>{
@@ -24901,7 +24919,7 @@ function init(){render();}
 function render(){
   const root=$('rp-root');if(!root)return;
   const tabs=[['panel','Panel'],['lista','Seguimiento'],['informes','Informes'],['qr','Código QR']].concat(S.admin?[['accesos','Accesos']]:[]);
-  root.innerHTML=`<div class="rp"><div class="rp-h"><div><h2>Portal de reportes</h2><p>Reportes recibidos por QR, en tiempo real. ${S.admin?'Ves todos los tipos.':'Ves: '+esc(misMods().map(m=>CORTO[m]).join(', '))+'.'}</p></div></div><div class="rp-tabs" role="tablist">${tabs.map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${t}</button>`).join('')}</div><div id="rp-body"></div></div>`;
+  root.innerHTML=`<div class="rp rp-zona"><div class="rp-h"><div><h2>Portal de reportes</h2><p>Reportes recibidos por QR, en tiempo real. ${S.admin?'Ves todos los tipos.':'Ves: '+esc(misMods().map(m=>CORTO[m]).join(', '))+'.'}</p></div></div><div class="rp-tabs" role="tablist">${tabs.map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${t}</button>`).join('')}</div><div id="rp-body"></div></div>`;
   const b=$('rp-body');
   if(S.error&&!lista().length){b.innerHTML='<div class="rp-card rp-vacio">No se pudieron leer los reportes. Verifica que las reglas de seguridad del módulo estén publicadas en Firebase.</div>';}
   else if(S.sel)detalle(b);else({panel,lista:tabla,informes,qr,accesos}[S.tab]||panel)(b);
@@ -25102,19 +25120,36 @@ function imprimir(){
 /* ── accesos (solo administradores) ── */
 async function accesos(b){
   b.innerHTML='<div class="rp-card rp-vacio">Cargando…</div>';
-  const [acc,adm,per]=await Promise.all([lee('config/reportes/acceso'),lee('config/reportes/admins'),lee('perfiles')]);
-  if(S.tab!=='accesos'||!S.admin)return;
+  const [acc,adm,per,usr]=await Promise.all([lee('config/reportes/acceso'),lee('config/reportes/admins'),lee('perfiles'),lee('config/acceso/usuarios')]);
+  const esApp=u=>!!(((usr||{})[u]||{}).admin);
+  if(!b.isConnected||!S.admin)return;
   S.acceso=acc||{};S.admins=adm||{};
   const P=Object.entries(per||{}).map(([uid,p])=>({uid,n:(p&&(p.nombre||p.email))||uid,e:(p&&p.email)||''})).sort((a,z)=>a.n.localeCompare(z.n));
   b.innerHTML=`<p style="font-size:13px;color:var(--rp-m);margin:0 0 12px">Cada persona ve solo los tipos que le asignes. <b>Lector</b> consulta; <b>Gestor</b> además cambia estados y registra la gestión. <b>Administrador</b> ve todo y asigna accesos.</p>
-  <div class="rp-tw"><table><thead><tr><th>Persona</th>${MODS.map(m=>`<th>${CORTO[m]}</th>`).join('')}<th>Administrador</th></tr></thead><tbody>${P.map(p=>`<tr style="cursor:default"><td>${esc(p.n)}<small>${esc(p.e)}</small></td>${MODS.map(m=>{const v=(S.acceso[m]||{})[p.uid]||'';return `<td><select data-acc="${m}|${esc(p.uid)}" aria-label="${CORTO[m]} para ${esc(p.n)}">${opt('','Sin acceso',v)}${opt('lector','Lector',v)}${opt('gestor','Gestor',v)}</select></td>`;}).join('')}<td><input type="checkbox" data-adm="${esc(p.uid)}" ${S.admins[p.uid]===true?'checked':''} aria-label="Administrador ${esc(p.n)}"></td></tr>`).join('')}</tbody></table></div>`;
+  <div class="rp-tw"><table><thead><tr><th>Persona</th>${MODS.map(m=>`<th>${CORTO[m]}</th>`).join('')}<th>Administrador</th></tr></thead><tbody>${P.map(p=>`<tr style="cursor:default"><td>${esc(p.n)}<small>${esc(p.e)}</small></td>${MODS.map(m=>{if(esApp(p.uid))return '<td><small>Todo (administrador)</small></td>';const v=(S.acceso[m]||{})[p.uid]||'';return `<td><select data-acc="${m}|${esc(p.uid)}" aria-label="${CORTO[m]} para ${esc(p.n)}">${opt('','Sin acceso',v)}${opt('lector','Lector',v)}${opt('gestor','Gestor',v)}</select></td>`;}).join('')}<td><input type="checkbox" data-adm="${esc(p.uid)}" ${esApp(p.uid)?'checked disabled':S.admins[p.uid]===true?'checked':''} aria-label="Administrador ${esc(p.n)}"></td></tr>`).join('')}</tbody></table></div>`;
   const set=async(path,v,el)=>{try{await db.ref(path).set(v);toast('Acceso actualizado','success');try{QCF.log('reportes','Cambió un acceso',path,String(v));}catch(e){}}catch(e){toast('No se pudo guardar el acceso. Revisa las reglas de Firebase.','error');}};
   b.querySelectorAll('[data-acc]').forEach(s=>s.onchange=()=>{const [m,u]=s.dataset.acc.split('|');set('config/reportes/acceso/'+m+'/'+u,s.value||null,s);});
   b.querySelectorAll('[data-adm]').forEach(c=>c.onchange=()=>set('config/reportes/admins/'+c.dataset.adm,c.checked?true:null,c));
 }
 
+/* bloque que se muestra en Configuración de acceso → Permisos */
+function permisos(uid){
+  setTimeout(async()=>{
+    const c=$('rp-perm');if(!c||c.dataset.uid!==uid)return;
+    const [acc,adm,app]=await Promise.all([lee('config/reportes/acceso'),lee('config/reportes/admins/'+uid),lee('config/acceso/usuarios/'+uid+'/admin')]);
+    if(!c.isConnected)return;
+    const todo=app===true;
+    c.innerHTML=todo?'<p class="qa-hint">Es administrador de Qualisig: ya ve y gestiona todos los reportes.</p>':
+      MODS.map(m=>{const v=((acc||{})[m]||{})[uid]||'';return `<label class="qa-it"><span class="qa-itt"><b>${esc(INFO[m].t)}</b><small>${esc(CORTO[m])}</small></span><select class="rp-sel" data-rp="${m}">${opt('','Sin acceso',v)}${opt('lector','Solo ver',v)}${opt('gestor','Ver y gestionar',v)}</select></label>`;}).join('')+
+      `<label class="qa-it"><span class="qa-itt"><b>Administrar reportes</b><small>Ve todos los tipos y asigna accesos</small></span><span class="qa-tgl"><input type="checkbox" data-rp="admin" ${adm===true?'checked':''}><span class="qa-tg"></span></span></label>`;
+    c.querySelectorAll('[data-rp]').forEach(el=>el.addEventListener('change',async e=>{e.stopPropagation();
+      const k=el.dataset.rp,path=k==='admin'?'config/reportes/admins/'+uid:'config/reportes/acceso/'+k+'/'+uid,val=k==='admin'?(el.checked||null):(el.value||null);
+      try{await db.ref(path).set(val);toast('Acceso a reportes guardado','success');try{QCF.log('reportes','Cambió un acceso',path,String(val));}catch(x){}}catch(x){toast('No se pudo guardar. Revisa las reglas de Firebase.','error');}}));
+  },0);
+  return `<div class="qa-sec" style="padding-top:0"><h4>Portal de reportes</h4><p class="qa-hint">Quién puede ver los reportes del QR. Se guarda al instante.</p><div class="qa-acc" id="rp-perm" data-uid="${esc(uid)}"><p class="qa-hint">Cargando…</p></div></div>`;
+}
 document.addEventListener('click',e=>{
-  if(!e.target.closest||!e.target.closest('#rp-root'))return;
+  if(!e.target.closest||!e.target.closest('.rp-zona'))return;
   const t=e.target.closest('[data-tab]');if(t){S.tab=t.dataset.tab;S.sel=null;return render();}
   const o=e.target.closest('[data-open]');if(o){const i=o.dataset.open.indexOf('|');S.sel={m:o.dataset.open.slice(0,i),id:o.dataset.open.slice(i+1)};render();return window.scrollTo(0,0);}
   const a=e.target.closest('[data-act]');if(!a)return;
@@ -25132,9 +25167,23 @@ document.addEventListener('click',e=>{
     case 'copiar':return navigator.clipboard.writeText($('rp-url').value).then(()=>toast('Enlace copiado','success'));
   }
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('#rp-root [data-open]'))e.target.click();if(e.key==='Enter'&&e.target.id==='rp-nt'){e.preventDefault();const x=lista().find(y=>y.m===S.sel.m&&y.id===S.sel.id);nota(x);}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('.rp-zona [data-open]'))e.target.click();if(e.key==='Enter'&&e.target.id==='rp-nt'){e.preventDefault();const x=lista().find(y=>y.m===S.sel.m&&y.id===S.sel.id);nota(x);}});
+/* sección propia en Configuración: accesos y código QR (se registra cuando ya cargó Configuración) */
+function regCfg(){
+  if(!window.QCF||!QCF.reg||QCF.SEC.some(x=>x.id==='reportes'))return;
+  QCF.reg({id:'reportes',g:'Módulos y canales',t:'Portal de reportes',i:'bell',d:'Quién puede ver los reportes recibidos por QR, y el código para imprimir.',kw:'reportes qr accesos permisos sarlaft sicof sst paciente datos',r:function(el){
+    const root=$('rp-root');if(root)root.innerHTML='';
+    el.innerHTML='<div class="rp-cfg rp-zona"><div id="rp-cfg-acc" class="rp"></div><div id="rp-cfg-qr" class="rp" style="margin-top:18px"></div></div>';
+    const a=el.querySelector('#rp-cfg-acc'),q=el.querySelector('#rp-cfg-qr');
+    if(S.admin)accesos(a);else a.innerHTML='<div class="rp-card">Solo un administrador puede asignar accesos a los reportes.</div>';
+    qr(q);
+  }});
+  const i=QCF.SEC.findIndex(x=>x.id==='reportes'),j=QCF.SEC.findIndex(x=>x.id==='modulos');
+  if(i>-1&&j>-1){const [x]=QCF.SEC.splice(i,1);QCF.SEC.splice(j+1,0,x);}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',regCfg);else regCfg();
 auth.onAuthStateChanged(boot);
-return{init};
+return{init,permisos};
 })();
 </script>
 <style id="qcf-css">/* ═══ Configuración v2 (QCF) ═══ */
