@@ -26102,14 +26102,15 @@ window.QIMP = (function () {
 
     const bl = blocks(body); const last = flushShapes(); if (last) bl.push(last);
     // Encabezados y pies del archivo (código, versión, vigencia, responsables)
-    let headTxt = '';
+    let headTxt = ''; const encImgs = [];
     for (const r of Object.values(rels)) {
       if (!/(header|footer)\d*\.xml$/i.test(r.t)) continue;
-      const hx = await xml(zip, 'word/' + r.t.replace(/^\/?(word\/)?/, '')); if (!hx) continue;
+      const parte = 'word/' + r.t.replace(/^\/?(word\/)?/, ''), hx = await xml(zip, parte); if (!hx) continue;
+      for (const m of Object.values(await relsOf(parte))) if (!m.ext && /\.(png|jpe?g|bmp)$/i.test(m.t)) { const f = zip.file('word/' + m.t.replace(/^(\.\.\/|\/?word\/)/, '')); if (f) encImgs.push('data:image/' + (/png$/i.test(m.t) ? 'png' : /bmp$/i.test(m.t) ? 'bmp' : 'jpeg') + ';base64,' + await f.async('base64')); }
       // en orden: filas de tabla y párrafos sueltos (incluidos cuadros de texto)
       const hijos = (n, tag) => [...n.getElementsByTagName('*')].filter(x => x.localName === tag);
       const dentro = (n, tag) => { for (let q = n.parentNode; q && q.nodeType === 1; q = q.parentNode) if (q.localName === tag) return q; return null; };
-      const tp = p => hijos(p, 't').filter(x => dentro(x, 'p') === p).map(x => x.textContent).join('');
+      const tp = p => [...p.getElementsByTagName('*')].filter(x => /^(t|tab|br|cr|noBreakHyphen)$/.test(x.localName) && dentro(x, 'p') === p && x.parentNode.localName !== 'tabs').map(x => x.localName === 't' ? x.textContent : x.localName === 'tab' ? '\t' : x.localName === 'noBreakHyphen' ? '-' : ' ').join('');
       [...hx.getElementsByTagName('*')].forEach(n => {
         if (dentro(n, 'Fallback')) return;
         if (n.localName === 'tr') headTxt += [...n.getElementsByTagName('*')].filter(c => c.localName === 'tc' && dentro(c, 'tr') === n).map(c => hijos(c, 'p').map(tp).join(' ')).join(' | ') + '\n';
@@ -26130,7 +26131,15 @@ window.QIMP = (function () {
       });
       return s;
     }).join('\n');
-    return { blocks: bl, assemble, headTxt, src, page, warn, covered: shapeText.join(' ') };
+    const foto = async () => {
+      // del encabezado y, si no hay, la primera imagen ancha del cuerpo
+      const L = encImgs.slice(); const h0 = bl.slice(0, 3).map(b => b.h || b.inner || '').join('').match(/src="(data:image\/[^"]+)"/); if (h0) L.push(h0[1]);
+      const out = [];
+      for (const src_ of L) { const im = await loadImg(src_).catch(() => null); if (!im || im.width < 260 || im.width < im.height * 2) continue;
+        const k = Math.max(2, Math.min(4, 2200 / (im.width || 1) * 2)), an = Math.min(2600, Math.max(1800, im.width)), e = an / im.width, c = canvas(an, im.height * e), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); out.push({ cv: c, k: an / 600 }); if (out.length > 1) break; }
+      return out;
+    };
+    return { blocks: bl, assemble, headTxt, src, page, warn, covered: shapeText.join(' '), foto };
   }
 
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -26518,6 +26527,15 @@ window.QIMP = (function () {
     }
     return out;
   }
+  async function textoFoto(F) {
+    let out = '';
+    for (const { cv, k } of F) {
+      const { items, art } = await leerEscaneo(cv, k), raya = (a, b) => art.V.some(v => v.p > a.x + a.w - 3 && v.p < b.x + 3 && v.a - 4 < a.y - a.h * .3 && v.b + 4 > a.y - a.h * .3);
+      const L = []; items.sort((a, b) => a.y - b.y || a.x - b.x).forEach(i => { const l = L.find(l => Math.abs(l.y - i.y) < i.h * .6); if (l) l.w.push(i); else L.push({ y: i.y, w: [i] }); });
+      out += L.map(l => l.w.sort((a, b) => a.x - b.x).map((i, n, w) => (n && (raya(w[n - 1], i) || i.x - (w[n - 1].x + w[n - 1].w) > i.h * 1.6) ? '| ' : '') + i.s.trim()).join(' ')).join('\n') + '\n';
+    }
+    return out;
+  }
   async function leerEscaneo(cv, k) {
     const x = cv.getContext('2d', { willReadFrequently: true }), L = lineasImagen(x, cv.width, cv.height, k);
     // sin las rayas de las tablas el OCR lee mucho mejor lo que hay en cada celda
@@ -26591,9 +26609,9 @@ window.QIMP = (function () {
     // Encabezado institucional (código, versión, vigencia): Qualisig ya pone el suyo
     pages.forEach((p, i) => {
       const txt = l => l.rows ? l.rows.map(r => r.join(' ')).join(' ') : l.t;
-      const marks = p.blocks.filter(l => !l.fig && l.y < p.H * .22 && /c[oó]digo\s*:|versi[oó]n\s*:|vigencia\s*:/i.test(txt(l))); if (!marks.length) return;
+      const marks = p.blocks.filter(l => !l.fig && l.y < p.H * .22 && DEENC.test(txt(l))); if (!marks.length) return;
       marks.filter(l => l.table && l.table.y + l.table.h > p.H * .25).forEach(l => {
-        const t = l.table; let ult = -1; l.rows.forEach((r, k) => { if (t.ys[k] < p.H * .2 && /c[oó]digo\s*:|versi[oó]n\s*:|vigencia\s*:/i.test(r.join(' '))) ult = k; }); if (ult < 0) return;
+        const t = l.table; let ult = -1; l.rows.forEach((r, k) => { if (t.ys[k] < p.H * .2 && DEENC.test(r.join(' | '))) ult = k; }); if (ult < 0) return;
         t.cells.filter(c => c.r <= ult).forEach(c => { ult = Math.max(ult, c.r2); });
         t.cells = t.cells.filter(c => c.r > ult).map(c => ({ ...c, r: c.r - ult - 1, r2: c.r2 - ult - 1 }));
         t.ys = t.ys.slice(ult + 1); t.h -= t.ys[0] - t.y; t.y = t.ys[0]; l.y = t.y; l.rows = l.rows.slice(ult + 1); l.t = l.rows.map(r => r.join(' ')).join(' '); l.recortada = true;
@@ -26644,7 +26662,8 @@ window.QIMP = (function () {
     const src = body.filter(l => !l.fig).map(l => l.table ? l.table.cells.map(c => rows(c.items || []).map(q => q.t).join('\n')).join('\n') : l.t).join('\n').replace(/([a-záéíóúñ])-\n([a-záéíóúñ])/g, '$1$2').replace(/^\s*([•●▪◦‣\-–]|\d{1,2}[).]|[a-z][).])\s+/gm, '');
     const covered = body.filter(l => l.fig).map(l => (l.fig.text || []).join(' ')).join(' ');
     const first = pages[0] ? pages[0].blocks.filter(l => !l.fig).slice(0, 8).map(l => l.rows ? l.rows.map(r => r.join(' | ')).join('\n') : l.seg.map(s => s.s).join(' | ')).join('\n') : '';
-    return { blocks: bl, assemble, headTxt: headTxt || first, src, covered, page: { size, orient, margin: 'normal', fs: Math.max(9, Math.min(12, Math.round(base))), font: hoja0 }, warn, scanned, ocr: conOcr, pages: pdf.numPages };
+    const foto = async () => { const pg_ = await pdf.getPage(1), v1 = pg_.getViewport({ scale: 1 }), k = 3.5, v = pg_.getViewport({ scale: k }), full = canvas(v.width, v.height), x = full.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, v.width, v.height); await pg_.render({ canvasContext: x, viewport: v }).promise; const top = canvas(v.width, v.height * .24); top.getContext('2d').drawImage(full, 0, 0); return [{ cv: top, k }]; };
+    return { foto, sinEnc: !headTxt, blocks: bl, assemble, headTxt: headTxt || first, src, covered, page: { size, orient, margin: 'normal', fs: Math.max(9, Math.min(12, Math.round(base))), font: hoja0 }, warn, scanned, ocr: conOcr, pages: pdf.numPages };
   }
   // Busca el primer renglón totalmente en blanco a partir de una altura
   function blankRow(x, W, from, to, dir, need) {
@@ -26701,36 +26720,53 @@ window.QIMP = (function () {
   const findCode = s => { for (const m of String(s || '').matchAll(CODE)) { if (/^(ISO|NTC|NTS|IEC|OHSAS|GTC)$/.test(m[1])) continue; return m[1] + m[2].replace(/\s?[-–.]\s?/g, '-').replace(/_/g, '/') + '-' + m[3]; } return ''; };
   // Misma identidad aunque cambien guiones, ceros a la izquierda o el nombre del archivo
   const clave = c => String(c || '').toUpperCase().replace(/_/g, '/').replace(/\s+/g, '').replace(/[–.]/g, '-').replace(/-0+(?=\d)/g, '-');
-  const ETQ = { codigo: /^c[oó]d(igo|\.)?( del (documento|formato|indicador))?$/i, version: /^(versi[oó]n|ver\.|revisi[oó]n)( n[°ºo]\.?)?$/i, vig: /^(vigencia|fecha( de)?( (vigencia|emisi[oó]n|aprobaci[oó]n|actualizaci[oó]n))?)$/i,
-    nombre: /^(nombre( del? (documento|indicador|formato|proceso documentado|equipo|producto))?|t[ií]tulo)$/i, proceso: /^(proceso|macroproceso|[aá]rea)$/i };
-  const esEtq = c => Object.values(ETQ).some(re => re.test(c.replace(/\s*[:#]\s*$/, '')));
+  const L_COD = 'c[oó]d(?:igo|ificaci[oó]n|\\.)?(?: del (?:documento|formato|indicador))?', L_VER = '(?:versi[oó]n|vers\\.|ver\\.|vr\\.?|rev\\.|revisi[oó]n)(?: ?(?:n[°ºo]\\.?|no\\.|#))?(?: del documento)?',
+    L_VIG = '(?:(?:fecha|f\\.)(?: de)?(?: la)?(?: ?(?:vigencia|emisi[oó]n|aprobaci[oó]n|actualizaci[oó]n|elaboraci[oó]n|revisi[oó]n|implementaci[oó]n))?|vigente(?: desde| a partir de)?|vigencia|emisi[oó]n|actualizaci[oó]n|rige(?: a partir de| desde)?)';
+  const solo = x => new RegExp('^' + x + '$', 'i');
+  const ETQ = { codigo: solo(L_COD), version: solo(L_VER), vig: solo(L_VIG), nombre: /^(nombre( del? (documento|indicador|formato|proceso documentado|equipo|producto))?|t[ií]tulo)$/i, proceso: /^(proceso|macroproceso|[aá]rea)$/i };
+  const sinDos = c => c.replace(/\s*[:#]\s*$/, '').trim();
+  const esEtq = c => Object.values(ETQ).some(re => re.test(sinDos(c)));
+  // Varias etiquetas en un mismo renglón o celda se separan: «Código: X  Versión: 2»
+  const separa = txt => String(txt || '').split('\n').map(l => l.replace(/\t/g, ' | ').replace(new RegExp('(?:' + [L_VIG, L_COD, L_VER].join('|') + ')\\s*:', 'gi'), (m, i, t) => (i && !/[|(]\s*$|\bde\s+$/i.test(t.slice(0, i)) && !/[a-záéíóúñ]/i.test(t[i - 1]) ? '| ' : '') + m)).join('\n');
+  const DEENC = new RegExp('(?:^|[|\\s])(?:' + [L_COD, L_VER, L_VIG].join('|') + ')\\s*(?::|[|]|\\s(?=[A-ZÑ]{1,5}[-.–]|\\d))', 'i');
   // «Etiqueta: valor», «Etiqueta | valor» o etiquetas arriba y valores en la fila de abajo
   function etiquetas(txt) {
-    const R = String(txt || '').split('\n').map(r => r.split('|').map(plain)), out = {};
+    const R = separa(txt).split('\n').map(r => r.split('|').map(plain)), out = {};
     R.forEach((r, i) => r.forEach((c, j) => Object.entries(ETQ).forEach(([k, re]) => {
-      if (out[k]) return;
-      const m = c.match(/^([^:]{3,45}):\s*(.*)$/), lab = (m ? m[1] : c).replace(/\s*[:#]\s*$/, '').trim(); if (!re.test(lab)) return;
+      const m = c.match(/^([^:]{2,45}):\s*(.*)$/) || c.match(new RegExp('^(' + L_COD + '|' + L_VER + ')\\s+([A-ZÑ]{0,5}[-.–]?\\s?.*\\d.*)$', 'i')), lab = sinDos(m ? m[1] : c); if (!re.test(lab)) return;
+      const fuerte = k === 'vig' && /vigen|rige/i.test(lab);
+      if (out[k] && !(fuerte && !out.vigF)) return;
       let v = m ? m[2].trim() : '';
-      if (!v) v = r.slice(j + 1).find(x => x && x !== c) || '';
+      if (!v) v = r.slice(j + 1).find(x => x && x !== c && x !== ':') || '';
       if (!v || esEtq(v)) v = R[i + 1] && R[i + 1].length === r.length ? R[i + 1][j] : '';
-      v = (v || '').trim(); if (v && !esEtq(v)) out[k] = v;
+      v = (v || '').trim(); if (v && !esEtq(v) && (k !== 'vig' || findDate(v))) { out[k] = v; if (fuerte) out.vigF = true; }
     })));
     return out;
   }
-  const codigoEtiqueta = v => { const t = String(v || '').toUpperCase().trim().replace(/^([A-ZÑ]{1,8}) ([A-ZÑ]{1,8}) (?:([A-ZÑ]{1,8}) )?(?=\d{1,4}\b)/, (m, a, b, c) => a + '-' + b + '-' + (c ? c + '-' : '')).replace(/\s*[-–.]\s*/g, '-').replace(/_/g, '/').trim().split(/\s+/)[0] || ''; return /^[A-ZÑ]{1,8}([-\/][A-ZÑ0-9]{1,8}){0,4}-?\d{1,4}$/.test(t) && !/^(ISO|NTC|NTS)/.test(t) ? t : ''; };
-  const MES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+  const codigoEtiqueta = v => {
+    const m = String(v || '').toUpperCase().trim().match(/^([A-ZÑ]{1,8})((?:\s*[-–._\/]?\s*[A-ZÑ]{1,8}(?![A-ZÑ])){0,3}?)\s*[-–._]?\s*(\d{1,4})(?![\dA-ZÑ\/-])/);
+    if (!m || /^(ISO|NTC|NTS|VR|REV|VER)$/.test(m[1])) return '';
+    const medio = (m[2].match(/[_\/]?\s*[A-ZÑ]+|[-–.]\s*[A-ZÑ]+/g) || []).map(x => (/^[_\/]/.test(x.trim()) ? '/' : '-') + x.replace(/[^A-ZÑ]/g, '')).join('');
+    return m[1] + medio + '-' + m[3];
+  };
+  const M_ = '(ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|sept?(?:iembre)?|setiembre|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)';
+  const mesN = m => m.slice(0, 3) === 'set' ? 9 : 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ').indexOf(m.slice(0, 3)) + 1;
+  const DMY = new RegExp('\\b(\\d{1,2})\\s*(?:de |[-/.])?\\s*' + M_ + '\\b\\.?\\s*(?:de |del |[-/.,])?\\s*(\\d{4}|\\d{2})\\b'), MDY = new RegExp('\\b' + M_ + '\\b\\.?\\s*(\\d{1,2})\\s*(?:de |del |,)\\s*(\\d{4})\\b'),
+    MY = new RegExp('\\b' + M_ + '\\b\\.?\\s*(?:de |del |[-/])?\\s*(\\d{4})\\b'), MYc = new RegExp('\\b' + M_ + '[-/](\\d{2})\\b');
   function findDate(s) {
     s = norm(s); const mk = (y, m, d) => { y = +y; if (y < 100) y += 2000; m = +m; d = +d; return y > 1990 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') : ''; };
-    let m = s.match(/\b(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/); if (m) return mk(m[1], m[2], m[3]);
-    m = s.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})\b/); if (m) return mk(m[3], m[2], m[1]);
-    m = s.match(/\b(\d{1,2}) ?(?:de )?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre) ?(?:de |del )?(\d{4})\b/); if (m) return mk(m[3], MES[m[2]], m[1]);
-    m = s.match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre) (?:de |del )?(\d{4})\b/); return m ? mk(m[2], MES[m[1]], 1) : '';
+    let m = s.match(/\b(\d{4})\s?[-\/.]\s?(\d{1,2})\s?[-\/.]\s?(\d{1,2})\b/); if (m) return mk(m[1], m[2], m[3]);
+    m = s.match(/\b(\d{1,2})\s?[-\/.]\s?(\d{1,2})\s?[-\/.]\s?(\d{4}|\d{2})\b/); if (m) return mk(m[3], m[2], m[1]);
+    m = s.match(DMY); if (m) return mk(m[3], mesN(m[2]), m[1]);
+    m = s.match(MDY); if (m) return mk(m[3], mesN(m[1]), m[2]);
+    m = s.match(MY) || s.match(MYc); if (m) return mk(m[2], mesN(m[1]), 1);
+    m = s.match(/\b(\d{1,2})[-\/](20\d\d)\b/); return m ? mk(m[2], m[1], 1) : '';
   }
   const cellsText = b => {
     if (b.rows) return b.rows.map(r => r.join(' | ')).join('\n');
     const d = new DOMParser().parseFromString(b.h, 'text/html'); return [...d.querySelectorAll('tr')].map(tr => [...tr.cells].map(c => { c.querySelectorAll('p,div,br').forEach(x => x.append(' ')); return plain(c.textContent); }).join(' | ')).join('\n');
   };
-  const isHeadTable = t => /c[oó]digo/i.test(t) && /(versi[oó]n|vigencia)/i.test(t) && t.length < 700;
+  const isHeadTable = t => /c[oó]d(igo|ificaci|\.)/i.test(t) && /(versi[oó]n|\bvr\b|\brev\.|revisi[oó]n|vigen|emisi[oó]n)/i.test(t) && t.length < 700;
   const isSignTable = t => /elabor/i.test(t) && /aprob/i.test(t) && t.length < 600;
   function matchUser(name) {
     const w = new Set(words(name).filter(x => x.length > 2)); if (!w.size) return '';
@@ -26755,12 +26791,16 @@ window.QIMP = (function () {
     let head = R.headTxt || '', sign = '';
     // Quita del cuerpo el cuadro de identificación y el de firmas: Qualisig los genera solo
     for (let i = 0; i < Math.min(5, bl.length); i++) if (bl[i] && bl[i].t === 'tbl') { const t = cellsText(bl[i]); if (isHeadTable(t)) { head += '\n' + t; removed.push(t); bl.splice(i, 1); i--; } }
+    { const lineas = b => textOfHtml(String(b.h || b.inner || '').replace(/<br\s*\/?>/gi, ' ')).replace(/\u00a0{2,}| {3,}/g, ' | ').trim();
+      let k = -1; for (let i = 0; i < Math.min(8, bl.length); i++) { if (bl[i].t === 'tbl') break; const t = lineas(bl[i]); if (t.length > 220 || /^\d+(\.\d+)*[.)]\s/.test(t)) break; if (DEENC.test(t)) k = i; }
+      if (k >= 0) { const q = bl.splice(0, k + 1).map(lineas); head += '\n' + q.join('\n'); removed.push(q.join(' ')); } }
     for (let i = bl.length - 1; i >= 0; i--) if (bl[i].t === 'tbl') { const t = cellsText(bl[i]); if (isSignTable(t)) { sign = t; removed.push(t); bl.splice(i, 1); break; } }
     if (!sign && isSignTable((R.headTxt || '').slice(0, 600))) sign = R.headTxt;
     const first = bl.slice(0, 25).map(b => textOfHtml(b.h || b.inner || '')).join('\n');
     const arriba = bl.slice(0, 4).map(b => b.t === 'tbl' ? cellsText(b).split('\n').slice(0, 8).join('\n') : textOfHtml(b.h || b.inner || '')).join('\n');
-    const E1 = etiquetas(head), E2 = etiquetas(arriba), lee = k => E1[k] || E2[k] || '';
-    const codigo = codigoEtiqueta(E1.codigo) || findCode(head) || codigoEtiqueta(E2.codigo) || findCode(fname.replace(/_/g, ' ')) || findCode(first);
+    const real = R.sinEnc ? '' : head, E1 = etiquetas(real), E2 = etiquetas(arriba), lee = k => E1[k] || E2[k] || '';
+    const codigo = codigoEtiqueta(E1.codigo) || findCode(real) || codigoEtiqueta(E2.codigo) || findCode(fname.replace(/_/g, ' ')) || findCode(first.slice(0, 160));
+    head = separa(head);
     const hay = norm(fname + ' ' + head + ' ' + first.slice(0, 600));
     const inF = norm(fname).match(/(^|[^a-z])(foca|cofca|viu)([^a-z]|$)/);
     const inst = inF ? (inF[2] === 'viu' ? 'viu' : 'foca') : /viu clinica|\bviu\b/.test(hay) ? 'viu' : /fundacion oftalmologica|\bfoca\b|\bcofca\b|fundacion/.test(hay) ? 'foca' : '';
@@ -26772,18 +26812,24 @@ window.QIMP = (function () {
     const skip = /^(oftalmol|del caribe|caribe|internacional|c[oó]digo|versi[oó]n|fecha|p[aá]gina|fundaci[oó]n oftalmol|viu cl[ií]nica|elabor|revis|aprob|vigencia)/i;
     const cands = head.split('\n').flatMap(l => l.split('|')).map(plain).filter(c => c.length > 7 && c.length < 140 && !skip.test(c) && !findCode(c) && !findDate(c) && /[a-záéíóúñ]{3}/i.test(c));
     title = cands.find(c => /^(manual|procedimiento|protocolo|gu[ií]a|pol[ií]tica|programa|plan|instructivo|formato|caracterizaci|reglamento|c[oó]digo de|ficha)/i.test(c)) || cands[0] || '';
+    const caja = t => { const L_ = t.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, ''); return L_ && L_.replace(/[^A-ZÁÉÍÓÚÑ]/g, '').length > L_.length * .85; };
+    if (title && caja(title) && !/\b(de|del|la|las|el|los|y|en|para)$/i.test(title)) {
+      const L = head.split('\n').map(l => l.split('|').map(plain)), i0 = L.findIndex(l => l.includes(title));
+      for (let j = i0 + 1; i0 >= 0 && j < i0 + 3 && j < L.length; j++) { const nx = L[j].find(c => c.length > 3 && c === c.toUpperCase() && /^[A-ZÁÉÍÓÚÑ ,()\/-]+$/.test(c) && !skip.test(c) && !esEtq(c) && !/FUNDACI|OFTALM|CARIBE|CL[IÍ]NICA|FOCA|VIU|CONTROLADA/.test(c) && !title.includes(c)); if (nx) title += ' ' + nx; else if (L[j].some(c => /[a-záéíóúñ]/.test(c) && !DEENC.test(c))) break; }
+    }
     if (/\b(de|del|la|las|el|los|y|en|para)$/i.test(title)) { const L = head.split('\n').map(l => l.split('|').map(plain)); const i0 = L.findIndex(l => l.includes(title)); for (let j = i0 + 1; i0 >= 0 && j < i0 + 4 && j < L.length && /\b(de|del|la|las|el|los|y|en|para)$/i.test(title); j++) { const nx = L[j].find(c => c && !skip.test(c) && !findDate(c) && !findCode(c)); if (nx) title += ' ' + nx; } }
     const nom = lee('nombre');
     if (nom.length > 4 && nom.length < 140 && !findCode(nom) && !findDate(nom)) title = !title || /^(ficha t[eé]cnica|formato|procedimiento|manual|protocolo|instructivo)( de(l| la)? \S+)?$/i.test(title) ? (title ? title + ': ' : '') + nom : title;
-    if (!title) { const h1 = bl.slice(0, 6).map(b => b.t !== 'tbl' ? plain(textOfHtml(b.h || '')) : '').find(x => x.length > 7 && x.length < 120 && x === x.toUpperCase() && !/^\d/.test(x)); if (h1) title = h1; }
+    if (!title) { const h1 = bl.slice(0, 6).map(b => b.t !== 'tbl' ? plain(textOfHtml(b.h || '')) : '').find(x => x.length > 7 && x.length < 120 && x === x.toUpperCase() && !/^\d/.test(x) && !skip.test(x)); if (h1) title = h1; }
     if (!title) title = plain(fname.replace(CODE, ' ').replace(/(^|[\s_-])(foca|cofca|viu)([\s_-]|$)/ig, ' ').replace(/(^|[\s_-])v(er(si[oó]n)?)?[\s_.-]*\d{1,3}(?=$|[\s_-])/i, ' ').replace(/[_]+/g, ' ').replace(/^[\s\-–.]+|[\s\-–.]+$/g, ''));
+    if (caja(title)) title = title.toUpperCase();
     if (title === title.toUpperCase()) title = title.charAt(0) + title.slice(1).toLowerCase();
     // Control de cambios del propio documento
     const cambios = [];
     const ci = bl.findIndex(b => /control de cambios/i.test(textOfHtml(b.h || '').slice(0, 40)));
     if (ci >= 0) { const tb = bl.slice(ci + 1, ci + 4).find(b => b.t === 'tbl'); if (tb) cellsText(tb).split('\n').forEach(r => { const c = r.split('|').map(plain); if (c.length < 3) return; const v = c.map(x => /^\d{1,3}$/.test(x) ? +x : 0).find(Boolean), f = c.map(findDate).find(Boolean), d = c.filter(x => x.length > 6 && !findDate(x)).sort((a, b) => b.length - a.length)[0]; if (v && d) cambios.push({ version: v, fecha: f, descripcion: d }); }); }
     const version = vm ? +vm[1] : cambios.reduce((a, c) => Math.max(a, c.version), 0) || 1;   // puede ser 0
-    return { bl, removed, meta: { inst, codigo, titulo: title.slice(0, 140), version, vig, procTxt: lee('proceso'), firm: signNames(sign || ''), cambios } };
+    return { bl, removed, firme: !!(codigoEtiqueta(E1.codigo) || findCode(real) || codigoEtiqueta(E2.codigo) || findCode(fname.replace(/_/g, ' '))), conVer: !!(vm || cambios.length), meta: { inst, codigo, titulo: title.slice(0, 140), version, vig, procTxt: lee('proceso'), firm: signNames(sign || ''), cambios } };
   }
   // Tipo y proceso a partir del código (abreviaturas configuradas) o del nombre
   function classify(it) {
@@ -26813,11 +26859,20 @@ window.QIMP = (function () {
     if (f.size > MAXFILE) throw new Error('El archivo pesa más de 25 MB.');
     const word_ = ext !== 'pdf'; it.hash = await hashFile(f); it.ext = word_ ? 'docx' : ext; it.img = null;
     const R = word_ ? await readDocx(f) : await readPdf(f);
-    const D = detect(f, R);
+    let D = detect(f, R), foto = false;
+    if (R.foto && (!D.firme || !D.conVer)) {
+      try { const F = await R.foto(); if (F.length) { it.step = 'Leyendo el encabezado'; const t = await textoFoto(F); const E_ = detect(f, { ...R, sinEnc: false, headTxt: t + '\n' + (R.sinEnc ? '' : R.headTxt || '') });
+        if ((E_.firme && !D.firme) || (E_.conVer && !D.conVer)) {
+          const m = D.meta, n = E_.meta, mejor = !D.firme && E_.firme; foto = true;
+          // la foto del encabezado no se repite en el cuerpo: Qualisig pone el suyo
+          const b0 = E_.bl[0]; if (b0 && b0.t !== 'tbl' && /<img /.test(b0.h || '') && !plain(textOfHtml(b0.h || ''))) E_.bl.shift();
+          D = { ...E_, meta: { ...m, codigo: mejor ? n.codigo : m.codigo || n.codigo, version: D.conVer ? m.version : n.version, vig: m.vig || n.vig, inst: m.inst || n.inst, titulo: mejor ? n.titulo : m.titulo } }; } } }
+      catch (e) { /* sin lector de imágenes se continúa con lo que se pudo leer */ }
+    }
     it.html = sinSello(R.assemble(D.bl));
     const fid = fidelity(R.src.replace(/copia\s+(no\s+)?controlada/gi, ''), it.html.replace(/<\/?(sup|sub)>/g, '') + ' ' + D.removed.join(' ').replace(/\|/g, ' ') + ' ' + (R.covered || ''));
     it.fid = fid.pct; it.miss = fid.miss; it.nwords = fid.total;
-    it.page = R.page; it.warn = [...R.warn]; it.pages = R.pages || 0; it.scanned = !!R.scanned && !R.ocr;
+    it.page = R.page; it.warn = [...R.warn]; if (foto) it.warn.push('Parte del encabezado es una imagen y se leyó con reconocimiento de texto: confirma código, versión y fecha.'); it.pages = R.pages || 0; it.scanned = !!R.scanned && !R.ocr;
     Object.assign(it, D.meta, { headHint: (R.headTxt || '') + ' ' + D.removed.join(' ') });
     it.mode = it.scanned ? 'img' : 'txt';   // con OCR deja de ser «escaneado»
     if (R.ocr) it.mode = 'txt';
