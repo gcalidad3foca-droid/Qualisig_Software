@@ -19965,7 +19965,7 @@ window.GDL = (function(){
     const c = o.inst(i), lg = o.logo ? o.logo(i) : '';
     return (lg ? '<img src="' + E(lg) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '<span>' + E(c) + '</span>';
   }
-  function row(d, o){
+  function row(d, o, num){
     const key = E(arg(d._i, d.id, d._v || ''));
     const resp = d.actual && o.name(d.actual) ? o.name(d.actual) : '';
     const elab = d.elaborador && d.elaborador.nombre ? d.elaborador.nombre : '';
@@ -19977,7 +19977,7 @@ window.GDL = (function(){
     const on = o.isSel && o.isSel(d);
     return '<div class="gd-r' + (on ? ' sel' : '') + '" role="row" tabindex="0" onclick="DOCS.open(' + key + ')" onkeydown="GDL.key(event,' + key + ')">' +
       '<div class="ck" role="cell" onclick="event.stopPropagation()"><input type="checkbox" aria-label="Seleccionar ' + E(d.codigo) + '"' + (on ? ' checked' : '') + ' onclick="event.stopPropagation()" onchange="DOCS.pick(' + key + ',this.checked)"></div>' +
-      '<div class="cd" role="cell"><b>' + E(d.codigo) + '</b></div>' +
+      '<div class="cd" role="cell">' + (num ? '<em class="gd-num">' + num + '</em>' : '') + '<b>' + E(d.codigo) + '</b></div>' +
       '<div class="tt" role="cell" title="' + tip + '"><span class="t">' + E(d.titulo)+ '</span>' + (meta ? '<span class="m">' + E(meta) + '</span>' : '') + '</div>' +
       '<div class="vr' + (d.version || d.verIni ? '' : ' nv') + '" role="cell"><b>' + ver(d.version || d.verIni) + '</b></div>' +
       '<div class="vg" role="cell">' + (d.fechaPub ? dia(d.fechaPub) : '<span class="mut">—</span>') + '</div>' +
@@ -20019,7 +20019,7 @@ window.GDL = (function(){
   function view(o){
     if (!o.loaded) return skeleton(Math.min(o.size, 8), o.slow);
     if (!o.total) return empty(o);
-    return '<div class="gd-lt" role="table" aria-label="Documentos">' + head(o) + '<div class="gd-rows">' + o.rows.map(d => row(d, o)).join('') + '</div></div>' + pager(o);
+    return '<div class="gd-lt" role="table" aria-label="Documentos">' + head(o) + '<div class="gd-rows">' + o.rows.map((d, k) => row(d, o, o.num ? o.num + k : 0)).join('') + '</div></div>' + pager(o);
   }
 
   // ── Menú contextual (un solo popover reutilizable) ─────────
@@ -20098,7 +20098,7 @@ window.DOCS = (function(){
   const $ = id => document.getElementById(id);
   const EST = { elaboracion:'Elaboración', revision:'Revisión', aprobacion:'Aprobación', publicado:'Activo', obsoleto:'Obsoleto', inactivo:'Inactivo', eliminado:'Eliminado', desactualizado:'Desactualizado' };
   const FLOW = ['elaboracion','revision','aprobacion','publicado'];
-  const KC = { elaboracion:'#5470B8', revision:'#B7862F', aprobacion:'#3E8696', publicado:'#3E8A67', obsoleto:'#9A958D' };
+  const KC = { desactualizado:'#D9534F', inactivo:'#B9B3AA', eliminado:'#8B93A7', elaboracion:'#5470B8', revision:'#B7862F', aprobacion:'#3E8696', publicado:'#3E8A67', obsoleto:'#9A958D' };
   const TIPOS_PLANTILLA = { procedimiento:'Procedimiento (Qué / Cómo / Quién / Registro)', caracterizacion:'Caracterización de proceso', manual:'Manual (con tabla de contenido)', guia:'Guía / Protocolo / Plan / Política', programa:'Programa', libre:'Formato / Ficha / Instructivo (libre)' };
   const TINY = 'https://cdn.jsdelivr.net/npm/tinymce@6.8.4/tinymce.min.js';
   const TINY_ES = 'https://cdn.jsdelivr.net/npm/tinymce-i18n@23.10.9/langs6/es.js';
@@ -20148,13 +20148,13 @@ window.DOCS = (function(){
   const toast = (m, t) => showToast(m, t || 'info');
   const av = (uid, nombre, cls) => { const u = users[uid] || {}, n = nombre || u.nombre; return '<span class="gd-av' + (cls ? ' ' + cls : '') + '">' + E(ini(n)) + (u.avatarUrl ? '<img src="' + E(u.avatarUrl) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>'; };
   const who = (n, extra) => n ? '<span class="gd-who"><span class="gd-av">' + E(ini(n)) + '</span>' + E(n) + (extra || '') + '</span>' : '—';
-  const all = () => { const L = []; IK.forEach(i => Object.entries(docsBy[i] || {}).forEach(([id, d]) => {
-    if (d.eliminado) { if (view === 'todos' || F.estado === 'eliminado') L.push({ ...d, id, _i: i, estado: 'eliminado', _prev: (d.eliminado || {}).estado }); return; }
+  const all = full => { const L = []; IK.forEach(i => Object.entries(docsBy[i] || {}).forEach(([id, d]) => {
+    if (d.eliminado) { if (full || view === 'todos' || F.estado === 'eliminado') L.push({ ...d, id, _i: i, estado: 'eliminado', _prev: (d.eliminado || {}).estado }); return; }
     if (d.nv && d.version && d.estado !== 'publicado' && d.estado !== 'obsoleto') { L.push({ ...d, id, _i: i, estado: 'publicado', actual: null, nv: null, _v: 'act' }); L.push({ ...d, id, _i: i, version: d.nv, fechaPub: null, _v: 'nv' }); }
     else if (d.desact && d.estado === 'publicado') L.push({ ...d, id, _i: i, estado: 'desactualizado' });
     else L.push({ ...d, id, _i: i });
     // versiones anteriores: cada una sale como desactualizada en el listado maestro
-    if (view === 'todos' || F.estado === 'desactualizado') ((VIEJ[i + '|' + id] || {}).L || []).slice().sort((a, c) => c.n - a.n).forEach(o => { if (o.n !== d.version && o.n !== d.nv) L.push({ ...d, id, _i: i, _old: o.n, _v: 'h' + o.n, version: o.n, titulo: o.titulo || d.titulo, fechaPub: o.fecha, estado: 'desactualizado', actual: null, nv: null }); });
+    if (full || view === 'todos' || F.estado === 'desactualizado') ((VIEJ[i + '|' + id] || {}).L || []).slice().sort((a, c) => c.n - a.n).forEach(o => { if (o.n !== d.version && o.n !== d.nv) L.push({ ...d, id, _i: i, _old: o.n, _v: 'h' + o.n, version: o.n, titulo: o.titulo || d.titulo, fechaPub: o.fecha, estado: 'desactualizado', actual: null, nv: null, inactivo: false, elaborador: o.el, revisor: o.re, aprobador: o.ap, importado: null }); });
   })); return L; };
   const VIEJ = {};
   function cargarViejas(){
@@ -20166,9 +20166,9 @@ window.DOCS = (function(){
       VIEJ[k] = { marca, L: (VIEJ[k] || {}).L || [] };
       db.ref(base(i) + '/snapshots/' + id).once('value').then(s => {
         const S = s.val() || {}, m = {};
-        Object.keys(S).sort((a, c) => (+a.split('f')[1] || 0) - (+c.split('f')[1] || 0)).forEach(q => { const n = (q.match(/^v(\d+)/) || [])[1]; if (n) m[n] = { n: +n, titulo: S[q].titulo, fecha: S[q].fechaPub || S[q].fecha }; });
+        Object.keys(S).sort((a, c) => (+a.split('f')[1] || 0) - (+c.split('f')[1] || 0)).forEach(q => { const n = (q.match(/^v(\d+)/) || [])[1]; const f = S[q].firmas || {}; if (n) m[n] = { n: +n, titulo: S[q].titulo, fecha: S[q].fechaPub || S[q].fecha, el: f.elaboro || null, re: f.reviso || null, ap: f.aprobo || null }; });
         VIEJ[k] = { marca, L: Object.values(m).filter(o => o.n < (d.version || 0)) };
-        if (VIEJ[k].L.length) { clearTimeout(cargarViejas.t); cargarViejas.t = setTimeout(() => { if ($('gd-list')) draw(); }, 120); }
+        if (VIEJ[k].L.length) { clearTimeout(cargarViejas.t); cargarViejas.t = setTimeout(() => { const n_ = $('gd-nmaestro'); if (n_) n_.textContent = all(true).length; if ($('gd-list')) draw(); }, 120); }
       }).catch(() => { delete VIEJ[k]; });
     }));
   }
@@ -20253,7 +20253,7 @@ window.DOCS = (function(){
     if (denied) { root.innerHTML = '<div class="gd-top"><div><small></small><h1>Falta un paso de configuración</h1></div></div><div class="gd-note warn"><i class="fas fa-triangle-exclamation" style="margin-top:2px"></i><div><b>Publica las reglas de seguridad.</b><br>El módulo necesita las reglas del nodo <code>gdoc</code> en Firebase Realtime Database. Abre <i>Realtime Database → Reglas</i>, agrega el bloque del archivo <code>gdoc_rules.json</code> dentro de <code>"rules"</code>, publica y recarga esta página.</div></div>'; return; }
     if (view === 'ficha' && FI) { root.innerHTML = '<div id="gd-body"></div>'; vFicha($('gd-body')); return; }
     if (view === 'nuevo') { root.innerHTML = '<div id="gd-body"></div>'; vNuevo($('gd-body')); return; }
-    const t = mine().length, L = all();
+    cargarViejas(); const t = mine().length, L = all(true);
     const tabs = [['panel', 'Panel'], ['mis', 'Mis tareas', t], ['gestion', 'En gestión'], ['activos', 'Activos'], ['todos', 'Listado maestro', L.length]];
     const admOk = isAdmin() || noAdmins();
     root.innerHTML =
@@ -20261,7 +20261,7 @@ window.DOCS = (function(){
       '<p>' + ({ panel:'Elabora, revisa, aprueba y activa los documentos del sistema de gestión de la calidad.', mis:'Documentos que esperan una acción tuya.', gestion:'Seguimiento de lo que está en elaboración, revisión o aprobación.', activos:'Versión activa de cada documento.', todos:'Todos los documentos de FOCA y VIU, en cualquier estado.', admin:'Catálogo de tipos y procesos, consecutivos, plantillas y permisos.', nuevo:'Completa la ficha en una sola hoja. El código se asigna al crear.' }[view]) + '</p></div>' +
       (view === 'nuevo' ? '' : '<div class="gd-acts">') + (view === 'nuevo' ? '' : (admOk ? '<button class="gd-ib" title="Administración" onclick="DOCS.go(\'admin\')"><i class="fas fa-sliders"></i></button>' : '') + '<button class="gd-btn" onclick="DOCS.ask()"><i class="fas fa-wand-magic-sparkles"></i> Preguntar</button>' + (window.QIMP && QIMP.can() ? '<button class="gd-btn" onclick="QIMP.open()" title="Subir documentos Word o PDF"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg> Importar</button>' : '') + '<button class="gd-btn pri" onclick="DOCS.nuevo()"><i class="fas fa-plus"></i> Nuevo documento</button></div>') + '</div>' +
       (view === 'nuevo' ? '' : view === 'admin' ? '<button class="gd-btn sm" style="margin-bottom:18px" onclick="DOCS.go(\'panel\')"><i class="fas fa-arrow-left"></i> Volver al panel</button>' :
-      '<div class="gd-seg">' + tabs.map(x => '<button class="' + (view === x[0] ? 'on' : '') + '" onclick="DOCS.go(\'' + x[0] + '\')">' + x[1] + (x[2] !== undefined && x[2] !== 0 ? ' <b>' + x[2] + '</b>' : '') + '</button>').join('') + '</div>') +
+      '<div class="gd-seg">' + tabs.map(x => '<button class="' + (view === x[0] ? 'on' : '') + '" onclick="DOCS.go(\'' + x[0] + '\')">' + x[1] + (x[2] !== undefined && x[2] !== 0 ? ' <b' + (x[0] === 'todos' ? ' id="gd-nmaestro"' : '') + '>' + x[2] + '</b>' : '') + '</button>').join('') + '</div>') +
       '<div id="gd-body"></div>';
     const b = $('gd-body');
     if (view === 'panel') vPanel(b);
@@ -20270,7 +20270,7 @@ window.DOCS = (function(){
     else if (view === 'admin') vAdmin(b);
     else if (view === 'nuevo') vNuevo(b);
   }
-  function go(v){ view = v; F.page = 1; if (v === 'mis' || (v !== 'todos' && F.estado === 'eliminado')) F.estado = ''; render(); window.scrollTo({ top: 0 }); }
+  function go(v){ if (v === 'todos' && view !== 'todos' && F.sort === 'actualizado') { F.sort = 'codigo'; F.dir = 1; } else if (v !== 'todos' && view === 'todos' && F.sort === 'codigo') { F.sort = 'actualizado'; F.dir = -1; } view = v; F.page = 1; if (v === 'mis' || (v !== 'todos' && F.estado === 'eliminado')) F.estado = ''; render(); window.scrollTo({ top: 0 }); }
   function setF(k, v){ F[k] = v; F.page = 1; }
   function destroyCharts(){ charts.forEach(c => { try { c.destroy(); } catch(e){} }); charts = []; }
 
@@ -20316,7 +20316,7 @@ window.DOCS = (function(){
     const q = F.q.trim().toLowerCase();
     if (q) L = L.filter(d => [d.codigo, d.titulo, d.tipoNombre, d.procesoNombre, d.elaborador && d.elaborador.nombre].join(' ').toLowerCase().includes(q));
     const k = F.sort;
-    L.sort((a, b) => { const x = a[k] ?? '', y = b[k] ?? ''; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric:true })) * F.dir; });
+    L.sort((a, b) => { const x = a[k] ?? '', y = b[k] ?? ''; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric:true })) * F.dir || String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric:true }) || String(a._i).localeCompare(b._i) || (b.version || b.verIni || 0) - (a.version || a.verIni || 0); });
     return L;
   }
   function vList(b){
@@ -20333,13 +20333,13 @@ window.DOCS = (function(){
   }
   const kd = d => d._i + '|' + d.id + (d._old ? '|' + d._old : '');
   function pick(i, id, v, on){ const o = /^h(\d+)$/.exec(v || ''), k = i + '|' + id + (o ? '|' + o[1] : ''); if (on) { const d = all().find(x => x._i === i && x.id === id && (o ? x._old === +o[1] : !x._old)); if (d) SEL.set(k, d); } else SEL.delete(k); draw(); }
-  function pickPage(on){ const L = scope().slice((F.page - 1) * PAGE, F.page * PAGE); L.forEach(d => on ? SEL.set(kd(d), d) : SEL.delete(kd(d))); draw(); }
+  function pickPage(on){ const L = scope().slice((F.page - 1) * porPag(), F.page * porPag()); L.forEach(d => on ? SEL.set(kd(d), d) : SEL.delete(kd(d))); draw(); }
   function selClear(){ SEL.clear(); draw(); }
   function selAll(){ scope().forEach(d => SEL.set(kd(d), d)); draw(); }
   function selAct(a){
     const L = [...SEL.values()]; if (!L.length) return;
     if (a === 'open' && L.length === 1) return open(L[0]._i, L[0].id, L[0]._v || '');
-    if (a === 'ficha' && L.length === 1) return ficha(L[0]._i, L[0].id);
+    if (a === 'ficha' && L.length === 1) return ficha(L[0]._i, L[0].id, L[0]._v);
     if (a === 'link' && L.length === 1) return copyLink(L[0]._i, L[0].id);
     if (a === 'copy') { const t = L.map(d => d.codigo).join('\n'); try { navigator.clipboard.writeText(t).then(() => toast(L.length + ' código' + (L.length === 1 ? '' : 's') + ' copiado' + (L.length === 1 ? '' : 's'), 'success'), () => toast('No se pudo copiar', 'error')); } catch (e) { toast('No se pudo copiar', 'error'); } return; }
     if (a === 'xls') return excel(L);
@@ -20354,14 +20354,27 @@ window.DOCS = (function(){
       '<button type="button" onclick="DOCS.selAct(\'copy\')">Copiar ' + (one ? 'código' : 'códigos') + '</button><button type="button" onclick="DOCS.selAct(\'xls\')">Exportar a Excel</button><button type="button" onclick="DOCS.selAct(\'pdf\')">Descargar PDF</button>' +
       '<span class="sp"></span>' + (n < tot ? '<button type="button" class="ln" onclick="DOCS.selAll()">Seleccionar los ' + tot + '</button>' : '') + '<button type="button" class="ln" onclick="DOCS.selClear()" aria-label="Quitar selección">Quitar</button>';
   }
-  function chips(){ const el = $('gd-chips'); if (el) el.innerHTML = ''; }
+  const estF = d => d.inactivo ? 'inactivo' : d.estado;
+  const porPag = () => view === 'todos' && F.todo ? 1e6 : PAGE;
+  function chips(){
+    const el = $('gd-chips'); if (!el) return;
+    if (view !== 'todos' || !IK.every(i => dLoaded[i])) { el.innerHTML = ''; return; }
+    const est = F.estado; F.estado = ''; const L = scope(); F.estado = est;
+    const docs_ = new Set(L.map(d => d._i + '|' + d.id)).size, n = {}; L.forEach(d => { n[estF(d)] = (n[estF(d)] || 0) + 1; });
+    el.innerHTML = '<div class="gd-sum" role="group" aria-label="Recuento del listado maestro"><button type="button" class="' + (est ? '' : 'on') + '" onclick="DOCS.sum(\'\')"><b>' + L.length + '</b>Todos</button>' +
+      Object.keys(EST).filter(e => n[e]).map(e => '<button type="button" class="' + e + (est === e ? ' on' : '') + '" onclick="DOCS.sum(\'' + e + '\')"><i></i><b>' + n[e] + '</b>' + EST[e] + '</button>').join('') +
+      '<span class="t">' + docs_ + (docs_ === 1 ? ' documento' : ' documentos') + ' · ' + L.length + (L.length === 1 ? ' registro' : ' registros') + ' contando cada versión</span>' +
+      (L.length > PAGE ? '<button type="button" class="ln" onclick="DOCS.verTodo()">' + (F.todo ? 'Ver por páginas' : 'Ver todo en una página') + '</button>' : '') + '</div>';
+  }
+  function sum(e){ F.estado = F.estado === e ? '' : e; F.page = 1; render(); }
+  function verTodo(){ F.todo = !F.todo; F.page = 1; draw(); }
   function draw(){
     const el = $('gd-list'); if (!el) return; if (view === 'todos') cargarViejas(); bulk(); chips();
-    const loaded = IK.every(i => dLoaded[i]), L = loaded ? scope() : [], pages = Math.max(1, Math.ceil(L.length / PAGE));
+    const loaded = IK.every(i => dLoaded[i]), L = loaded ? scope() : [], pages = Math.max(1, Math.ceil(L.length / porPag()));
     if (F.page > pages) F.page = pages;
     const filtered = !!(F.q || F.estado || F.inst || F.tipo || F.proceso || F.rev);
     el.innerHTML = GDL.view({
-      rows: L.slice((F.page - 1) * PAGE, F.page * PAGE), isSel: d => SEL.has(kd(d)), total: L.length, page: F.page, pages, size: PAGE, sort: F.sort, dir: F.dir, loaded, slow, filtered,
+      rows: L.slice((F.page - 1) * porPag(), F.page * porPag()), num: view === 'todos' ? (F.page - 1) * porPag() + 1 : 0, isSel: d => SEL.has(kd(d)), total: L.length, page: F.page, pages, size: porPag(), sort: F.sort, dir: F.dir, loaded, slow, filtered,
       emptyTitle: view === 'mis' && !filtered ? 'Nada pendiente' : 'Sin resultados',
       emptyText: view === 'mis' && !filtered ? 'No tienes documentos por elaborar, revisar o aprobar.' : 'Ningún documento coincide con la búsqueda o los filtros.',
       name: uName, inst: i => INSTS[i].c, logo: i => INSTS[i].logo
@@ -20374,7 +20387,7 @@ window.DOCS = (function(){
   function page(p){ F.page = p; draw(); }
   function excel(sel){
     if (typeof XLSX === 'undefined') return toast('No se pudo cargar la librería de Excel', 'error');
-    const rows = (Array.isArray(sel) ? sel : scope()).map(d => ({ 'Institución': INSTS[d._i].c, 'Código': d.codigo, 'Título': d.titulo, 'Tipo': d.tipoNombre, 'Proceso': d.procesoNombre, 'Versión': d.version ? String(d.version).padStart(3, '0') : '', 'Estado': EST[d.estado], 'Elabora': d.elaborador && d.elaborador.nombre, 'Revisa': d.revisor && d.revisor.nombre, 'Aprueba': d.aprobador && d.aprobador.nombre, 'Fecha de vigencia': d.fechaPub ? iso(d.fechaPub) : '' }));
+    const rows = (Array.isArray(sel) ? sel : scope()).map(d => ({ 'Institución': INSTS[d._i].c, 'Código': d.codigo, 'Título': d.titulo, 'Tipo': d.tipoNombre, 'Proceso': d.procesoNombre, 'Versión': d.version || d.verIni ? String(d.version || d.verIni).padStart(3, '0') : '', 'Estado': EST[d.inactivo ? 'inactivo' : d.estado], 'Elabora': d.elaborador && d.elaborador.nombre, 'Revisa': d.revisor && d.revisor.nombre, 'Aprueba': d.aprobador && d.aprobador.nombre, 'Fecha de vigencia': d.fechaPub ? iso(d.fechaPub) : '', 'Subproceso': d.subNombre || '', 'Control de cambios': (Object.values(d.cambios || {}).find(c => c && c.version === (d.version || d.verIni || 1)) || {}).descripcion || '' })).map((r, n) => ({ 'N.º': n + 1, ...r }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Listado maestro');
     XLSX.writeFile(wb, 'Listado_maestro_' + new Date().toISOString().slice(0, 10) + '.xlsx');
   }
@@ -20683,22 +20696,22 @@ window.DOCS = (function(){
   function copyLink(i, id){ const u = location.origin + location.pathname + '#doc=' + i + ':' + id; try { navigator.clipboard.writeText(u).then(() => toast('Enlace copiado', 'success'), () => toast('No se pudo copiar', 'error')); } catch (e) { toast('No se pudo copiar', 'error'); } }
   let FI = null;
   function navBar(on, right){
-    const t = mine().length, L = all(), tabs = [['panel', 'Panel'], ['mis', 'Mis tareas', t], ['gestion', 'En gestión'], ['activos', 'Activos'], ['todos', 'Listado maestro', L.length]];
+    const t = mine().length, L = all(true), tabs = [['panel', 'Panel'], ['mis', 'Mis tareas', t], ['gestion', 'En gestión'], ['activos', 'Activos'], ['todos', 'Listado maestro', L.length]];
     return '<div class="gd-nav"><button type="button" class="gd-back" onclick="' + (view === 'nuevo' ? 'DOCS.cerrarNuevo()' : 'DOCS.fichaBack()') + '" aria-label="Volver"><span class="ar">' + SVG('M19 12H5M12 19l-7-7 7-7', 16) + '</span>Volver</button>' +
       '<div class="gd-seg">' + tabs.map(x => '<button class="' + (on === x[0] ? 'on' : '') + '" onclick="DOCS.go(\'' + x[0] + '\')">' + x[1] + (x[2] ? ' <b>' + x[2] + '</b>' : '') + '</button>').join('') + '</div>' + (right ? '<div class="nr">' + right + '</div>' : '') + '</div>';
   }
-  function ficha(i, id){ ctx(i); FI = { i, id }; if (view !== 'ficha') prevView = view; view = 'ficha'; render(); window.scrollTo({ top: 0 }); }
+  function ficha(i, id, v){ ctx(i); FI = { i, id, v: /^h\d+$/.test(v || '') ? v : '' }; if (view !== 'ficha') prevView = view; view = 'ficha'; render(); window.scrollTo({ top: 0 }); }
   function fichaBack(){ FI = null; view = prevView && prevView !== 'ficha' && prevView !== 'nuevo' ? prevView : 'todos'; render(); window.scrollTo({ top: 0 }); }
   function opts(btn, i, id, v){ ctx(i); GDS.docMenu(btn, i, id, v); }
   async function vFicha(b){
-    const { i, id } = FI || {}, d = docs(i)[id]; if (!d) { b.innerHTML = '<div class="gd-note warn">Este documento ya no existe.</div>'; return; }
+    const { i, id, v } = FI || {}, d = docs(i)[id]; if (!d) { b.innerHTML = '<div class="gd-note warn">Este documento ya no existe.</div>'; return; }
     const eye = SVG('M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6', 16);
     const ac = '<button type="button" class="gd-btn" id="gp-ver" title="Ver el documento">' + eye + ' <span class="lg">Ver documento</span><span class="sh">Ver</span></button><button type="button" class="gd-btn" id="gp-op" aria-haspopup="menu">Opciones <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>';
     b.innerHTML = '<div class="gp"><div class="gp-sticky">' + navBar(prevView, ac) +
-      '<header class="gp-hd"><div class="tt"><h2>' + E(d.titulo) + '</h2><div class="cd">' + pill(d.inactivo ? 'inactivo' : d.estado) + '</div></div></header></div>' +
+      '<header class="gp-hd"><div class="tt"><h2>' + E(d.titulo) + '</h2><div class="cd">' + (v ? pill('desactualizado') + ' <span class="gp-ver-n">Versión ' + String(v.slice(1)).padStart(3, '0') + '</span>' : pill(d.eliminado ? 'eliminado' : d.inactivo ? 'inactivo' : d.desact && d.estado === 'publicado' ? 'desactualizado' : d.estado)) + '</div></div></header></div>' +
       '<div class="gp-b" id="gp-b"><div class="gd-fm-l">Cargando ficha…</div></div></div>';
-    $('gp-ver').onclick = () => open(i, id, ''); $('gp-op').onclick = e => { e.stopPropagation(); GDS.docMenu(e.currentTarget, i, id); };
-    const h = await GDS.fichaHtml(i, id); const t = $('gp-b'); if (t && FI && FI.id === id) t.innerHTML = h;
+    $('gp-ver').onclick = () => open(i, id, v || ''); $('gp-op').onclick = e => { e.stopPropagation(); GDS.docMenu(e.currentTarget, i, id, v); };
+    const h = await GDS.fichaHtml(i, id, v); const t = $('gp-b'); if (t && FI && FI.id === id && FI.v === v) t.innerHTML = h;
   }
   function dup(i, id){
     const d = (docsBy[i] || {})[id]; if (!d) return;
@@ -20852,7 +20865,7 @@ window.DOCS = (function(){
   // API compartida con el estudio
   const API = { av, E, $, EST, FLOW, KC, INSTS, IK, TIPOS_PLANTILLA, TINY, TINY_ES, MAMMOTH, base, CFG, docs, meta, uid, uName, me, fmt, fmtT, iso, pill, who, toast, dlg, loadScript, frameHead, frameFoot, ctx, tipos, getUsers: () => users, isAdmin, can, allow, grupos: () => grupos, TS, setView: v => { view = v; }, rerender: render, ini, arr, admins: () => admins, nextNum: () => nextNum(), codeOf: (k, n) => codeOf(k, n) };
   window.GDAPI = API;
-  return { openRef, all, mine, meta, init, leave, boot, reset, go, setF, draw, render, clearF, copyCode, sort, page, excel, pdfDlg, gSet, gQ, ficha, rtog, dDel, copyLink, openAct, pick, opts, fichaBack, pickPage, selClear, selAll, selAct, nuevo, dup, cerrarNuevo, nset, ropen, rq, rclose, rkey, nnext, nprev, ngo, crear, open, setup, sec, admI, cset, ab, addTipo, delTipo, addProc, addSub, delProc, delSub, setCounter, addCounter, editTpl, resetTpl, claim, addAdmin, rmAdmin, seedAdm, addInst, delInst, ask: o => window.GDAI && window.GDAI.open(o) };
+  return { sum, verTodo, openRef, all, mine, meta, init, leave, boot, reset, go, setF, draw, render, clearF, copyCode, sort, page, excel, pdfDlg, gSet, gQ, ficha, rtog, dDel, copyLink, openAct, pick, opts, fichaBack, pickPage, selClear, selAll, selAct, nuevo, dup, cerrarNuevo, nset, ropen, rq, rclose, rkey, nnext, nprev, ngo, crear, open, setup, sec, admI, cset, ab, addTipo, delTipo, addProc, addSub, delProc, delSub, setCounter, addCounter, editTpl, resetTpl, claim, addAdmin, rmAdmin, seedAdm, addInst, delInst, ask: o => window.GDAI && window.GDAI.open(o) };
 })();
 
 // ══════════════════════════════════════════════
@@ -21015,7 +21028,7 @@ window.GDS = (function(){
     const d = st.d, el = $('gd-guid'); if (!el) return;
     if (st.mode === 'tpl') { el.innerHTML = '<div class="gd-hint"><i class="fas fa-circle-info"></i><span><b>Editando la plantilla</b> de ' + E(d.titulo) + '. Se usará como contenido inicial de los documentos nuevos de este tipo.</span></div>'; return; }
     if (d.eliminado && !st.snapView) { el.style.display = ''; const pr = d.eliminado || {}; el.innerHTML = '<div class="gd-hint" style="align-items:center"><i class="fas fa-trash-can" style="color:#B3261E"></i><span><b>Documento eliminado</b>' + (pr.nombre ? ' por ' + E(pr.nombre) : '') + (pr.fecha ? ' el ' + A.iso(pr.fecha) : '') + (pr.motivo ? ' · ' + E(pr.motivo) : '') + '. No aparece en los listados.</span>' + ((A.isAdmin() || pr.uid === A.uid()) ? '<button class="gd-btn pri sm" data-a="restaurar"><i class="fas fa-rotate-left"></i><span>Restaurar</span></button>' : '') + '</div>'; return; }
-    if (st.snapView) { const n = st.snapView.n, old = n < (d.version || 0) || d.estado === 'obsoleto'; if (!old) { el.style.display = 'none'; return; } el.style.display = ''; el.innerHTML = '<div class="gd-hint"><i class="fas fa-' + (old ? 'triangle-exclamation' : 'circle-check') + '" style="color:' + (old ? '#B36A00' : '#14915B') + '"></i><span>' + (old ? '<b>Versión ' + pad3(n) + ' desactualizada.</b> Se conserva solo para consulta' + (d.estado === 'obsoleto' ? '; el documento está obsoleto.' : '; la versión activa es la ' + pad3(d.version) + '.') : '<b>Versión ' + pad3(n) + ' activa.</b>' + (d.nv ? ' La versión ' + pad3(d.nv) + ' está en elaboración y reemplazará a esta al activarse.' : '')) + '</span></div>'; return; }
+    if (st.snapView) { const n = st.snapView.n, old = false; if (!old) { el.style.display = 'none'; return; } el.style.display = ''; el.innerHTML = '<div class="gd-hint"><i class="fas fa-' + (old ? 'triangle-exclamation' : 'circle-check') + '" style="color:' + (old ? '#B36A00' : '#14915B') + '"></i><span>' + (old ? '<b>Versión ' + pad3(n) + ' desactualizada.</b> Se conserva solo para consulta' + (d.estado === 'obsoleto' ? '; el documento está obsoleto.' : '; la versión activa es la ' + pad3(d.version) + '.') : '<b>Versión ' + pad3(n) + ' activa.</b>' + (d.nv ? ' La versión ' + pad3(d.nv) + ' está en elaboración y reemplazará a esta al activarse.' : '')) + '</span></div>'; return; }
     if (viewOnly() && !st.forma) { const nvp = d.nv && d.estado !== 'publicado'; el.style.display = d.estado === 'obsoleto' ? '' : 'none'; if (d.estado === 'obsoleto') el.innerHTML = '<div class="gd-hint"><i class="fas fa-box-archive" style="color:#68758E"></i><span>Este documento es <b>obsoleto</b> y solo se consulta.</span></div>'; return; }
     el.style.display = '';
     const idx = FLOW.indexOf(d.estado), ed = canEdit(), nm = x => E((d[x] || {}).nombre || 'la persona asignada');
@@ -21033,15 +21046,34 @@ window.GDS = (function(){
     const hs_ = el.querySelector('.gd-hint span'); if (hs_) hs_.title = hs_.textContent;
   }
   const WML = { borrador:'BORRADOR', controlada:'COPIA CONTROLADA', nocontrolada:'COPIA NO CONTROLADA', confidencial:'CONFIDENCIAL', desactualizada:'DESACTUALIZADA', obsoleta:'OBSOLETO' };
+  // Estado de la versión que se está viendo o descargando
+  function sello(d, n, fecha){
+    const v = n || (d.estado === 'publicado' || d.estado === 'obsoleto' ? d.version : d.nv || d.version) || d.verIni || 1, V = 'Versión ' + String(v).padStart(3, '0');
+    const dia = t => { if (!t) return ''; const f_ = new Date(t); return f_.getUTCDate() + ' ' + 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ')[f_.getUTCMonth()] + ' ' + f_.getUTCFullYear(); };
+    if (d.eliminado) return { k:'x', t:'ELIMINADO', x: V + ' · No usar: fue retirado de los listados' };
+    if (d.estado === 'obsoleto') return { k:'x', t:'OBSOLETO', x: V + ' · Retirado de uso, solo consulta' };
+    if (d.inactivo) return { k:'x', t:'INACTIVO', x: V + ' · Fuera de uso por ahora' };
+    if (n && d.version && n < d.version) return { k:'d', t:'DESACTUALIZADO', x: V + ' · Reemplazada por la versión ' + String(d.version).padStart(3, '0') + ', solo consulta' };
+    if (d.estado === 'publicado' || (n && n === d.version)) return d.desact ? { k:'d', t:'DESACTUALIZADO', x: V + ' · Solo consulta' }
+      : { k:'v', t:'VIGENTE', x: V + (dia(fecha) ? ' · Vigente desde el ' + dia(fecha) : '') + (d.nv && d.estado !== 'publicado' ? ' · La ' + String(d.nv).padStart(3, '0') + ' está en elaboración' : '') };
+    return { k:'p', t: { elaboracion:'EN ELABORACIÓN', revision:'EN REVISIÓN', aprobacion:'EN APROBACIÓN' }[d.estado] || 'SIN APROBAR', x: V + ' · Sin aprobar: no usar como versión vigente' };
+  }
+  const SELLOS = { v:['#1F7A4D', '#EAF6EF', '#14532D', '#9BCDB1'], d:['#B3362D', '#FCEEEC', '#7F211B', '#E7ABA6'], p:['#9A6200', '#FDF3E0', '#6B4400', '#E9C788'], x:['#545C6E', '#EEF0F4', '#333A49', '#BFC5D1'] };
+  function selloHTML(s, extra, exportar){
+    const c = SELLOS[s.k], td = 'border:1px solid ' + c[3] + ';padding:6px 10px;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;line-height:1.3;';
+    const h_ = new Date(), hoy = exportar ? h_.getDate() + ' ' + 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ')[h_.getMonth()] + ' ' + h_.getFullYear() : '';
+    const der = [extra, hoy ? 'Consultado el ' + hoy : ''].filter(Boolean).join(' · ');
+    return '<table class="gd-sello k-' + s.k + '" style="width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 8px"><colgroup><col style="width:23%"><col style="width:' + (der ? 52 : 77) + '%">' + (der ? '<col style="width:25%">' : '') + '</colgroup><tr><td style="' + td + 'background-color:' + c[0] + ';border-color:' + c[0] + ';color:#FFFFFF;font-size:9pt;font-weight:bold;text-align:center">' + s.t + '</td><td style="' + td + 'background-color:' + c[1] + ';color:' + c[2] + ';font-size:8.5pt">' + E(s.x) + '</td>' + (der ? '<td style="' + td + 'background-color:' + c[1] + ';color:' + c[2] + ';font-size:8pt;text-align:right">' + E(der) + '</td>' : '') + '</tr></table>';
+  }
+  const selloActual = exportar => st.mode !== 'doc' ? '' : selloHTML(sello(st.d, st.snapView && st.snapView.n, eff().fechaPub), st.pg.wm === 'confidencial' ? 'CONFIDENCIAL' : '', exportar);
   const eff = () => st.snapView ? { ...st.d, version: st.snapView.n, fechaPub: st.snapView.fecha, firmas: st.snapView.firmas || {}, estado: 'publicado' } : st.d;
   const wmKey = () => st.mode !== 'doc' ? st.pg.wm : (st.d.estado === 'obsoleto' ? 'obsoleta' : st.snapView && st.snapView.n < (st.d.version || 0) ? 'desactualizada' : st.pg.wm);
   function paintFrame(){
     if (!st) return;
     $('gd-hd').innerHTML = A.frameHead(eff(), st.i);
     $('gd-fo').innerHTML = st.mode === 'tpl' ? '' : A.frameFoot(eff());
-    const wk = wmKey(), wm = wk && wk !== 'none' ? '<div class="gd-wm"><span>' + WML[wk] + '</span></div>' : '';
-    let w = $('gd-wmw'); if (w) w.remove();
-    if (wm) { const x = document.createElement('div'); x.id = 'gd-wmw'; x.innerHTML = wm; $('gd-sheet').appendChild(x.firstChild); x.firstChild; }
+    let w = $('gd-sello'); if (w) w.remove();
+    if (st.mode === 'doc') { w = document.createElement('div'); w.id = 'gd-sello'; w.innerHTML = selloActual(false); $('gd-hd').before(w); }
   }
   function applyPage(){
     if (!st) return;
@@ -21475,7 +21507,7 @@ window.GDS = (function(){
       GC('Estilo de títulos', SEL('hs', [['inst', 'Institucional (Calibri, centrado)'], ['clasico', 'Clásico (Times)'], ['moderno', 'Moderno (azul)']], 210, st.pg.hs)) +
       GC('Tipografía del documento', '<div class="row">' + FP('docfont', 150, st.pg.font) + SEL('docfs', [10, 11, 12, 13, 14].map(s => [s, s + ' pt']), 72, st.pg.fs) + '</div><div class="row"><span class="rl">Espaciado entre párrafos</span>' + SEL('sp', [['compacto', 'Compacto'], ['normal', 'Normal'], ['amplio', 'Amplio']], 100, st.pg.sp) + '</div>') +
       GC('Tabla seleccionada', SEL('tstyle', [['', 'Estilo de tabla…'], ['grid', 'Cuadrícula negra'], ['inst', 'Encabezado azul'], ['zebra', 'Filas alternas'], ['minimal', 'Minimalista'], ['none', 'Sin bordes']], 170, '') + '<span class="rl">Selecciona una tabla para aplicarlo</span>') +
-      GC('Marca de agua', SEL('wm', [['none', 'Ninguna'], ['borrador', 'BORRADOR'], ['confidencial', 'CONFIDENCIAL'], ['controlada', 'COPIA CONTROLADA'], ['nocontrolada', 'COPIA NO CONTROLADA']], 190, st.pg.wm) + '<span class="rl">Se imprime en el PDF</span>'),
+      GC('Clasificación', SEL('wm', [['none', 'Ninguna'], ['confidencial', 'CONFIDENCIAL']], 190, st.pg.wm) + '<span class="rl">Sale en el indicativo de estado</span>'),
     disposicion: () =>
       G('Configurar página', BB('marginmenu', 'fa-border-none', 'Márgenes') + BB('orientmenu', 'fa-rotate', 'Orientación') + BB('sizemenu', 'fa-file', 'Tamaño')) +
       GC('Párrafo', '<div class="row"><span class="rl" style="width:70px">Sangría izq.</span>' + IN('indl', '', 54, 'px') + '<span class="rl" style="width:60px">der.</span>' + IN('indr', '', 54, 'px') + '</div><div class="row"><span class="rl" style="width:70px">Antes</span>' + IN('spb', '', 54, 'pt') + '<span class="rl" style="width:60px">Después</span>' + IN('spa', '', 54, 'pt') + '</div>') +
@@ -22296,12 +22328,13 @@ window.GDS = (function(){
     const dif = l && Math.abs((l.fecha || 0) - t) < 3 * 36e5;
     return A.fmtT(t) + (dif ? ' <span class="mu">· ' + E(l.accion) + (l.nombre ? ' · ' + E(l.nombre) : '') + '</span>' : '');
   }
-  const orig = (d, R, cs) => { const m = d.importado; if (!m) return ''; return R('Importado de', (m.url && /^https:/.test(m.url) ? '<a href="' + E(m.url) + '" target="_blank" rel="noopener">' + E(m.archivo) + '</a>' : E(m.archivo || '')), cs); };
+  const orig = (d, R, cs) => { const m = d.importado; if (!m) return d._soloVer ? '' : R('Origen', 'Creado en Qualisig', cs); return R('Importado de', (m.url && /^https:/.test(m.url) ? '<a href="' + E(m.url) + '" target="_blank" rel="noopener">' + E(m.archivo) + '</a>' : E(m.archivo || '')), cs); };
+  const estReal = d => d.eliminado ? 'eliminado' : d.inactivo ? 'inactivo' : d.desact && d.estado === 'publicado' ? 'desactualizado' : d.estado;
   function datosTbl(d, c, wide){
     const ver = d.version ? pad3(d.version) : d.verIni ? '001' : '—', pub = d.fechaPub || d.vigIni, up = lastRow(d, c.log), I = (A.meta(c.i) || {}).nombre || INSTS[c.i].c;
     const R = (k, v, cs) => '<tr><th>' + k + '</th><td' + (cs ? ' colspan="' + cs + '"' : '') + '>' + v + '</td></tr>', P = (k1, v1, k2, v2) => '<tr><th>' + k1 + '</th><td>' + v1 + '</td><th>' + k2 + '</th><td>' + v2 + '</td></tr>';
-    if (wide) return '<table class="fx-t fx-d w">' + P('Código', '<b class="cd">' + E(d.codigo || '') + '</b>', 'Versión', ver) + R('Nombre', E(d.titulo || ''), 3) + P('Estado', A.pill(d.estado), 'Vigencia', pub ? A.iso(pub) : '—') + P('Tipo', E(d.tipoNombre || '—'), 'Institución', I) + P('Proceso', E(d.procesoNombre || '—'), 'Subproceso', E(d.subNombre || '—')) + (up ? R('Actualizado', up, 3) : '') + orig(d, R, 3) + '</table>';
-    return '<table class="fx-t fx-d">' + R('Código', '<b class="cd">' + E(d.codigo || '') + '</b>') + R('Nombre', E(d.titulo || '')) + R('Versión', ver) + R('Estado', A.pill(d.estado)) + R('Vigencia', pub ? A.iso(pub) : '—') + R('Institución', I) + R('Tipo', E(d.tipoNombre || '—')) + R('Proceso', E(d.procesoNombre || '—')) + (d.subNombre ? R('Subproceso', E(d.subNombre)) : '') + (up ? R('Actualizado', up) : '') + orig(d, R) + '</table>';
+    if (wide) return '<table class="fx-t fx-d w">' + P('Código', '<b class="cd">' + E(d.codigo || '') + '</b>', 'Versión', ver) + R('Nombre', E(d.titulo || ''), 3) + P('Estado', A.pill(estReal(d)), 'Vigencia', pub ? A.iso(pub) : '—') + P('Tipo', E(d.tipoNombre || '—'), 'Institución', I) + P('Proceso', E(d.procesoNombre || '—'), 'Subproceso', E(d.subNombre || '—')) + (up ? R('Actualizado', up, 3) : '') + orig(d, R, 3) + '</table>';
+    return '<table class="fx-t fx-d">' + R('Código', '<b class="cd">' + E(d.codigo || '') + '</b>') + R('Nombre', E(d.titulo || '')) + R('Versión', ver) + R('Estado', A.pill(estReal(d))) + R('Vigencia', pub ? A.iso(pub) : '—') + R('Institución', I) + R('Tipo', E(d.tipoNombre || '—')) + R('Proceso', E(d.procesoNombre || '—')) + (d.subNombre ? R('Subproceso', E(d.subNombre)) : '') + (up ? R('Actualizado', up) : '') + orig(d, R) + '</table>';
   }
   function fichaParts(d, c, wide){
     const f = d.firmas || {}, en = d.actual;
@@ -22314,12 +22347,26 @@ window.GDS = (function(){
       vers: versionsTbl(d, c), cambios: cambiosTbl(d, c)
     };
   }
-  async function fichaHtml(i, id){
+  async function fichaHtml(i, id, v){
     const d = A.docs(i)[id]; if (!d) return ''; await QCC.traer(i, id);
+    if (/^h\d+$/.test(v || '')) return fichaVersion(i, id, +v.slice(1));
     let log = [], snaps = {}; try { const b = A.base(i), [l, s] = await Promise.all([db.ref(b + '/log/' + id).once('value'), db.ref(b + '/snapshots/' + id).once('value')]); log = Object.values(l.val() || {}); snaps = s.val() || {}; } catch (e) {}
-    const x = fichaParts(d, { i, snaps, log, snapView: null, drawer: false }, true), lg = log.slice().sort((a, c) => (c.fecha || 0) - (a.fecha || 0)).slice(0, 10);
+    const x = fichaParts(d, { i, id, snaps, log, snapView: null, drawer: false }, true), lg = log.slice().sort((a, c) => (c.fecha || 0) - (a.fecha || 0)).slice(0, 10);
     const hist = '';
     return x.datos + '<div class="gd-fm-g"><div>' + x.firmas + x.vers + '</div><div>' + x.cambios + hist + '</div></div>';
+  }
+  async function fichaVersion(i, id, n){
+    const d = A.docs(i)[id], S = (await db.ref(A.base(i) + '/snapshots/' + id).once('value')).val() || {}, sn = pickSnap(S, n);
+    if (!sn) return '<div class="gd-note warn">No se encontró la versión ' + pad3(n) + '.</div>';
+    const nums = [...new Set(Object.keys(S).map(k => +(k.match(/^v(\d+)/) || [])[1]).filter(x => x >= 0))].sort((a, b) => a - b), sig_ = nums.find(x => x > n), s2 = sig_ != null ? pickSnap(S, sig_) : null;
+    const desde = sn.fechaPub || sn.fecha, hasta = s2 && (s2.fechaPub || s2.fecha), f = sn.firmas || {};
+    const vd = { ...d, version: n, titulo: sn.titulo || d.titulo, fechaPub: desde, vigIni: null, firmas: f, estado: 'desactualizado', actual: null, nv: null, inactivo: false, actualizado: 0, importado: null, _soloVer: true,
+      elaborador: f.elaboro || null, revisor: f.reviso || null, aprobador: f.aprobo || null, cambios: Object.fromEntries(Object.entries(d.cambios || {}).filter(([, c]) => c && c.version <= n)) };
+    const c = { i, id, n, snaps: S, log: [], snapView: null, drawer: false };
+    const R = (k, x) => '<tr><th>' + k + '</th><td>' + x + '</td></tr>';
+    const traza = '<h5 class="fx-h">Trazabilidad de esta versión</h5><table class="fx-t fx-d">' + R('Vigente desde', desde ? A.iso(desde) : '—') + R('Vigente hasta', hasta ? A.iso(hasta) : '—') + R('Reemplazada por', sig_ != null ? 'Versión ' + pad3(sig_) : '—') + R('Origen', sn.importado ? 'Importada desde un archivo' : 'Elaborada en Qualisig') + '</table>';
+    const firmas = sn.firmas && Object.keys(f).length ? flujoTl({ ...vd, estado: 'obsoleto' }, []).split('<h5 class="fx-h">Comentarios del flujo</h5>')[0] : '<h5 class="fx-h">Responsables y firmas</h5><p class="fx-none">Esta versión no tiene firmas registradas en Qualisig.</p>';
+    return datosTbl(vd, c, true) + '<div class="gd-fm-g"><div>' + traza + firmas + versionsTbl(d, c) + '</div><div>' + cambiosTbl({ ...vd, estado: 'obsoleto' }, c) + '</div></div>';
   }
   async function fichaModal(i, id){
     const d = A.docs(i)[id]; if (!d) return;
@@ -22412,7 +22459,7 @@ window.GDS = (function(){
     if (z.length) g.push(z);
     if (d.eliminado) { g.length = 1; const rm = []; if (adm || d.eliminado.uid === A.uid()) rm.push(['fa-rotate-left', 'Restaurar documento', () => restaurar(i, id)]); if (adm) rm.push(['fa-trash', 'Borrar definitivamente', () => purgar(i, id), 2]); if (rm.length) g.push(rm); }
     if (pub && !d.eliminado && (adm || el || A.can('obsoleto'))) g.push([[d.desact ? 'fa-circle-check' : 'fa-clock-rotate-left', d.desact ? 'Marcar como vigente' : 'Marcar como desactualizado', () => window.QIMP.desact(i, id, !d.desact)]]);
-    if (/^h\d+$/.test(v || '')) g.splice(0, g.length, [['fa-file-pdf', 'Descargar PDF', () => quick(i, id, v)], ['fa-id-card', 'Ver ficha', () => DOCS.ficha(i, id)]]);
+    if (/^h\d+$/.test(v || '')) g.splice(0, g.length, [['fa-file-pdf', 'Descargar PDF', () => quick(i, id, v)], ['fa-id-card', 'Ver ficha', () => DOCS.ficha(i, id, v)]]);
     document.querySelectorAll('.gd-am').forEach(x => x.remove());
     const box = document.createElement('div'); box.className = 'gd-am'; box.setAttribute('role', 'menu');
     box.innerHTML = g.map(gr => '<div class="g">' + gr.map((x, k) => '<button type="button" role="menuitem" class="' + (x[3] === 2 ? 'dn' : x[3] === 1 ? 'wn' : '') + '" data-k="' + k + '"><i class="fas ' + x[0] + '"></i>' + x[1] + '</button>').join('') + '</div>').join('');
@@ -22425,7 +22472,7 @@ window.GDS = (function(){
     c = c || { snaps: st.snaps, snapView: st.snapView, drawer: true };
     const S = c.snaps || {}, vs = [...new Set(Object.keys(S).map(k => (k.match(/^v(\d+)/) || [])[1]).filter(Boolean).map(Number))].sort((a, b) => b - a);
     if (!vs.length && !d.nv) return '';
-    const row = (n, lab, cls, view) => '<tr><th>' + pad3(n) + '</th><td><span class="fx-b ' + cls + '">' + lab + '</span></td><td class="fx-a">' + (view && c.drawer ? '<button class="gd-btn sm' + (c.snapView && c.snapView.n === n ? ' soft' : '') + '" data-a="snap:' + n + '">' + (c.snapView && c.snapView.n === n ? 'Viendo' : 'Ver') + '</button>' : '') + '</td></tr>';
+    const row = (n, lab, cls, view) => '<tr><th>' + pad3(n) + '</th><td><span class="fx-b ' + cls + '">' + lab + '</span></td><td class="fx-a">' + (view && c.drawer ? '<button class="gd-btn sm' + (c.snapView && c.snapView.n === n ? ' soft' : '') + '" data-a="snap:' + n + '">' + (c.snapView && c.snapView.n === n ? 'Viendo' : 'Ver') + '</button>' : view && c.id ? ((c.n || d.version) === n ? '<span class="fx-aqui">Esta ficha</span>' : '<button type="button" class="gd-btn sm" onclick="DOCS.ficha(\'' + c.i + '\',\'' + c.id + '\',\'' + (n === d.version ? '' : 'h' + n) + '\')">Ver ficha</button>') : '') + '</td></tr>';
     let r = ''; if (d.nv && d.estado !== 'publicado') r += row(d.nv, 'En elaboración', 'w', false);
     vs.forEach(n => { const cur = n === d.version; r += row(n, d.estado === 'obsoleto' ? 'Obsoleta' : cur ? 'Activa' : 'Desactualizada', cur && d.estado !== 'obsoleto' ? 'g' : 'o', true); });
     return '<h5 class="fx-h">Versiones</h5><table class="fx-t fx-v">' + r + '</table>';
@@ -22475,9 +22522,9 @@ window.GDS = (function(){
     const raw = st.ed ? st.ed.getContent() : st.html, { mx } = dims(st.pg), s = SIZES[st.pg.size] || SIZES.letter;
     const box = document.createElement('div'); box.innerHTML = raw; const live = liveImgs();
     box.querySelectorAll('img').forEach((im, k) => { const l = live[k]; if (l) { const r = l.getBoundingClientRect(); if (r.width) { im.setAttribute('width', Math.round(r.width)); im.setAttribute('height', Math.round(r.height)); } } im.style.width = ''; im.style.height = ''; });
-    return { html: canonLinks(window.QSH ? window.QSH(box.innerHTML) : box.innerHTML), mm: Math.round(mx * .2646), page: s[3] + ' ' + st.pg.orient, head: A.frameHead(eff(), st.i), foot: A.frameFoot(eff()) };
+    return { html: canonLinks(window.QSH ? window.QSH(box.innerHTML) : box.innerHTML), mm: Math.round(mx * .2646), page: s[3] + ' ' + st.pg.orient, head: selloActual(true) + A.frameHead(eff(), st.i), foot: A.frameFoot(eff()) };
   }
-  const wmText = () => { const k = wmKey(); return k && k !== 'none' ? WML[k] : ''; };
+  const wmText = () => '';
   const fname = () => st.d.codigo.replace(/\//g, '-') + ' ' + st.d.titulo.replace(/[\\/:*?"<>|]/g, '');
   function pdfPrint(k, o){
     if (!o && st.dirty && canEdit()) save(false);
@@ -22733,7 +22780,7 @@ window.GDS = (function(){
       const wk = d.estado === 'obsoleto' ? 'obsoleta' : pg.wm;
       html = await QCC.limpiar(i, id, html); d.cambios = (A.docs(i)[id] || d0).cambios;
       html = canonLinks(window.QSH ? window.QSH(html) : html);
-      return ({ html, head: A.frameHead(d, i), foot: A.frameFoot(d), pg, wm: wk && wk !== 'none' ? WML[wk] : '', copy, fname: d.codigo.replace(/\//g, '-') + ' ' + d.titulo.replace(/[\\/:*?"<>|]/g, ''), title: d.codigo + ' ' + d.titulo, subject: d.tipoNombre, code: d.codigo + (d.version ? ' · v' + pad3(d.version) : ''), ...(/^h\d+$/.test(v || '') ? { fname: d.codigo.replace(/\//g, '-') + ' ' + d.titulo.replace(/[\\/:*?"<>|]/g, '') + ' v' + pad3(d.version) + ' desactualizada' } : {}) });
+      return ({ html, head: selloHTML(sello(d0, /^h\d+$/.test(v || '') ? +v.slice(1) : v === 'act' ? d0.version : 0, d.fechaPub), pg.wm === 'confidencial' ? 'CONFIDENCIAL' : '', true) + A.frameHead(d, i), foot: A.frameFoot(d), pg, wm: '', copy, fname: d.codigo.replace(/\//g, '-') + ' ' + d.titulo.replace(/[\\/:*?"<>|]/g, ''), title: d.codigo + ' ' + d.titulo, subject: d.tipoNombre, code: d.codigo + (d.version ? ' · v' + pad3(d.version) : ''), ...(/^h\d+$/.test(v || '') ? { fname: d.codigo.replace(/\//g, '-') + ' ' + d.titulo.replace(/[\\/:*?"<>|]/g, '') + ' v' + pad3(d.version) + ' desactualizada' } : {}) });
     } catch (e) { console.error(e); quiet || toast('No se pudo preparar el PDF: ' + e.message, 'error'); return null; }
   }
   async function quick(i, id, v, k){
@@ -25077,6 +25124,22 @@ body:has(.gd-st) #qs-nv-sl{display:none!important}
 
 .gd-pill.desactualizado{background:#FCEBEA!important;color:#9F2A22!important;--d:#D9534F}
 .gd-rm .mst.desactualizado{color:#9F2A22}
+.gd-sum{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 14px}
+.gd-sum button{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:99px;border:1px solid var(--brand-line,#E1E6F0);background:#fff;font:500 13px Inter,system-ui,sans-serif;color:#4A5578;cursor:pointer}
+.gd-sum button b{font-weight:700;color:#0F1B3D;font-variant-numeric:tabular-nums}
+.gd-sum button i{width:7px;height:7px;border-radius:50%;background:#8B93A7}
+.gd-sum button.publicado i{background:#3E8A67}.gd-sum button.desactualizado i{background:#D9534F}.gd-sum button.elaboracion i{background:#5470B8}.gd-sum button.revision i{background:#B7862F}.gd-sum button.aprobacion i{background:#3E8696}
+.gd-sum button.on{border-color:#1E47B8;background:#EEF2FD;color:#1E47B8}
+.gd-sum button.on b{color:#1E47B8}
+.gd-sum .t{margin-left:auto;font-size:12.5px;color:#7A8499}
+.gd-sum button.ln{border:0;background:none;color:#1E47B8;padding:0 4px}
+.gd-num{display:inline-block;min-width:24px;margin-right:6px;font-style:normal;font-size:11.5px;color:#8B93A7;font-variant-numeric:tabular-nums}
+.gp-ver-n{margin-left:8px;font-size:13px;color:#4A5578;font-weight:600}
+.fx-aqui{font-size:12px;color:#7A8499;white-space:nowrap}
+#gd-sello .gd-sello{margin-bottom:12px!important}
+#gd-sello td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#gd-sello{padding:18px var(--mx,24px) 0}
+#gd-sello .gd-sello{margin:0!important}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
