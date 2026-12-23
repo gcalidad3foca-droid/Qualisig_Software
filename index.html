@@ -20361,10 +20361,7 @@ window.DOCS = (function(){
     if (view !== 'todos' || !IK.every(i => dLoaded[i])) { el.innerHTML = ''; return; }
     const est = F.estado; F.estado = ''; const L = scope(); F.estado = est;
     const docs_ = new Set(L.map(d => d._i + '|' + d.id)).size, n = {}; L.forEach(d => { n[estF(d)] = (n[estF(d)] || 0) + 1; });
-    el.innerHTML = '<div class="gd-sum" role="group" aria-label="Recuento del listado maestro"><button type="button" class="' + (est ? '' : 'on') + '" onclick="DOCS.sum(\'\')"><b>' + L.length + '</b>Todos</button>' +
-      Object.keys(EST).filter(e => n[e]).map(e => '<button type="button" class="' + e + (est === e ? ' on' : '') + '" onclick="DOCS.sum(\'' + e + '\')"><i></i><b>' + n[e] + '</b>' + EST[e] + '</button>').join('') +
-      '<span class="t">' + docs_ + (docs_ === 1 ? ' documento' : ' documentos') + ' · ' + L.length + (L.length === 1 ? ' registro' : ' registros') + ' contando cada versión</span>' +
-      (L.length > PAGE ? '<button type="button" class="ln" onclick="DOCS.verTodo()">' + (F.todo ? 'Ver por páginas' : 'Ver todo en una página') + '</button>' : '') + '</div>';
+    el.innerHTML = L.length > PAGE ? '<div class="gd-sum"><button type="button" class="ln" onclick="DOCS.verTodo()">' + (F.todo ? 'Ver por páginas' : 'Ver todo en una página') + '</button></div>' : '';
   }
   function sum(e){ F.estado = F.estado === e ? '' : e; F.page = 1; render(); }
   function verTodo(){ F.todo = !F.todo; F.page = 1; draw(); }
@@ -20948,7 +20945,7 @@ window.GDS = (function(){
       const b = A.base(i);
       const c = await db.ref(b + '/content/' + id).once('value'); if (!st || st.id !== id) return;
       st.html = await QCC.limpiar(i, id, c.val() || ''); if (!st || st.id !== id) return; st.d.cambios = (A.docs(i)[id] || d).cambios;
-      if (pre) { const sn = pickSnap(pre, hn || d.version); if (sn) { st.htmlLive = st.html; st.html = QCC.quitar(sn.html || '').html; st.snapView = { n: hn || d.version, fecha: sn.fechaPub || sn.fecha, firmas: sn.firmas }; st.snaps = pre; st.actView = !hn; paintTop(); paintGuide(); paintRibbon(); paintFrame(); paintDrawer(); } }
+      if (pre) { const sn = pickSnap(pre, hn || d.version); if (sn) { st.htmlLive = st.html; st.html = QCC.quitar(sn.html || '').html; st.snapView = { n: hn || d.version, fecha: sn.fechaPub || sn.fecha, firmas: sn.firmas, ...respV(sn) }; st.snaps = pre; st.actView = !hn; paintTop(); paintGuide(); paintRibbon(); paintFrame(); paintDrawer(); } }
       const lr = db.ref(b + '/log/' + id), cr = db.ref(b + '/comments/' + id);
       lr.on('value', s => { st && (st.log = Object.values(s.val() || {}).sort((a, c) => (a.fecha || 0) - (c.fecha || 0)), paintDrawer()); });
       cr.on('value', s => { st && (st.comments = s.val() || {}, paintDrawer(), paintTop()); });
@@ -21062,10 +21059,10 @@ window.GDS = (function(){
   const NOMBRE = { 'VIGENTE':'Documento activo', 'DESACTUALIZADO':'Documento desactualizado', 'EN ELABORACIÓN':'Documento en elaboración', 'EN REVISIÓN':'Documento en revisión', 'EN APROBACIÓN':'Documento en aprobación', 'SIN APROBAR':'Documento sin aprobar', 'OBSOLETO':'Documento obsoleto', 'INACTIVO':'Documento inactivo', 'ELIMINADO':'Documento eliminado' };
   function selloHTML(s, extra){
     const c = SELLOS[s.k];
-    return '<p class="gd-sello k-' + s.k + '" style="text-align:right;margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;font-size:8pt;line-height:1.6"><span style="color:' + c[2] + ';background-color:' + c[1] + ';font-weight:bold;padding:2px 9px;border-radius:4px">' + NOMBRE[s.t] + (extra ? ' · Confidencial' : '') + '</span></p>';
+    return '<table class="gd-sello k-' + s.k + '" style="width:100%;border-collapse:collapse;margin:0 0 8px"><tr><td align="center" style="border:1px solid ' + c[3] + ';background-color:' + c[1] + ';color:' + c[2] + ';font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;font-weight:bold;line-height:1.3;text-align:center;padding:8px 12px"><p align="center" style="text-align:center;margin:0">' + NOMBRE[s.t] + (extra ? ' · Confidencial' : '') + '</p></td></tr></table>';
   }
   const selloActual = exportar => st.mode !== 'doc' ? '' : selloHTML(sello(st.d, st.snapView && st.snapView.n, eff().fechaPub), st.pg.wm === 'confidencial' ? 'CONFIDENCIAL' : '', exportar);
-  const eff = () => st.snapView ? { ...st.d, version: st.snapView.n, fechaPub: st.snapView.fecha, firmas: st.snapView.firmas || {}, estado: 'publicado' } : st.d;
+  const eff = () => st.snapView ? { ...st.d, version: st.snapView.n, fechaPub: st.snapView.fecha, firmas: st.snapView.firmas || {}, ...respV(st.snapView), estado: 'publicado' } : st.d;
   const wmKey = () => st.mode !== 'doc' ? st.pg.wm : (st.d.estado === 'obsoleto' ? 'obsoleta' : st.snapView && st.snapView.n < (st.d.version || 0) ? 'desactualizada' : st.pg.wm);
   function paintFrame(){
     if (!st) return;
@@ -21794,6 +21791,7 @@ window.GDS = (function(){
       case 'pdf': return exportMenu(el, 'pdf');
       case 'word': return exportMenu(el, 'word');
       case 'reasignar': return reassign();
+      case 'resp': return respEdit();
       case 'forma': return formaStart();
       case 'snap': return viewSnap(+arg);
       case 'snapback': return snapBack();
@@ -22270,7 +22268,7 @@ window.GDS = (function(){
   async function viewSnap(n){
     const sn = snapFor(n); if (!sn) return toast('No se encontró esa versión', 'error');
     if (st.dirty && canEdit()) await save(false);
-    st.htmlLive = st.html; st.snapView = { n, fecha: sn.fechaPub || sn.fecha, firmas: sn.firmas }; st.html = QCC.quitar(sn.html || '').html; st.forma = false;
+    st.htmlLive = st.html; st.snapView = { n, fecha: sn.fechaPub || sn.fecha, firmas: sn.firmas, ...respV(sn) }; st.html = QCC.quitar(sn.html || '').html; st.forma = false;
     await remount(); applyPage(); if (st.drawer) paintDrawer();
   }
   async function snapBack(){ st.html = st.htmlLive; st.snapView = null; await remount(); }
@@ -22310,7 +22308,7 @@ window.GDS = (function(){
       const c_ = { i: st.i, snaps: st.snaps, log: st.log, snapView: st.snapView, drawer: true };
       const n_ = st.snapView && st.snapView.n < (d.version || 0) ? st.snapView.n : 0, sn_ = n_ && pickSnap(st.snaps || {}, n_);
       const x = sn_ ? null : fichaParts(d, c_);
-      if (sn_) { const { vd, traza, f } = datosVersion(d, st.snaps, sn_, n_); h = datosTbl(vd, { ...c_, log: [] }) + traza + firmasVersion(sn_, vd, f) + cambiosTbl({ ...vd, estado: 'obsoleto' }, { ...c_, log: [] }) + versionsTbl(d, c_); }
+      if (sn_) { const { vd, f } = datosVersion(d, st.snaps, sn_, n_), lg = sn_.importado && (st.log || []).find(l => l.fecha === sn_.fecha && l.comentario), o = sn_.origen || (lg ? { archivo: lg.comentario } : null); Object.assign(vd, { importado: o, _soloVer: !!sn_.importado && !o, actualizado: sn_.fecha || 0 }); h = '<h5 class="fx-h">Datos del documento</h5>' + datosTbl(vd, { ...c_, log: lg ? [lg] : [] }) + firmasVersion(sn_, vd, f) + (!Object.keys(f).length && (A.isAdmin() || A.can('reasignar')) ? '<button class="gd-btn sm fc-re" data-a="resp"><i class="fas fa-user-pen"></i> Editar responsables de esta versión</button>' : '') + cambiosTbl({ ...vd, estado: 'obsoleto' }, { ...c_, log: [] }) + versionsTbl(d, c_); }
       else h = x.datos + x.firmas + x.cambios + x.vers + ((A.isAdmin() || A.can('reasignar')) && FLOW.slice(0, 3).includes(d.estado) ? '<button class="gd-btn sm fc-re" data-a="reasignar"><i class="fas fa-user-gear"></i> Reasignar responsables</button>' : '');
     } else if (t === 'cc') {
       h = '';
@@ -22321,7 +22319,7 @@ window.GDS = (function(){
     } else {
       h = (st.log.length ? st.log.slice().reverse().map(l => '<div class="gd-lg"><b>' + E(l.accion) + '</b> · ' + E(l.nombre) + '<em>' + A.fmtT(l.fecha) + '</em>' + (l.comentario ? '<q>' + E(l.comentario) + '</q>' : '') + '</div>').join('') : '<div class="gd-empty" style="padding:26px 0">Sin movimientos.</div>');
     }
-    dr.innerHTML = '<div class="gd-dr-hd"><b>' + (t === 'ficha' ? (st.snapView && st.snapView.n < (d.version || 0) ? 'Ficha de la versión ' + pad3(st.snapView.n) : 'Detalle del documento') : t === 'cc' ? 'Control de cambios' : t === 'coment' ? 'Observaciones' : 'Movimientos') + '</b><button type="button" data-a="drawer" aria-label="Cerrar"><i class="fas fa-xmark"></i></button></div><div class="tabs">' + tabs.map(x => '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="GDS.dtab(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div><div class="pn">' + h + '</div>';
+    dr.innerHTML = '<div class="gd-dr-hd"><b>' + (t === 'ficha' ? 'Detalle del documento' : t === 'cc' ? 'Control de cambios' : t === 'coment' ? 'Observaciones' : 'Movimientos') + '</b><button type="button" data-a="drawer" aria-label="Cerrar"><i class="fas fa-xmark"></i></button></div><div class="tabs">' + tabs.map(x => '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="GDS.dtab(\'' + x[0] + '\')">' + x[1] + '</button>').join('') + '</div><div class="pn">' + h + '</div>';
     dr.classList.toggle('gd-dr-wide', t === 'cc'); if (t === 'cc') ccMount(dr.querySelector('.pn'));
   }
   function lastRow(d, log){
@@ -22365,12 +22363,25 @@ window.GDS = (function(){
     const firmas = firmasVersion(sn, vd, f);
     return datosTbl(vd, c, true) + '<div class="gd-fm-g"><div>' + traza + firmas + versionsTbl(d, c) + '</div><div>' + cambiosTbl({ ...vd, estado: 'obsoleto' }, c) + '</div></div>';
   }
-  const firmasVersion = (sn, vd, f) => sn.firmas && Object.keys(f).length ? flujoTl({ ...vd, estado: 'obsoleto' }, []).split('<h5 class="fx-h">Comentarios del flujo</h5>')[0] : '<h5 class="fx-h">Responsables y firmas</h5><p class="fx-none">Esta versión no tiene firmas registradas en Qualisig.</p>';
+  const respV = sn => { const f = (sn && sn.firmas) || {}; return { elaborador: (sn && sn.elaborador) || f.elaboro || null, revisor: (sn && sn.revisor) || f.reviso || null, aprobador: (sn && sn.aprobador) || f.aprobo || null }; };
+  const firmasVersion = (sn, vd, f) => flujoTl({ ...vd, estado: 'obsoleto', importado: sn.importado ? vd.importado || true : null }, []).split('<h5 class="fx-h">Comentarios del flujo</h5>')[0];
+  async function respEdit(){
+    const sv = st && st.snapView; if (!sv) return; const n = sv.n, sn = pickSnap(st.snaps || {}, n); if (!sn) return; const r0 = respV(sn), F = [], R = [['elaborador', 'Elabora'], ['revisor', 'Revisa'], ['aprobador', 'Aprueba']];
+    R.forEach(([k, l]) => { const p = r0[k] || {}; F.push({ id: k, label: l + ' · nombre', value: p.nombre || '' }, { id: k + 'C', label: l + ' · cargo', value: p.cargo || '' }); });
+    const r = await dlg({ title: 'Responsables de la versión ' + pad3(n), text: 'Quiénes elaboraron, revisaron y aprobaron esta versión.', ok: 'Guardar', fields: F }); if (!r) return;
+    try {
+      const b = A.base(st.i), up = {}, ks = Object.keys(st.snaps).filter(k => k === 'v' + n || k.indexOf('v' + n + 'f') === 0), nv = {};
+      R.forEach(([k]) => { nv[k] = { uid: '', nombre: (r[k] || '').trim(), cargo: (r[k + 'C'] || '').trim() }; });
+      ks.forEach(key => R.forEach(([k]) => { up[b + '/snapshots/' + st.id + '/' + key + '/' + k] = nv[k]; }));
+      up[b + '/log/' + st.id + '/' + db.ref().push().key] = { uid: A.me().uid, nombre: A.me().nombre, accion: 'Responsables de la versión ' + pad3(n) + ' actualizados', fecha: A.TS() };
+      await db.ref().update(up); ks.forEach(key => Object.assign(st.snaps[key], nv)); Object.assign(sv, nv); paintFrame(); paintDrawer(); toast('Responsables guardados', 'success');
+    } catch (e) { toast('No se pudo guardar: ' + e.message, 'error'); }
+  }
   function datosVersion(d, S, sn, n){
     const nums = [...new Set(Object.keys(S).map(k => +(k.match(/^v(\d+)/) || [])[1]).filter(x => x >= 0))].sort((a, b) => a - b), sig_ = nums.find(x => x > n), s2 = sig_ != null ? pickSnap(S, sig_) : null;
     const desde = sn.fechaPub || sn.fecha, hasta = s2 && (s2.fechaPub || s2.fecha), f = sn.firmas || {};
     const vd = { ...d, version: n, titulo: sn.titulo || d.titulo, fechaPub: desde, vigIni: null, firmas: f, estado: 'desactualizado', actual: null, nv: null, inactivo: false, actualizado: 0, importado: null, _soloVer: true,
-      elaborador: f.elaboro || null, revisor: f.reviso || null, aprobador: f.aprobo || null, cambios: Object.fromEntries(Object.entries(d.cambios || {}).filter(([, c]) => c && c.version <= n)) };
+      ...respV(sn), cambios: Object.fromEntries(Object.entries(d.cambios || {}).filter(([, c]) => c && c.version <= n)) };
     const R = (k, x) => '<tr><th>' + k + '</th><td>' + x + '</td></tr>';
     const traza = '<h5 class="fx-h">Trazabilidad de esta versión</h5><table class="fx-t fx-d">' + R('Vigente desde', desde ? A.iso(desde) : '—') + R('Vigente hasta', hasta ? A.iso(hasta) : '—') + R('Reemplazada por', sig_ != null ? 'Versión ' + pad3(sig_) : '—') + R('Origen', sn.importado ? 'Importada desde un archivo' : 'Elaborada en Qualisig') + '</table>';
     return { vd, traza, f };
@@ -22391,7 +22402,7 @@ window.GDS = (function(){
       '<div class="gd-fm-f"><button class="gd-btn" data-x="p">Descargar PDF</button><button class="gd-btn" data-x="m">Más acciones <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 15 6-6 6 6"/></svg></button><span class="sp"></span><button class="gd-btn" data-x="1">Cerrar</button><button class="gd-btn pri" data-x="o">' + (mine ? 'Abrir y continuar' : 'Abrir documento') + '</button></div>';
     m.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; if (b.dataset.x === 'p') return quick(i, id, ''); if (b.dataset.x === 'm') { e.stopPropagation(); return docMenu(b, i, id); } shut(); if (b.dataset.x === 'o') DOCS.open(i, id, ''); });
   }
-  function act(a){ if (!st) return; if (a === 'nuevaver') return nuevaVersion(); if (a === 'obsoleto') return marcarObsoleto(); if (a === 'reasignar') return reassign(); if (a === 'forma') return formaStart(); if (a === 'word') return word(st.d.estado === 'publicado' ? 'c' : 'nc'); if (a === 'pdf') return pdf(st.d.estado === 'publicado' ? 'c' : 'nc'); }
+  function act(a){ if (!st) return; if (a === 'resp') return respEdit(); if (a === 'nuevaver') return nuevaVersion(); if (a === 'obsoleto') return marcarObsoleto(); if (a === 'reasignar') return reassign(); if (a === 'forma') return formaStart(); if (a === 'word') return word(st.d.estado === 'publicado' ? 'c' : 'nc'); if (a === 'pdf') return pdf(st.d.estado === 'publicado' ? 'c' : 'nc'); }
 
   // ── Acciones del documento (sin abrir el editor) ──
   const gone = () => { const o = document.querySelector('.gd-fm-o'); if (o) o.remove(); };
@@ -22777,11 +22788,11 @@ window.GDS = (function(){
       if (/^h\d+$/.test(v || '')) {
         const n_ = +v.slice(1), S = (await db.ref(b + '/snapshots/' + id).once('value')).val() || {}, sn = pickSnap(S, n_);
         if (!sn) throw new Error('No se encontró esa versión');
-        html = sn.html || ''; d = { ...d0, version: n_, titulo: sn.titulo || d0.titulo, fechaPub: sn.fechaPub || sn.fecha, firmas: sn.firmas || {}, estado: 'obsoleto' }; if (sn.page) pg = { ...pg, ...sn.page };
+        html = sn.html || ''; d = { ...d0, version: n_, titulo: sn.titulo || d0.titulo, fechaPub: sn.fechaPub || sn.fecha, firmas: sn.firmas || {}, ...respV(sn), estado: 'obsoleto' }; if (sn.page) pg = { ...pg, ...sn.page };
       } else if (v === 'act' && d0.estado !== 'publicado') {
         const S = (await db.ref(b + '/snapshots/' + id).once('value')).val() || {}, sn = pickSnap(S, d0.version);
         if (!sn) throw new Error('No se encontró la versión activa');
-        html = sn.html || ''; d = { ...d0, fechaPub: sn.fechaPub || sn.fecha, firmas: sn.firmas || {}, estado: 'publicado' }; if (sn.page) pg = { ...pg, ...sn.page };
+        html = sn.html || ''; d = { ...d0, fechaPub: sn.fechaPub || sn.fecha, firmas: sn.firmas || {}, ...respV(sn), estado: 'publicado' }; if (sn.page) pg = { ...pg, ...sn.page };
       } else html = (await db.ref(b + '/content/' + id).once('value')).val() || '';
       if (!html.replace(/<[^>]*>|&nbsp;|\s/g, '').length) { quiet || toast('El documento aún no tiene contenido', 'info'); return null; }
       const wk = d.estado === 'obsoleto' ? 'obsoleta' : pg.wm;
@@ -25146,7 +25157,8 @@ body:has(.gd-st) #qs-nv-sl{display:none!important}
 #gd-sello .gd-sello{margin-bottom:12px!important}
 #gd-sello td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #gd-sello{padding:16px var(--mx,24px) 0}
-#gd-sello .gd-sello{margin:0!important;font-size:12px!important}
+#gd-sello .gd-sello{margin:0!important}
+#gd-sello .gd-sello td{font-size:14px!important}
 </style>
 <script id="qcf-js">
 /* ═══ Configuración v2 · núcleo ═══ */
@@ -27159,7 +27171,7 @@ window.QIMP = (function () {
     const up = {};
     up[base + '/docs/' + id] = d; up[base + '/content/' + id] = html;
     up[base + '/log/' + id + '/' + lk] = { uid: yo.uid, nombre: yo.nombre, accion: 'Documento importado', comentario: it.file.name, hacia: d.estado, fecha: TS };
-    if (pub) up[base + '/snapshots/' + id + '/v' + d.version] = { version: d.version, codigo, titulo: d.titulo, html, page: it.page, firmas: {}, fecha: TS, fechaPub: vig, importado: true };
+    if (pub) up[base + '/snapshots/' + id + '/v' + d.version] = { version: d.version, codigo, titulo: d.titulo, html, page: it.page, firmas: {}, fecha: TS, fechaPub: vig, importado: true, origen: d.importado, elaborador: el, revisor: rev, aprobador: apr };
     await db.ref().update(up);
     const store = G.docs(i); if (!store[id]) store[id] = { ...d, creado: Date.now(), actualizado: Date.now() };
     it.id = id; it.codigoFinal = codigo;
@@ -27186,9 +27198,9 @@ window.QIMP = (function () {
     const U = G.getUsers(), person = (uid, txt) => uid && U[uid] ? { uid, nombre: U[uid].nombre || '', cargo: U[uid].cargo || '' } : { uid: '', nombre: txt || '', cargo: '' };
     const f = it.firm || {}, quien = k => person(f[k] && f[k].uid, f[k] && f[k].texto);
     const meta = { fecha: TS, uid: yo.uid, nombre: yo.nombre, archivo: it.file.name, hash: it.hash, fidelidad: it.mode === 'img' ? 100 : it.fid, modo: it.mode === 'img' ? 'imagen' : 'texto', url: original };
-    const up = {}, dp = base + '/docs/' + id + '/', snap = { version: v, codigo: d.codigo, titulo, html, page: it.page, firmas: {}, fecha: TS, fechaPub: vig || (x.modo === 'version' && pub ? Date.now() : null), importado: true };
+    const up = {}, dp = base + '/docs/' + id + '/', snap = { version: v, codigo: d.codigo, titulo, html, page: it.page, firmas: {}, fecha: TS, fechaPub: vig || (x.modo === 'version' && pub ? Date.now() : null), importado: true, origen: meta, elaborador: quien('el'), revisor: quien('rev'), aprobador: quien('apr') };
     // la versión activa queda guardada antes de reemplazarla
-    if (x.modo === 'version' && !hay(d.version)) { const previo = (await db.ref(base + '/content/' + id).once('value')).val() || ''; up[base + '/snapshots/' + id + '/v' + d.version] = { version: d.version, codigo: d.codigo, titulo: d.titulo, html: previo, page: d.page || it.page, firmas: d.firmas || {}, fecha: TS, fechaPub: d.fechaPub || null }; }
+    if (x.modo === 'version' && !hay(d.version)) { const previo = (await db.ref(base + '/content/' + id).once('value')).val() || ''; up[base + '/snapshots/' + id + '/v' + d.version] = { version: d.version, codigo: d.codigo, titulo: d.titulo, html: previo, page: d.page || it.page, firmas: d.firmas || {}, elaborador: d.elaborador || null, revisor: d.revisor || null, aprobador: d.aprobador || null, fecha: TS, fechaPub: d.fechaPub || null }; }
     const propios = (it.cambios || []).filter(c => c.version <= v), ya = new Set(Object.values(d.cambios || {}).map(c => c.version));
     propios.filter(c => !ya.has(c.version)).forEach(c => { ya.add(c.version); up[dp + 'cambios/' + db.ref().push().key] = { version: c.version, fecha: c.fecha ? Date.parse(c.fecha + 'T12:00:00Z') : vig || Date.now(), descripcion: c.descripcion, autor: '' }; });
     if (!ya.has(v)) up[dp + 'cambios/' + db.ref().push().key] = { version: v, fecha: vig || Date.now(), descripcion: 'Versión cargada desde «' + it.file.name + '»', autor: yo.nombre, uid: yo.uid };
