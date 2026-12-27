@@ -108,6 +108,34 @@ footer{text-align:center;color:var(--m);font-size:12px;padding:18px 24px 30px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .marcas+.ayuda{margin-top:8px}
+
+/* estructura: riel de pasos + formulario */
+.sec-h{margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--b)}.sec-h h2{font-size:18px;font-weight:600;letter-spacing:-.01em}.sec-h p{font-size:13px;color:var(--m);margin-top:3px}
+.lienzo{display:block}.riel{margin-bottom:12px}
+.pasos li button{background:none;border:0;padding:0;display:flex;align-items:center;gap:11px;cursor:pointer;color:inherit;font:inherit;text-align:left}
+.pasos li button:disabled{cursor:default;opacity:1}
+.pasos li em{display:none;font-style:normal;font-size:13.5px;color:var(--m)}
+.paso-t{margin:8px 0 0}
+.quien{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quien button{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;border:1px solid #CDD3DF;background:#fff;border-radius:10px;padding:14px 13px;cursor:pointer;color:var(--t)}
+.quien button svg{color:var(--m)}.quien b{font-size:14.5px;font-weight:600}.quien small{font-size:12px;color:var(--m);line-height:1.4}
+.quien button[aria-pressed=true]{border-color:var(--a);background:var(--as);box-shadow:inset 0 0 0 1px var(--a)}.quien button[aria-pressed=true] svg{color:var(--a)}
+.rot{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
+@media(min-width:760px){
+main{max-width:680px}
+div.lista.tipos:not(.sel){display:grid;grid-template-columns:1fr 1fr;gap:12px;background:none;border:0;overflow:visible}
+.tipos .op{background:#fff;border:1px solid var(--b)!important;border-radius:14px;align-items:flex-start;padding:18px 16px}.tipos .op:hover{border-color:var(--a)!important;background:#fff}
+body.llenando main{max-width:940px}
+body.llenando .lienzo{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;align-items:start}
+body.llenando .lienzo:has(.riel[hidden]){grid-template-columns:minmax(0,1fr)}
+.riel{position:sticky;top:20px;margin:0}
+.pasos{flex-direction:column;margin:0}.pasos li{flex:none!important;flex-direction:column;align-items:flex-start}
+.pasos li:not(:last-child)::after{flex:none;width:2px;height:22px;margin:4px 0 4px 16px}
+.pasos li em{display:block}.pasos li.on em{color:var(--t);font-weight:600}.pasos li.hecho em{color:var(--t)}
+.paso-t{display:none}
+.card{padding:26px 28px}form>.nav{margin:0 -28px -26px;padding:14px 28px}.btn{flex:0 0 auto;min-width:200px;margin-left:auto}.btn.sec{flex:0 0 auto;min-width:120px;margin:0}
+.ok .btn,.ok .btn.sec{flex:1;margin:0}
+}
 </style>
 </head>
 <body>
@@ -252,10 +280,12 @@ function aviso(t){const a=$('toast');a.textContent=t;a.classList.add('on');clear
 const Q=new URLSearchParams(location.search);
 let inst=null, mod=null, archivos=[], form=null, paso=0, pasos=[], enviando=false, abierto=0, sucio=false;
 
-const PASO={anonimo:0,nombre:0,cargo:0,contacto:0,involucrado:0,trabajador:0,documento:0,pacienteEstado:0,paciente:0,
-  sede:1,servicio:1,area:1,contraparte:1,fecha:1,deteccion:1,fechaReporte:1,descripcion:3,evidencias:3};
-const TIT=['Quién reporta','Dónde y cuándo','Qué pasó','Relato y evidencias'];
-const ICO_PASO=['persona','lugar','nota','clip'];
+const PASO={sede:1,servicio:1,area:1,contraparte:1,fecha:1,deteccion:1,fechaReporte:1,descripcion:2,evidencias:2,
+  anonimo:3,nombre:3,cargo:3,contacto:3,involucrado:3,trabajador:3,documento:3,pacienteEstado:3,paciente:3};
+const pasoDe=f=>PASO[f.k]??0;
+const TIT=['Qué pasó','Dónde y cuándo','Relato y evidencias','Personas'];
+const AYUDA=['Clasifica la situación. Si dudas, hay una opción para eso.','Ubica el hecho en el tiempo y en la sede.','Cuéntalo con tus palabras y adjunta lo que sirva de soporte.','Quién reporta y quién está involucrado.'];
+const ICO_PASO=['nota','lugar','clip','persona'];
 const pie=()=>ico('der',18);
 
 function cabecera(){
@@ -265,14 +295,14 @@ function cabecera(){
 }
 const ALERTA=()=>el('div',{className:'alerta',innerHTML:ico('alerta',20)+'<p><b>¿Es una emergencia?</b> Primero avisa a tu jefe inmediato o a la línea de emergencias de la sede. Este formulario no reemplaza esa comunicación.</p>'});
 function irInstitucion(){
-  inst=null;mod=null;cabecera();main.textContent='';
+  document.body.classList.remove('llenando');inst=null;mod=null;cabecera();main.textContent='';
   const L=el('div',{className:'lista'});
   Object.keys(D.INST).forEach(k=>{const b=el('button',{type:'button',className:'op',innerHTML:`<span class="ic img"><img src="${LOGOS[k]}" alt=""></span><span><b>${D.INST[k].n}</b><small>${D.INST[k].d}</small></span><i>${pie()}</i>`});b.onclick=()=>{inst=k;irTipos();};L.append(b);});
   main.append(el('h1',{textContent:'¿En qué institución estás?'}),el('p',{className:'sub',textContent:'Elige una para continuar.'}),ALERTA(),L);
 }
 function irTipos(){
-  mod=null;sucio=false;cabecera();main.textContent='';
-  const L=el('div',{className:'lista'});
+  document.body.classList.remove('llenando');mod=null;sucio=false;cabecera();main.textContent='';
+  const L=el('div',{className:'lista tipos'});
   D.MOD.forEach(m=>{const b=el('button',{type:'button',className:'op',innerHTML:`<span class="ic" style="--c:${m.c}">${ico(ICO_MOD[m.p],24)}</span><span><b>${m.t}</b><small>${m.d}</small></span><i>${pie()}</i>`});b.dataset.p=m.p;b.onclick=()=>abrir(m);L.append(b);});
   main.append(el('h1',{textContent:'¿Qué quieres reportar?'}),el('p',{className:'sub',textContent:'Te tomará unos 3 minutos. La información se trata de manera confidencial.'}),ALERTA(),L);
   window.scrollTo(0,0);
@@ -281,12 +311,14 @@ function irTipos(){
 function abrir(m){
   mod=m;archivos=[];paso=0;abierto=Date.now();sucio=false;main.textContent='';
   form=el('form',{noValidate:true,autocomplete:'off'});
-  const usados=[...new Set(m.f.map(f=>PASO[f.k]??2))].sort();
+  const usados=[...new Set(m.f.map(pasoDe))].sort();
   pasos=usados.map(n=>{const s=el('section');s.dataset.n=n;return s;});
   const intro=pasos[0];
-  if(m.p==='SP')intro.append(el('div',{className:'nota',textContent:'El reporte anónimo permite informar eventos, incidentes y situaciones de atención insegura sin registrar el nombre del reportante, promoviendo una cultura de seguridad del paciente no punitiva.'}));
+  if(m.p==='SP')pasos[usados.indexOf(3)].append(el('div',{className:'nota',textContent:'El reporte anónimo permite informar eventos, incidentes y situaciones de atención insegura sin registrar el nombre del reportante, promoviendo una cultura de seguridad del paciente no punitiva.'}));
   if(m.aviso)intro.append(el('div',{className:'nota',textContent:m.aviso}));
-  m.f.forEach(f=>pintar(f,pasos[usados.indexOf(PASO[f.k]??2)]));
+  m.f.forEach(f=>pintar(f,pasos[usados.indexOf(pasoDe(f))]));
+  pasos.forEach(s=>s.prepend(el('header',{className:'sec-h'},el('h2',{textContent:TIT[+s.dataset.n]}),el('p',{textContent:AYUDA[+s.dataset.n]}))));
+  const quien=pasos[usados.indexOf(3)],anon=quien&&quien.querySelector('#w-anonimo');if(anon)identidad(anon);
   form.append(...pasos);
   form.append(el('input',{className:'trampa',name:'web_url',tabIndex:-1,ariaHidden:'true'}));
   const atras=el('button',{type:'button',className:'btn sec',id:'atras'}),sig=el('button',{type:'submit',className:'btn',id:'sig'});
@@ -299,13 +331,15 @@ function abrir(m){
   cab.firstChild.style.setProperty('--c',m.c);
   if(m.p==='SP')cab.append(el('img',{className:'sello',src:LOGO_SP,alt:'Programa Seguridad del Paciente'}));
   main.append(cab,el('p',{className:'sub',textContent:(m.sub?m.sub+' ':'')+'Los campos con * son obligatorios.'}),
-    el('ol',{className:'pasos',id:'barra'}),el('p',{className:'paso-t',id:'paso-t'}),el('div',{className:'card'},form));
+    el('div',{className:'lienzo'},el('aside',{className:'riel'},el('ol',{className:'pasos',id:'barra'}),el('p',{className:'paso-t',id:'paso-t'})),el('div',{className:'card'},form)));
+  document.body.classList.add('llenando');
   const s=Q.get('s');if(s){const sel=form.querySelector('select[name=sede]');if(sel&&[...sel.options].some(o=>o.value===s))sel.value=s;}
   actualizar();mostrar(0);
 }
 function mostrar(n){
   paso=n;pasos.forEach((s,i)=>s.hidden=i!==n);
-  $('barra').innerHTML=pasos.map((p,i)=>`<li class="${i<n?'hecho':i===n?'on':''}"><span>${ico(i<n?'check':ICO_PASO[+p.dataset.n],17)}</span></li>`).join('');
+  $('barra').innerHTML=pasos.map((p,i)=>`<li class="${i<n?'hecho':i===n?'on':''}"><button type="button" data-i="${i}" ${i<n?'':'disabled'} aria-label="Paso ${i+1}: ${TIT[+p.dataset.n]}"><span>${ico(i<n?'check':ICO_PASO[+p.dataset.n],17)}</span><em>${TIT[+p.dataset.n]}</em></button></li>`).join('');
+  $('barra').querySelectorAll('button:not([disabled])').forEach(b=>b.onclick=()=>mostrar(+b.dataset.i));
   $('paso-t').innerHTML=`Paso ${n+1} de ${pasos.length} · <b>${TIT[+pasos[n].dataset.n]}</b>`;
   $('atras').textContent=n===0?'Salir':'Atrás';
   $('sig').textContent=n===pasos.length-1?'Revisar y enviar':'Continuar';
@@ -321,6 +355,14 @@ function chips(sel){
   return box;
 }
 /* lista propia sobre el <select> original (que sigue guardando el valor) */
+/* «con mi nombre / anónimo» como dos opciones; la casilla original sigue guardando el dato */
+function identidad(w){
+  const c=w.querySelector('input'),caja=el('div',{className:'quien'});w.querySelector('.marcas').hidden=true;
+  [[false,'persona','Con mi nombre','Podremos pedirte más datos si hace falta.'],[true,'candado','Anónimo','Sin datos de identificación.']].forEach(([v,i,t,d])=>{
+    const b=el('button',{type:'button',ariaPressed:String(c.checked===v),innerHTML:ico(i,22)+`<b>${t}</b><small>${d}</small>`});
+    b.onclick=()=>{c.checked=v;caja.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));c.dispatchEvent(new Event('change',{bubbles:true}));};caja.append(b);});
+  w.prepend(el('span',{className:'rot',textContent:'¿Cómo quieres reportar?'}),caja);
+}
 function selector(sel,w,modo){
   const box=el('div',{className:'sel '+modo});sel.hidden=true;w.append(box);
   let firma='',abierto=false,filtro='';
@@ -419,7 +461,7 @@ function actualizar(){
   });
   form.querySelectorAll('select').forEach(s=>s._pinta&&s._pinta());
 }
-function validar(v){let primero;mod.f.forEach(f=>{const w=$('w-'+f.k);if(!w||w.closest('section').hidden)return;let m='';
+function validar(v,todo){let primero;mod.f.forEach(f=>{const w=$('w-'+f.k);if(!w||(!todo&&w.closest('section').hidden))return;let m='';
   if(!w.hidden){const x=v[f.k],i=w.querySelector('input:not(.unk),textarea'),o=w.querySelector('.otro');
     if(f.req&&!(f.opc&&f.opc(v))&&!w.querySelector('.unk')?.checked&&(!x||!x.length))m='Este campo es obligatorio.';
     else if(o&&!o.hidden&&!o.value.trim())m='Especifica la opción «Otro».';
@@ -427,12 +469,12 @@ function validar(v){let primero;mod.f.forEach(f=>{const w=$('w-'+f.k);if(!w||w.c
     else if(f.t==='num'&&(i.validity.badInput||x&&(!Number.isInteger(+x)||+x<+i.min)))m='Escribe un número entero válido.';
     else if(f.k==='descripcion'&&x&&x.length<20)m='Cuéntanos un poco más (mínimo 20 caracteres).';}
   w.querySelector('.error').textContent=m;w.classList.toggle('mal',!!m);if(m&&!primero)primero=w;});
-  primero?.scrollIntoView({behavior:'smooth',block:'center'});return !primero;}
+  if(primero){const i=pasos.indexOf(primero.closest('section'));if(i!==paso)mostrar(i);primero.scrollIntoView({behavior:'smooth',block:'center'});}return !primero;}
 
 function seguir(){
   const v=valores();if(!validar(v))return;
   if(paso<pasos.length-1)return mostrar(paso+1);
-  revisar(v);
+  if(validar(v,true))revisar(v);
 }
 /* texto plano de cada respuesta visible */
 function respuestas(v){
@@ -448,16 +490,16 @@ function revisar(v){
   const data=respuestas(v),dl=el('div',{className:'resumen'});
   const volver=()=>dl.parentNode.querySelector('.btn.sec').click();
   pasos.forEach((p,n)=>{
-    const filas=mod.f.filter(f=>(PASO[f.k]??2)===+p.dataset.n&&data[f.k]).map(f=>el('div',{},el('dt',{textContent:f.l}),el('dd',{textContent:data[f.k]})));
-    if(+p.dataset.n===3&&archivos.length)filas.push(el('div',{},el('dt',{textContent:'Evidencias'}),el('dd',{textContent:archivos.map(a=>a.nombre).join('\n')})));
+    const filas=mod.f.filter(f=>pasoDe(f)===+p.dataset.n&&data[f.k]).map(f=>el('div',{},el('dt',{textContent:f.l}),el('dd',{textContent:data[f.k]})));
+    if(+p.dataset.n===2&&archivos.length)filas.push(el('div',{},el('dt',{textContent:'Evidencias'}),el('dd',{textContent:archivos.map(a=>a.nombre).join('\n')})));
     if(!filas.length)return;
     const ed=el('button',{type:'button',className:'lnk',textContent:'Editar'});ed.onclick=()=>{volver();mostrar(n);};
     dl.append(el('section',{},el('header',{},el('span',{innerHTML:ico(ICO_PASO[+p.dataset.n],17)}),el('h3',{textContent:TIT[+p.dataset.n]}),ed),el('dl',{},...filas)));
   });
   const card=form.parentNode,at=el('button',{type:'button',className:'btn sec',textContent:'Corregir'}),ok=el('button',{type:'button',className:'btn',textContent:'Enviar reporte',id:'enviar'});
   const box=el('div',{},el('h2',{textContent:'Revisa antes de enviar',style:'font-size:18px;margin-bottom:10px'}),dl,el('div',{className:'nav'},at,ok));
-  form.hidden=true;$('barra').hidden=$('paso-t').hidden=true;card.append(box);window.scrollTo(0,0);
-  at.onclick=()=>{box.remove();form.hidden=false;$('barra').hidden=$('paso-t').hidden=false;};
+  form.hidden=true;document.querySelector('.riel').hidden=true;card.append(box);window.scrollTo(0,0);
+  at.onclick=()=>{box.remove();form.hidden=false;document.querySelector('.riel').hidden=false;};
   ok.onclick=()=>enviar(v,data,ok);
 }
 
@@ -489,7 +531,7 @@ async function enviar(v,data,btn){
   enviando=false;
 }
 function exito(rad){
-  sucio=false;clave=null;main.textContent='';
+  document.body.classList.remove('llenando');sucio=false;clave=null;main.textContent='';
   const copiar=el('button',{type:'button',className:'btn sec',textContent:'Copiar'}),otro=el('button',{type:'button',className:'btn',textContent:'Hacer otro reporte'});
   copiar.onclick=()=>navigator.clipboard.writeText(rad).then(()=>aviso('Radicado copiado'),()=>aviso(rad));
   otro.onclick=irTipos;
