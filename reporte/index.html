@@ -151,6 +151,8 @@ body.rep-on #app{display:grid;grid-template-columns:minmax(330px,34%) 1fr;min-he
 /* los colores del logo quedan en su sitio; giran los rayos */
 .marca-i{position:relative}.marca-i .vueltas{position:absolute;inset:0;overflow:visible;fill:var(--bg);animation:vueltas 80s linear infinite;will-change:transform}
 @keyframes vueltas{to{transform:rotate(360deg)}}
+/* giro muy lento y pequeño: se mantiene aunque el equipo tenga apagadas las animaciones (pedido de Luis) */
+@media(prefers-reduced-motion:reduce){.marca-i .vueltas{animation:vueltas 80s linear infinite!important}}
 </style>
 </head>
 <body class="ini">
