@@ -24755,6 +24755,13 @@ html.qs-dark .rp-dlg{--rp-b:#26324A;--rp-bg:#141C2E;--rp-t:#E8ECF5;--rp-m:#9AA6B
 html.qs-dark .rp-em img{background:#fff;border-radius:8px;padding:4px 7px}
 @media(max-width:760px){.rp-zona .dbi-kpi-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}.rp-zona .dbi-kpi:first-child{grid-column:1/-1!important}
 .rp-zona .dbi-filters{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.rp-zona .dbi-filters>*{min-width:0;width:100%}.rp-zona .dbi-ent-btns,.rp-zona .db-fsel,.rp-zona .rp-desc{grid-column:1/-1}.rp-zona .db-msel-trigger{width:100%;min-width:0}}
+/* clasificación por quien recibe */
+.rp-cl{margin:14px 0 8px;padding:16px;border-radius:14px;background:var(--rp-s)}.rp-clh{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;justify-content:space-between}.rp-clh h4{margin:0;font-size:14.5px;font-weight:700;color:var(--rp-t)}.rp-clh p{margin:0;font-size:12.5px;color:var(--rp-m)}.rp-clv{margin:10px 0 0;font-size:14.5px;font-weight:600;color:var(--rp-t)}
+.rp-clo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}.rp-clo button{display:flex;gap:11px;align-items:flex-start;text-align:left;min-height:62px;padding:11px 13px;border:1.5px solid var(--rp-b);border-radius:12px;background:var(--rp-bg);color:var(--rp-t);font-family:inherit;cursor:pointer;transition:border-color .15s}.rp-clo button:hover{border-color:var(--rp-m)}.rp-clo button:focus-visible{outline:2px solid var(--rp-a);outline-offset:2px}
+.rp-clo i{flex:none;width:18px;height:18px;margin-top:1px;border:1.5px solid #A9B4C6;border-radius:50%;transition:.15s}.rp-clo b{display:block;font-size:13.5px;font-weight:600;line-height:1.3}.rp-clo small{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:var(--rp-m)}.rp-clo [aria-pressed=true]{border-color:var(--k)}.rp-clo [aria-pressed=true] i{border:5.5px solid var(--k)}
+html.qs-dark .rp-clo [aria-pressed=true]{border-color:#E8ECF5}html.qs-dark .rp-clo [aria-pressed=true] i{border-color:#E8ECF5}
+.rp-pc{flex:none;font-style:normal;font-size:11px;font-weight:600;color:#8A4B08;background:#FCF0DC;border-radius:7px;padding:4px 8px;white-space:nowrap}html.qs-dark .rp-pc{color:#F3C98B;background:#3A2C17}
+@media(max-width:560px){.rp-clo{grid-template-columns:1fr}.rp-cl{padding:14px 12px}}
 </style>
 <script id="rp-js">
 /* Definiciones compartidas portal publico <-> modulo Reportes (generado) */
@@ -24851,7 +24858,7 @@ const SP_ICO='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJIAAACcCAYAAACUcfL+
 const D=window.QREP_DEF, MODS=D.MOD.map(m=>m.p), INFO={}; D.MOD.forEach(m=>INFO[m.p]=m);
 const CORTO={SP:'Paciente',PDPSI:'Datos y seguridad',SST:'SST',SARLAFT:'SARLAFT',SICOF:'SICOF'};
 const BOOT_EMAILS=['adminbolcas@qualisig.co'];
-const S={uid:null,admin:false,rol:{},rep:{},vista:'TODO',dim:0,pill:'',sel:null,fil:{inst:'',sedes:[],meses:[],clas:''},conocidos:null,acceso:{},admins:{}};
+const S={uid:null,admin:false,rol:{},rep:{},ges:{},vista:'TODO',dim:0,pill:'',sel:null,fil:{inst:'',sedes:[],meses:[],clas:''},conocidos:null,acceso:{},admins:{}};
 const $=id=>document.getElementById(id);
 const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=(m,t)=>{try{showToast(m,t||'info');}catch(e){}};
@@ -24875,7 +24882,7 @@ let perm=[],datos=[],tP=0;
 const sueltaTodo=L=>L.splice(0).forEach(([r,f])=>r.off('value',f));
 const oye=(L,path,ok,no)=>{const r=db.ref(path),f=r.on('value',ok,no||(()=>ok({val:()=>null})));L.push([r,f]);};
 function boot(u){
-  sueltaTodo(perm);sueltaTodo(datos);S.rep={};S.rol={};S.admin=false;S.conocidos=null;S.sel=null;S.firma='';S.uid=u?u.uid:null;
+  sueltaTodo(perm);sueltaTodo(datos);S.rep={};S.ges={};S.rol={};S.admin=false;S.conocidos=null;S.sel=null;S.firma='';S.uid=u?u.uid:null;
   const tab=$('tab-reportes');if(!tab)return;
   tab.hidden=true;if(!u)return;
   const correo=BOOT_EMAILS.includes((u.email||'').toLowerCase()),v={},n=2+MODS.length;
@@ -24886,28 +24893,32 @@ function boot(u){
 }
 function aplicar(correo,v){
   S.admin=correo||v.app===true||v.adm===true;S.rol={};MODS.forEach(m=>{if(v[m]==='gestor'||v[m]==='lector')S.rol[m]=v[m];});
-  const firma=misMods().map(m=>m+'l').join()+S.admin,tab=$('tab-reportes');
+  const firma=misMods().map(m=>m+(CLAS[m]&&puedeClas(m)?'g':'l')).join()+S.admin,tab=$('tab-reportes');
   tab.hidden=!misMods().length;
   if(firma===S.firma)return;S.firma=firma;
-  sueltaTodo(datos);S.rep={};S.conocidos=null;S.sel=null;S.error=false;
+  sueltaTodo(datos);S.rep={};S.ges={};S.conocidos=null;S.sel=null;S.error=false;
   if(tab.hidden){if($('module-reportes').classList.contains('active'))switchModule('auditorias');return;}
   misMods().forEach(m=>{
     oye(datos,'reportes/'+m,s=>{S.rep[m]=s.val()||{};cambio();},()=>{S.rep[m]={};S.error=true;cambio();});
+    if(CLAS[m])oye(datos,'reportes_gestion/'+m,s=>{S.ges[m]=s.val()||{};cambio();},()=>{S.ges[m]={};cambio();});
   });
   if($('module-reportes').classList.contains('active'))render();
 }
+/* ── clasificación: en estos reportes la pone quien los recibe, no quien reporta ── */
+const CLAS={SP:[['Evento adverso','La atención le causó un daño al paciente','#b91c1c'],['Incidente (sin daño al paciente)','Algo falló, pero no hubo daño','#b45309'],['Indicio de atención insegura','Una señal de alerta que conviene revisar','#1e3c72'],['Complicación clínica','Se debe a la enfermedad, no a la atención','#1e3c72']]};
+const puedeClas=m=>S.admin||S.rol[m]==='gestor',porClas=x=>!!CLAS[x.m]&&!x.d.clasificacion;
 /* ── lectura de los reportes ── */
 const SEDES_OK=new Set(Object.values(D.sedes).flat().concat(['No identificada','No aplica']));
 const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const mesDe=t=>dia(t).slice(0,7),mesTxt=k=>MES[+k.slice(5)-1]+' '+k.slice(0,4);
 function lista(){
-  const out=[];misMods().forEach(m=>Object.entries(S.rep[m]||{}).forEach(([id,r])=>{if(!r||!r.createdAt)return;const d=r.data||{};
-    out.push({id,m,r,d,t:r.createdAt,inst:r.inst==='VIU'?'VIU':'FOCA',sede:SEDES_OK.has(d.sede)?d.sede:'Sin sede',mes:mesDe(r.createdAt),copia:!!r.remitidoDe,anon:d.anonimo==='Sí'});}));
+  const out=[];misMods().forEach(m=>Object.entries(S.rep[m]||{}).forEach(([id,r])=>{if(!r||!r.createdAt)return;const g=m==='SP'&&(S.ges[m]||{})[id]||{},d=Object.assign({},r.data);if(CLAS[m]){if(d.clasificacion===D.NOSE)delete d.clasificacion;if(g.clasificacion)d.clasificacion=g.clasificacion;}
+    out.push({id,m,r,d,g,t:r.createdAt,inst:r.inst==='VIU'?'VIU':'FOCA',sede:SEDES_OK.has(d.sede)?d.sede:'Sin sede',mes:mesDe(r.createdAt),copia:!!r.remitidoDe,anon:d.anonimo==='Sí'});}));
   return out.sort((a,b)=>b.t-a.t);
 }
 const deVista=()=>lista().filter(x=>S.vista==='TODO'?!x.copia:x.m===S.vista);
 function filtrados(){const f=S.fil;return deVista().filter(x=>(!f.inst||x.inst===f.inst)&&(!f.sedes.length||f.sedes.includes(x.sede))&&(!f.meses.length||f.meses.includes(mesTxt(x.mes)))&&(!f.clas||clasDe(x)===f.clas));}
-const clasDe=x=>S.vista==='TODO'?CORTO[x.m]:String(x.d.clasificacion||'Sin clasificar').split(': ')[0];
+const clasDe=x=>S.vista==='TODO'?CORTO[x.m]:String(x.d.clasificacion||(CLAS[x.m]?'Por clasificar':'Sin clasificar')).split(': ')[0];
 const partes=(x,k)=>k==='_anon'?[x.anon?'Anónimo':'Con nombre']:k==='_tipo'?[CORTO[x.m]]:String(x.d[k]||'').split('; ').filter(Boolean).map(s=>s.split(': ')[0]);
 const contar=(L,fn)=>{const o={};L.forEach(x=>[].concat(fn(x)).forEach(k=>{if(k)o[k]=(o[k]||0)+1;}));return Object.entries(o).sort((a,b)=>b[1]-a[1]);};
 const pct=(n,t)=>t?Math.round(n/t*100):0,mil=n=>Number(n).toLocaleString('es-CO');
@@ -24926,7 +24937,7 @@ function indicadores(L){
   const eM=L.filter(x=>x.mes===hoy).length,aM=L.filter(x=>x.mes===ant).length,s=new Set(L.map(x=>x.sede).filter(q=>q!=='Sin sede'&&q!=='No aplica'&&q!=='No identificada')).size,R='#b91c1c',A='#b45309',V='#15803d',Z='#1e3c72';
   const tot=['Reportes',n,s+(s===1?' sede':' sedes'),''],k=(t,v,col)=>[t,v,de(v),v?col:''];
   switch(S.vista){
-  case'SP':return[tot,k('Eventos adversos',c(/^Evento adverso/),R),k('Incidentes sin daño',c(/^Incidente/),A),k('Atención insegura',c(/^Indicio/),Z),k('Complicaciones',c(/^Complicación/),Z)];
+  case'SP':{const p=L.filter(porClas).length;return[['Reportes',n,p?p+' por clasificar':n?'todos clasificados':'—',''],k('Eventos adversos',c(/^Evento adverso/),R),k('Incidentes sin daño',c(/^Incidente/),A),k('Atención insegura',c(/^Indicio/),Z),k('Complicaciones',c(/^Complicación/),Z)];}
   case'SST':{const at=L.filter(x=>x.d.atencion==='Sí').length;return[tot,k('Presuntos accidentes',c(/^Presunto/),R),k('Casi accidentes',c(/^Incidente/),A),k('Actos y condiciones',c(/insegur/),Z),['Atención médica',at,'requirieron atención',at?R:'']];}
   case'PDPSI':{const me=L.filter(x=>x.d.menores==='Sí').length,ac=L.filter(x=>/^Activo/.test(x.d.estado||'')).length;return[tot,k('Datos personales',c(/^Protección/),Z),k('Seguridad de la información',c(/^Seguridad/),Z),['En curso al reportar',ac,de(ac),ac?R:''],['Con datos de menores',me,de(me),me?A:'']];}
   case'SARLAFT':{const v=L.reduce((t,x)=>t+(+x.d.valor||0),0),cv=L.filter(x=>+x.d.valor).length;return[tot,k('Señales de alerta',c(/^Señal/),A),k('Posible inusual',c(/inusual/),A),k('Posible sospechosa',c(/sospechosa/),R),['Valor reportado',v?plata(v):'—',cv?cv+(cv===1?' reporte con valor':' reportes con valor'):'sin valores','']];}
@@ -25012,12 +25023,13 @@ function llena(){
   $('rpd-nu').textContent=n?n+' en total':'';
   $('rpd-ult').innerHTML=n?L.slice(0,40).map(fila).join('')+(n>40?`<p class="rp-fin">Se muestran los 40 más recientes. El Excel incluye los ${n}.</p>`:''):vacioH('Aquí verás cada reporte apenas llegue');
 }
-const fila=x=>`<button type="button" class="rp-ult" data-rep="${x.m}|${esc(x.id)}"><span class="e">${emblema(x.m,24)}</span><span class="s"><b>${esc(corto(x.d.tipo||x.d.clasificacion||'Reporte'))}</b><small>${esc(x.sede)}${x.d.servicio?' · '+esc(x.d.servicio):''}</small></span><time>${fecha(x.t)}<small>${esc(x.r.radicado)}</small></time></button>`;
+const fila=x=>`<button type="button" class="rp-ult" data-rep="${x.m}|${esc(x.id)}"><span class="e">${emblema(x.m,24)}</span><span class="s"><b>${esc(corto(x.d.tipo||x.d.clasificacion||'Reporte'))}</b><small>${esc(x.sede)}${x.d.servicio?' · '+esc(x.d.servicio):''}</small></span>${porClas(x)?'<i class="rp-pc">Por clasificar</i>':''}<time>${fecha(x.t)}<small>${esc(x.r.radicado)}</small></time></button>`;
 let rT=0;
 function cambio(){clearTimeout(rT);rT=setTimeout(()=>{
   const L=lista(),ids=new Set(L.map(x=>x.m+x.id)),vis=$('module-reportes').classList.contains('active');
   if(S.conocidos){const n=L.filter(x=>!S.conocidos.has(x.m+x.id));if(n.length)toast(n.length===1?'Nuevo reporte: '+n[0].r.radicado:n.length+' reportes nuevos','info');}
   if(misMods().every(m=>S.rep[m]))S.conocidos=ids;
+  if(($('rp-dlg')||{}).open)pintaClas();
   if(vis){try{localStorage.setItem('qrep_v_'+S.uid,Date.now());}catch(e){}}insignia();
   if(vis&&S.vista!=='QR'){if(!$('rpd-kpi'))render();else{const o=['msel-rp-sede','msel-rp-mes'].some(i=>(_multiSelects[i]||{}).open);if(S.ops!==firmaOps(deVista())&&!o)esqueleto();llena();}}
 },140);}
@@ -25028,11 +25040,24 @@ const cabM=(m,t,s)=>`<header><span>${emblema(m,40)}</span><div><h3>${t}</h3><p>$
 const busca=k=>{const i=k.indexOf('|');return lista().find(x=>x.m===k.slice(0,i)&&x.id===k.slice(i+1));};
 function verSit(k){const i=k.indexOf('|'),m=k.slice(0,i),t=k.slice(i+1),L=filtrados().filter(x=>x.m===m&&(x.d.tipo||'Sin especificar').split(': ')[0]===t&&(!S.pill||clasDe(x)===S.pill)),s=new Set(L.map(x=>x.sede));
   abreModal(cabM(m,esc(corto(t)),`${L.length} ${L.length===1?'reporte':'reportes'} en ${s.size} ${s.size===1?'sede':'sedes'}`)+`<div class="rp-mc">${L.map(x=>`<button type="button" class="rp-obs" data-rep="${x.m}|${esc(x.id)}"><small>${esc(x.sede)} · ${fecha(x.t)}</small><p>${esc((x.d.descripcion||'Sin descripción').slice(0,240))}</p></button>`).join('')}</div>`);}
-const etiqueta=(m,k)=>(INFO[m].f.find(f=>f.k===k)||{}).l||k;
+const etiqueta=(m,k)=>CLAS[m]&&k==='clasificacion'?'Clasificación del evento':(INFO[m].f.find(f=>f.k===k)||{}).l||k;
 const valor=(k,v)=>/^(fecha|deteccion)$/.test(k)&&/^\d{4}-\d\d-\d\d/.test(v)?v.slice(8,10)+'/'+v.slice(5,7)+'/'+v.slice(0,4)+(v[10]==='T'?' '+v.slice(11,16):''):k==='valor'&&/^\d+$/.test(v)?'$ '+mil(v):v;
 const camposDe=x=>{const o=INFO[x.m].f.map(f=>f.k).filter(k=>x.d[k]);return o.concat(Object.keys(x.d).filter(k=>!o.includes(k)));};
 function verRep(k){const x=busca(k);if(!x)return;S.sel=k;
-  abreModal(cabM(x.m,esc(x.r.radicado),`${esc(INFO[x.m].t)} · ${x.inst} · recibido ${fecha(x.t)}`)+`<div class="rp-mc"><dl class="rp-dl">${camposDe(x).map(c=>`<div><dt>${esc(etiqueta(x.m,c))}</dt><dd>${esc(valor(c,String(x.d[c])))}</dd></div>`).join('')}</dl>${+x.r.nAdj?`<div id="rp-adj" class="rp-adj"><button type="button" class="rp-btn" data-adj>Ver evidencias (${+x.r.nAdj})</button></div>`:''}</div><footer><button type="button" class="rp-btn pri" data-uno>Descargar PDF</button></footer>`);}
+  abreModal(cabM(x.m,esc(x.r.radicado),`${esc(INFO[x.m].t)} · ${x.inst} · recibido ${fecha(x.t)}`)+`<div class="rp-mc">${CLAS[x.m]?'<section class="rp-cl" id="rp-cl"></section>':''}<dl class="rp-dl">${camposDe(x).filter(c=>!(CLAS[x.m]&&c==='clasificacion')).map(c=>`<div><dt>${esc(etiqueta(x.m,c))}</dt><dd>${esc(valor(c,String(x.d[c])))}</dd></div>`).join('')}</dl>${+x.r.nAdj?`<div id="rp-adj" class="rp-adj"><button type="button" class="rp-btn" data-adj>Ver evidencias (${+x.r.nAdj})</button></div>`:''}</div><footer><button type="button" class="rp-btn pri" data-uno>Descargar PDF</button></footer>`);pintaClas();}
+function pintaClas(){
+  const s=$('rp-cl'),x=S.sel&&busca(S.sel);if(!s||!x)return;const ed=puedeClas(x.m),c=x.d.clasificacion||'',g=x.g;
+  const nota=!c?(ed?'Lee el reporte y elige la que corresponda.':'Aún no se ha clasificado.'):g.clasificacion?`${esc(g.clasPor||'')}${g.clasEn?(g.clasPor?' · ':'')+fecha(g.clasEn):''}`:'La eligió quien reportó.'+(ed?' Confírmala o cámbiala.':'');
+  const f=s.contains(document.activeElement)&&document.activeElement.dataset.clas;
+  s.innerHTML=`<div class="rp-clh"><h4>Clasificación del evento</h4><p>${nota}</p></div>`+(ed?`<div class="rp-clo" role="group" aria-label="Clasificación del evento">${CLAS[x.m].map(([o,t,k])=>`<button type="button" data-clas="${esc(o)}" aria-pressed="${o===c}" style="--k:${k}"><i></i><span><b>${esc(o)}</b><small>${esc(t)}</small></span></button>`).join('')}</div>`:c?`<p class="rp-clv">${esc(c)}</p>`:'');
+  if(f){const b=[...s.querySelectorAll('[data-clas]')].find(z=>z.dataset.clas===f);if(b)b.focus();}}
+let guardando=false;
+async function clasifica(o){
+  const x=busca(S.sel);if(!x||guardando||!puedeClas(x.m)||!CLAS[x.m].some(c=>c[0]===o)||x.g.clasificacion===o)return;
+  const antes=x.d.clasificacion,t=firebase.database.ServerValue.TIMESTAMP,ref=db.ref('reportes_gestion/'+x.m+'/'+x.id),k=ref.child('log').push().key,yoN=yo().slice(0,120);guardando=true;
+  try{await ref.update({clasificacion:o,clasPor:yoN,clasEn:t,['log/'+k]:{uid:S.uid,nombre:yoN,t,txt:(antes&&antes!==o?`Clasificación: de «${antes}» a «${o}»`:`Clasificación: «${o}»`)}});toast('Clasificación guardada','success');}
+  catch(e){toast(/permission/i.test(e.code||e.message||'')?'Tu usuario puede ver este reporte, pero no clasificarlo. Pide el acceso «Ver y clasificar».':'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.','error');}
+  guardando=false;pintaClas();}
 async function verAdj(){const x=busca(S.sel);const s=await db.ref('reportes_adj/'+x.m+'/'+x.id).once('value').catch(()=>null);if(!s)return toast('No se pudieron abrir las evidencias.','error');pintaAdj(Object.values(s.val()||{}));}
 const seguro=d=>/^data:(image\/(jpeg|png|webp|heic)|application\/(pdf|octet-stream|vnd\.openxmlformats-officedocument\.[\w.]+))?;base64,[A-Za-z0-9+/=]+$/.test(d)||/^data:;base64,/.test(d);
 function pintaAdj(L){
@@ -25182,8 +25207,8 @@ async function accesos(b){
   if(!b.isConnected||!S.admin)return;
   S.acceso=acc||{};S.admins=adm||{};
   const P=Object.entries(per||{}).map(([uid,p])=>({uid,n:(p&&(p.nombre||p.email))||uid,e:(p&&p.email)||''})).sort((a,z)=>a.n.localeCompare(z.n));
-  b.innerHTML=`<p style="font-size:13px;color:var(--rp-m);margin:0 0 12px">Cada persona ve solo los tipos que le asignes. <b>Administrador</b> ve todos y asigna accesos.</p>
-  <div class="rp-tw"><table><thead><tr><th>Persona</th>${MODS.map(m=>`<th>${CORTO[m]}</th>`).join('')}<th>Administrador</th></tr></thead><tbody>${P.map(p=>`<tr style="cursor:default"><td>${esc(p.n)}<small>${esc(p.e)}</small></td>${MODS.map(m=>{if(esApp(p.uid))return '<td><small>Todo (administrador)</small></td>';const v=(S.acceso[m]||{})[p.uid]||'';return `<td><select data-acc="${m}|${esc(p.uid)}" aria-label="${CORTO[m]} para ${esc(p.n)}">${opt('','Sin acceso',v)}${opt(v||'lector','Con acceso',v)}</select></td>`;}).join('')}<td><input type="checkbox" data-adm="${esc(p.uid)}" ${esApp(p.uid)?'checked disabled':S.admins[p.uid]===true?'checked':''} aria-label="Administrador ${esc(p.n)}"></td></tr>`).join('')}</tbody></table></div>`;
+  b.innerHTML=`<p style="font-size:13px;color:var(--rp-m);margin:0 0 12px">Cada persona ve solo los tipos que le asignes. En Seguridad del Paciente, <b>Ver y clasificar</b> permite además definir si es evento adverso, incidente u otro. <b>Administrador</b> ve todos y asigna accesos.</p>
+  <div class="rp-tw"><table><thead><tr><th>Persona</th>${MODS.map(m=>`<th>${CORTO[m]}</th>`).join('')}<th>Administrador</th></tr></thead><tbody>${P.map(p=>`<tr style="cursor:default"><td>${esc(p.n)}<small>${esc(p.e)}</small></td>${MODS.map(m=>{if(esApp(p.uid))return '<td><small>Todo (administrador)</small></td>';const v=(S.acceso[m]||{})[p.uid]||'';return `<td><select data-acc="${m}|${esc(p.uid)}" aria-label="${CORTO[m]} para ${esc(p.n)}">${opt('','Sin acceso',v)}${CLAS[m]?opt('gestor','Ver y clasificar',v)+opt('lector','Solo ver',v):opt(v||'lector','Con acceso',v)}</select></td>`;}).join('')}<td><input type="checkbox" data-adm="${esc(p.uid)}" ${esApp(p.uid)?'checked disabled':S.admins[p.uid]===true?'checked':''} aria-label="Administrador ${esc(p.n)}"></td></tr>`).join('')}</tbody></table></div>`;
   const set=async(path,v,el)=>{try{await db.ref(path).set(v);toast('Acceso actualizado','success');try{QCF.log('reportes','Cambió un acceso',path,String(v));}catch(e){}}catch(e){toast('No se pudo guardar el acceso. Revisa las reglas de Firebase.','error');}};
   b.querySelectorAll('[data-acc]').forEach(s=>s.onchange=()=>{const [m,u]=s.dataset.acc.split('|');set('config/reportes/acceso/'+m+'/'+u,s.value||null,s);});
   b.querySelectorAll('[data-adm]').forEach(c=>c.onchange=()=>set('config/reportes/admins/'+c.dataset.adm,c.checked?true:null,c));
@@ -25197,7 +25222,7 @@ function permisos(uid){
     if(!c.isConnected)return;
     const todo=app===true;
     c.innerHTML=todo?'<p class="qa-hint">Es administrador de Qualisig: ya ve todos los reportes.</p>':
-      MODS.map(m=>{const v=((acc||{})[m]||{})[uid]||'';return `<label class="qa-it"><span class="qa-itt"><b>${esc(INFO[m].t)}</b><small>${esc(CORTO[m])}</small></span><select class="rp-sel" data-rp="${m}">${opt('','Sin acceso',v)}${opt(v||'lector','Con acceso',v)}</select></label>`;}).join('')+
+      MODS.map(m=>{const v=((acc||{})[m]||{})[uid]||'';return `<label class="qa-it"><span class="qa-itt"><b>${esc(INFO[m].t)}</b><small>${esc(CORTO[m])}</small></span><select class="rp-sel" data-rp="${m}">${opt('','Sin acceso',v)}${CLAS[m]?opt('gestor','Ver y clasificar',v)+opt('lector','Solo ver',v):opt(v||'lector','Con acceso',v)}</select></label>`;}).join('')+
       `<label class="qa-it"><span class="qa-itt"><b>Administrar reportes</b><small>Ve todos los tipos y asigna accesos</small></span><span class="qa-tgl"><input type="checkbox" data-rp="admin" ${adm===true?'checked':''}><span class="qa-tg"></span></span></label>`;
     c.querySelectorAll('[data-rp]').forEach(el=>el.addEventListener('change',async e=>{e.stopPropagation();
       const k=el.dataset.rp,path=k==='admin'?'config/reportes/admins/'+uid:'config/reportes/acceso/'+k+'/'+uid,val=k==='admin'?(el.checked||null):(el.value||null);
@@ -25216,6 +25241,7 @@ document.addEventListener('click',e=>{
   if((t=c('[data-dim]'))){S.dim=+t.dataset.dim;return llena();}
   if((t=c('[data-sit]')))return verSit(t.dataset.sit);
   if((t=c('[data-rep]')))return verRep(t.dataset.rep);
+  if((t=c('[data-clas]')))return clasifica(t.dataset.clas);
   if(c('[data-adj]'))return verAdj();
   if((t=c('[data-uno]')))return unoPDF();
   if((t=c('[data-act]')))switch(t.dataset.act){case'png':return qrPNG();case'imprimir':return imprimir();case'copiar':return navigator.clipboard.writeText($('rp-url').value).then(()=>toast('Enlace copiado','success'));}
