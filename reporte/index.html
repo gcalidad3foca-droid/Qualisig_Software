@@ -40,7 +40,7 @@ body.ini{background:var(--bg)}
 .rep small{color:var(--m);font-size:13.5px;line-height:1.45}.rep>i{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#93A0B5}
 .lk{display:flex;align-items:center;gap:13px;color:var(--n)}.lk b{display:block;font-size:20px;font-weight:800;letter-spacing:-.025em;line-height:1.05}.lk em{font-style:normal;font-size:14px;font-weight:600;letter-spacing:-.01em;line-height:1.2;display:block;margin-top:2px}
 .lk-img{height:56px;width:auto;align-self:flex-start}
-.emer{display:flex;gap:11px;margin-top:20px;font-size:14px;color:#6B4A10;background:#FFF7E8;border-radius:14px;padding:13px 15px}.emer svg{color:#B87410;margin-top:1px}
+
 /* formulario */
 .lado{display:none}
 .zona-f{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
@@ -331,7 +331,6 @@ function iris(s,pct,color,centro){
 /* ── inicio ── */
 const logos=k=>`<img src="${LOGOS[k]}" alt="${D.INST[k].n} · ${D.INST[k].d}">`;
 function cab(extra){return el('header',{className:'top',innerHTML:`<div class="top-l ${E.inst||''}">${E.inst?logos(E.inst):logos('foca')+logos('viu')}</div>${extra||''}`});}
-const EMERG='<b>¿Es una emergencia?</b> Avisa primero a tu jefe inmediato o a la línea de emergencias de la sede.';
 function inicio(){
   document.body.className='ini';E.mod=null;E.v={};E.arch=[];E.i=0;E.vis=0;E.clave=null;guarda();app.textContent='';window.scrollTo(0,0);
   if(!E.inst){
@@ -351,7 +350,7 @@ function inicio(){
   const camb=Q.get('i')?'':`<button type="button" class="camb" id="cambiar">${ico('arrow-right-left',16,1.9)}<span>Cambiar institución</span></button>`;
   app.append(cab(camb),el('main',{className:'hola'},
     el('div',{className:'saludo',innerHTML:'<h1 tabindex="-1">¿Qué quieres reportar?</h1><p>Toma unos 3 minutos y se trata de forma confidencial.</p>'}),
-    el('div',{className:'busca',innerHTML:ico('search',20)},q),res,L,el('p',{className:'emer',innerHTML:ico('circle-alert',19)+`<span>${EMERG}</span>`})));
+    el('div',{className:'busca',innerHTML:ico('search',20)},q),res,L));
   const c=$('cambiar');if(c)c.onclick=()=>{E.inst=null;inicio();};
 }
 /* busca por palabras cotidianas, todo en el teléfono */
