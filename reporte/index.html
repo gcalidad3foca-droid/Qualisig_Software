@@ -112,6 +112,11 @@ body.rep-on #app{display:grid;grid-template-columns:minmax(330px,34%) 1fr;min-he
 .pie{margin:0 -40px;padding:18px 40px 26px;border-top:0;justify-content:space-between}.pie .sec{display:inline-flex}.pie .btn{flex:0 0 auto;min-width:170px}.pie .sec{min-width:110px}.toast{left:67%}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.figura{flex:0 0 auto;width:152px}.figura svg{width:100%;height:auto}.figura p{display:flex;justify-content:space-between;font-size:12px;color:var(--m);margin-bottom:8px}
+.cuerpo{align-items:flex-start}.cuerpo-d{padding-top:26px}.cuerpo g{stroke:transparent;stroke-width:5;pointer-events:all}.cuerpo g[data-z^=Ojo]{fill:#fff;stroke-width:9}.cuerpo g[data-z^=Ojo][aria-pressed=true]{fill:var(--n)}
+.marcadas{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px;min-height:40px;align-content:flex-start}.marcadas p{color:var(--m);font-size:15px;line-height:1.4}
+.marcadas button{display:inline-flex;align-items:center;gap:7px;border:0;background:var(--n);color:#fff;border-radius:10px;padding:8px 10px 8px 12px;min-height:38px;font-size:14px;font-weight:600;text-align:left}.marcadas button:hover{background:var(--n2)}
+@media(min-width:620px){.figura{width:190px}}
 </style>
 </head>
 <body class="ini">
@@ -262,14 +267,22 @@ PDPSI:[{id:'tipo',q:'¿Qué pasó?',a:'Elige lo que más se parezca.',c:['tipo']
 SARLAFT:[{id:'tipo',q:'¿Qué te llamó la atención?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El Oficial de Cumplimiento la confirma.',c:['clasificacion'],auto:1},{id:'contra',q:'¿Con quién se relaciona?',c:['contraparte','area','valor']},{id:'lugar',q:'¿Dónde y cuándo lo identificaste?',c:['sede','fecha']},RELATO('Cuenta los hechos que observaste, sin acusar a nadie.'),TU],
 SICOF:[{id:'tipo',q:'¿Qué situación conociste?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El responsable la confirma.',c:['clasificacion'],auto:1},{id:'contra',q:'¿En qué área ocurrió?',c:['area'],auto:1},{id:'lugar',q:'¿Dónde y cuándo fue?',c:['sede','fecha']},RELATO('Cuenta los hechos que conoces, sin acusar a nadie.'),TU]};
 /* rótulos en lenguaje cotidiano (el nombre oficial se conserva en Qualisig) */
-const ROT={sede:'Sede',servicio:'Servicio o área',fecha:'Fecha',deteccion:'¿Cuándo se dieron cuenta?',estado:'¿Cómo está ahora?',descripcion:'¿Qué ocurrió?',evidencias:'Fotos o documentos',pacienteEstado:'¿Sabes quién es?',paciente:'Documento o dato del paciente',nombre:'Tu nombre',cargo:'Cargo o área',contacto:'Teléfono o correo',involucrado:'¿Hay un trabajador involucrado?',trabajador:'Nombre del trabajador',documento:'Documento del trabajador',parte:'¿Qué parte del cuerpo?',atencion:'¿Necesitó atención médica?',contraparte:'Persona o entidad relacionada',area:'Área o proceso',valor:'Valor aproximado',tipoDato:'Tipo de dato',titulares:'¿De quién son?',menores:'¿Hay datos de niños, niñas o adolescentes?',numero:'¿Cuántas personas, más o menos?',sistema:'Sistema o activo',atributos:'¿Qué se afectó de la información?',adicionales:'¿Aplica alguna de estas?',tipo:'Situación',clasificacion:'Clasificación',peligro:'Peligro',afectacion:'¿Alguien resultó afectado?',hayDatos:'¿Hay datos de personas afectados?',hayActivo:'¿Hay un sistema o equipo involucrado?',anonimo:'Forma de reporte'};
+const ROT={sede:'Sede',servicio:'Servicio o área',fecha:'Fecha',deteccion:'¿Cuándo se dieron cuenta?',estado:'¿Cómo está ahora?',descripcion:'¿Qué ocurrió?',evidencias:'Fotos o documentos',pacienteEstado:'¿Sabes quién es?',paciente:'Documento o dato del paciente',nombre:'Tu nombre',cargo:'Cargo o área',contacto:'Teléfono o correo',involucrado:'¿Hay un trabajador involucrado?',trabajador:'Nombre del trabajador',documento:'Documento del trabajador',parte:'¿Qué partes del cuerpo? <small>puedes marcar varias</small>',atencion:'¿Necesitó atención médica?',contraparte:'Persona o entidad relacionada',area:'Área o proceso',valor:'Valor aproximado',tipoDato:'Tipo de dato',titulares:'¿De quién son?',menores:'¿Hay datos de niños, niñas o adolescentes?',numero:'¿Cuántas personas, más o menos?',sistema:'Sistema o activo',atributos:'¿Qué se afectó de la información?',adicionales:'¿Aplica alguna de estas?',tipo:'Situación',clasificacion:'Clasificación',peligro:'Peligro',afectacion:'¿Alguien resultó afectado?',hayDatos:'¿Hay datos de personas afectados?',hayActivo:'¿Hay un sistema o equipo involucrado?',anonimo:'Forma de reporte'};
 const OPC={'Sí, identificada':'Sí, sé quién es','No identificado':'No sé quién es','Identificado':'Sí','No aplica':'No aplica','Activo / En curso':'Sigue ocurriendo','Controlado':'Ya está controlado','No estoy seguro':'No estoy seguro'};
 const ATRC={'Confidencialidad':'Alguien vio o recibió lo que no debía','Integridad':'Se cambió o dañó la información','Disponibilidad':'No se pudo usar cuando se necesitaba',[NS]:'Lo definirá el equipo'};
-/* figura para tocar la parte afectada; cada zona usa el nombre oficial */
-const CUERPO=[['Cabeza','<path d="M100 8a27 29 0 0 1 27 27H73a27 29 0 0 1 27-27Z"/>'],['Rostro','<path d="M73 38h54v3a27 27 0 0 1-54 0Z"/>'],['Ojos','<circle cx="90" cy="42" r="5"/><circle cx="110" cy="42" r="5"/>'],['Cuello','<rect x="89" y="71" width="22" height="13" rx="4"/>'],
-['Hombros','<path d="M66 87a20 20 0 0 0-19 20h19ZM134 87a20 20 0 0 1 19 20h-19Z"/>'],['Tórax','<path d="M69 87h62v52H69Z"/>'],['Abdomen','<path d="M69 142h62v44H69Z"/>'],['Cadera','<path d="M69 189h62l5 27H64Z"/>'],
-['Brazos','<path d="M47 110h19l-3 40H44ZM134 110h19l3 40h-19ZM43 171h17l-3 28H42ZM140 171h17l1 28h-15Z"/>'],['Codos','<rect x="42" y="153" width="20" height="15" rx="6"/><rect x="138" y="153" width="20" height="15" rx="6"/>'],['Muñecas','<rect x="40" y="202" width="17" height="10" rx="4"/><rect x="143" y="202" width="17" height="10" rx="4"/>'],['Manos y dedos','<path d="M38 215h19v14a9.500 11 0 0 1-19 0ZM143 215h19v14a9.500 11 0 0 1-19 0Z"/>'],
-['Piernas','<path d="M64 219h34v66H69ZM102 219h34l-5 66h-29ZM71 311h25l-3 54H75ZM104 311h25l-4 54h-18Z"/>'],['Rodillas','<rect x="69" y="288" width="29" height="20" rx="8"/><rect x="102" y="288" width="29" height="20" rx="8"/>'],['Tobillos','<rect x="74" y="368" width="20" height="11" rx="4"/><rect x="106" y="368" width="20" height="11" rx="4"/>'],['Pies','<path d="M74 382h20v13H62a12 13 0 0 1 12-13ZM106 382h20a12 13 0 0 1 12 13h-32Z"/>']];
+/* figura de frente: la derecha de la persona queda a la izquierda de la pantalla. Se pueden marcar varias zonas. */
+const CUERPO=[['Cabeza','<path d="M100 8a27 29 0 0 1 27 27H73a27 29 0 0 1 27-27Z"/>'],['Rostro','<path d="M73 38h54v3a27 27 0 0 1-54 0Z"/>'],
+['Ojo derecho','<circle cx="89" cy="42" r="5.5"/>'],['Ojo izquierdo','<circle cx="111" cy="42" r="5.5"/>'],['Cuello','<rect x="89" y="71" width="22" height="13" rx="4"/>'],
+['Tórax','<path d="M69 87h62v52H69Z"/>'],['Abdomen','<path d="M69 142h62v44H69Z"/>'],['Cadera','<path d="M69 189h62l5 27H64Z"/>'],
+['Hombro derecho','<path d="M66 87a20 20 0 0 0-19 20h19Z"/>'],['Hombro izquierdo','<path d="M134 87a20 20 0 0 1 19 20h-19Z"/>'],
+['Brazo derecho','<path d="M47 110h19l-3 40H44ZM43 171h17l-3 28H42Z"/>'],['Brazo izquierdo','<path d="M134 110h19l3 40h-19ZM140 171h17l1 28h-15Z"/>'],
+['Codo derecho','<rect x="42" y="153" width="20" height="15" rx="6"/>'],['Codo izquierdo','<rect x="138" y="153" width="20" height="15" rx="6"/>'],
+['Muñeca derecha','<rect x="40" y="202" width="17" height="10" rx="4"/>'],['Muñeca izquierda','<rect x="143" y="202" width="17" height="10" rx="4"/>'],
+['Mano derecha','<path d="M38 215h19v14a9.500 11 0 0 1-19 0Z"/>'],['Mano izquierda','<path d="M143 215h19v14a9.500 11 0 0 1-19 0Z"/>'],
+['Pierna derecha','<path d="M64 219h34v66H69ZM71 311h25l-3 54H75Z"/>'],['Pierna izquierda','<path d="M102 219h34l-5 66h-29ZM104 311h25l-4 54h-18Z"/>'],
+['Rodilla derecha','<rect x="69" y="288" width="29" height="20" rx="8"/>'],['Rodilla izquierda','<rect x="102" y="288" width="29" height="20" rx="8"/>'],
+['Tobillo derecho','<rect x="74" y="368" width="20" height="11" rx="4"/>'],['Tobillo izquierdo','<rect x="106" y="368" width="20" height="11" rx="4"/>'],
+['Pie derecho','<path d="M74 382h20v13H62a12 13 0 0 1 12-13Z"/>'],['Pie izquierdo','<path d="M106 382h20a12 13 0 0 1 12 13h-32Z"/>']];
 const $=id=>document.getElementById(id),app=$('app');
 const el=(t,p={},...h)=>{const e=document.createElement(t);for(const k in p){if(k==='style')e.style.cssText=p[k];else if(k.includes('-')||k==='role')e.setAttribute(k,p[k]);else e[k]=p[k];}e.append(...h.filter(x=>x!=null));return e;};
 const ico=(n,s=22,w=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||P['file-text']}</svg>`;
@@ -396,7 +409,7 @@ function repintaCampos(){ // muestra u oculta lo que depende de otra respuesta, 
 function fija(k,x,s,nodo){E.v[k]=x;refrescaFrase();const w=$('w-'+k);if(w){w.classList.remove('mal');w.querySelector('.err').textContent='';}repintaCampos();
   if(s&&s.auto&&x&&x!=='Otro'){const n=E.i;setTimeout(()=>{if(E.mod&&E.i===n)ir(n+1);},300);}}
 const sel=(cont,b)=>{cont.querySelectorAll('[aria-pressed]').forEach(o=>o.setAttribute('aria-pressed',String(o===b)));};
-function otro(k,esp){return el('input',{type:'text',className:'otro',maxLength:200,placeholder:esp||'Cuéntanos cuál',value:E.v[k+'Otro']||'','aria-label':esp||'Especifica cuál',oninput:e=>{E.v[k+'Otro']=e.target.value;refrescaFrase();}});}
+function otro(k,esp){return el('input',{type:'text',className:'otro',maxLength:200,placeholder:esp||'Cuéntanos cuál',value:E.v[k+'Otro']||'','aria-label':esp||'Especifica cuál',oninput:e=>{E.v[k+'Otro']=e.target.value;refrescaFrase();const w=$('w-'+k);if(w){w.classList.remove('mal');w.querySelector('.err').textContent='';}}});}
 function fichas(k,ops,s,rotulo){ // respuestas cortas de un toque
   const d=el('div',{className:'chips'});const pon=()=>{const q=d.parentNode.querySelector('.otro');if(E.v[k]==='Otro'){if(!q){const o=otro(k);d.after(o);o.focus();}}else if(q)q.remove();};
   ops.forEach(o=>{const b=el('button',{type:'button',className:'chip',textContent:(rotulo&&rotulo[o])||o,'aria-pressed':String(E.v[k]===o)});b.onclick=()=>{sel(d,b);fija(k,o,s);pon();};d.append(b);});
@@ -453,15 +466,18 @@ function cuando(k){ // hoy / ayer / otra fecha, con hora solo si el reporte la p
     if(m==='igual'){if(!E.v.fecha)return aviso('Primero indica la fecha en que ocurrió.');modo='igual';sel(c,b);delete E.v[k+'Desc'];fija(k,E.v.fecha);x.textContent='';return;}
     modo=m;sel(c,b);if(m==='nose'){E.v[k+'Desc']=true;delete E.v[k];refrescaFrase();$('w-'+k).classList.remove('mal');$('w-'+k).querySelector('.err').textContent='';}else if(m==='hoy')fecha(diaMenos(0));else if(m==='ayer')fecha(diaMenos(1));else{delete E.v[k];delete E.v[k+'Desc'];refrescaFrase();}extra();};c.append(b);});
   extra();d.append(c,x);return d;}
-function cuerpo(){
-  const g=el('div',{className:'cuerpo'}),k='parte';
-  g.innerHTML=`<svg viewBox="30 0 140 400" role="group" aria-label="Figura del cuerpo">${CUERPO.map(([n,s])=>`<g data-z="${n}" tabindex="0" role="button" aria-label="${n}" aria-pressed="${E.v[k]===n}"><title>${n}</title>${s}</g>`).join('')}</svg>`;
-  const der=el('div',{className:'cuerpo-d'}),val=el('p',{className:'cuerpo-v'}),ch=el('div',{className:'chips'});
-  const pon=n=>{g.querySelectorAll('[data-z]').forEach(z=>z.setAttribute('aria-pressed',String(z.dataset.z===n)));ch.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.o===n)));val.innerHTML=n?`<b>${n}</b>`:'Toca la figura';const q=der.querySelector('.otro');if(n==='Otro'){if(!q)der.append(otro(k));}else if(q)q.remove();};
-  const elige=n=>{fija(k,n);pon(n);};
-  g.querySelectorAll('[data-z]').forEach(z=>{z.onclick=()=>elige(z.dataset.z);z.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();elige(z.dataset.z);}};});
-  [['Espalda','Espalda'],['Múltiples partes del cuerpo','Varias partes'],['Otro','Otra'],['No aplica','No aplica']].forEach(([o,t])=>{const b=el('button',{type:'button',className:'chip',textContent:t});b.dataset.o=o;b.onclick=()=>elige(o);ch.append(b);});
-  der.append(val,ch);g.append(der);pon(E.v[k]);return g;}
+function cuerpo(){ // varias partes a la vez, con lado
+  const k='parte',act=()=>Array.isArray(E.v[k])?E.v[k]:E.v[k]?[E.v[k]]:[],g=el('div',{className:'cuerpo'});
+  g.innerHTML=`<div class="figura"><p aria-hidden="true"><span>Su derecha</span><span>Su izquierda</span></p><svg viewBox="30 0 140 400" role="group" aria-label="Figura del cuerpo, vista de frente">${CUERPO.map(([n,s])=>`<g data-z="${n}" tabindex="0" role="button" aria-label="${n}"><title>${n}</title>${s}</g>`).join('')}</svg></div>`;
+  const der=el('div',{className:'cuerpo-d'}),marc=el('div',{className:'marcadas','aria-live':'polite'}),ch=el('div',{className:'chips'});
+  const pon=()=>{const a=act();g.querySelectorAll('[data-z]').forEach(z=>z.setAttribute('aria-pressed',String(a.includes(z.dataset.z))));ch.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(a.includes(b.dataset.o))));
+    marc.textContent='';const z=a.filter(x=>!['Otro','No aplica','Espalda'].includes(x));if(!z.length&&!a.length)marc.append(el('p',{textContent:'Toca cada parte afectada'}));marc.hidden=!z.length&&a.length>0;
+    z.forEach(n=>{const b=el('button',{type:'button',innerHTML:`<span>${n}</span>${ico('x',14,2.6)}`,'aria-label':'Quitar '+n});b.onclick=()=>cambia(n);marc.append(b);});
+    const q=der.querySelector('.otro');if(a.includes('Otro')){if(!q)der.append(otro(k,'¿Qué otra parte?'));}else if(q)q.remove();};
+  const cambia=n=>{let a=act();a=a.includes(n)?a.filter(x=>x!==n):n==='No aplica'?[n]:a.filter(x=>x!=='No aplica').concat(n);fija(k,a);pon();};
+  g.querySelectorAll('[data-z]').forEach(z=>{z.onclick=()=>cambia(z.dataset.z);z.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cambia(z.dataset.z);}};});
+  [['Espalda','Espalda'],['Otro','Otra parte'],['No aplica','No aplica']].forEach(([o,t])=>{const b=el('button',{type:'button',className:'chip',textContent:t});b.dataset.o=o;b.onclick=()=>{cambia(o);if(o==='Otro'){const q=der.querySelector('.otro');if(q)q.focus();}};ch.append(b);});
+  der.append(marc,ch);g.append(der);pon();return g;}
 function identidad(){
   const d=el('div',{className:'quien'});[[false,'user','Con mi nombre','Podrán escribirte si hace falta un dato.'],[true,'lock','Anónimo','No te pedimos ningún dato tuyo.']].forEach(([x,i,t,s])=>{const b=el('button',{type:'button',innerHTML:`<span class="ic">${ico(i,24)}</span><b>${t}</b><small>${s}</small>`,'aria-pressed':String(E.v.anonimo===x)});b.onclick=()=>{sel(d,b);fija('anonimo',x);};d.append(b);});
   return[d,el('p',{className:'fina',textContent:'Aunque el reporte sea anónimo, la conexión a internet puede dejar datos técnicos. Por eso no podemos prometer un anonimato absoluto.'})];}
@@ -519,7 +535,7 @@ function falta(k){const v=E.v,x=v[k];
   if(['afectacion','hayDatos','hayActivo'].includes(k))return x===undefined?'Elige sí o no.':'';
   const lleno=v[k+'Desc']||(Array.isArray(x)?x.length:String(x||'').trim());
   if(oblig(k)&&!lleno)return({tipo:'Elige una situación para continuar.',descripcion:'Cuéntanos qué ocurrió.',nombre:'Escribe tu nombre.',fecha:'Indica cuándo fue.',deteccion:'Indica cuándo se dieron cuenta.',sede:'Elige la sede.'})[k]||'Falta esta respuesta.';
-  if(x==='Otro'&&!String(v[k+'Otro']||'').trim())return'Cuéntanos cuál.';
+  if((x==='Otro'||Array.isArray(x)&&x.includes('Otro'))&&!String(v[k+'Otro']||'').trim())return'Cuéntanos cuál.';
   if((k==='fecha'||k==='deteccion')&&x&&x>ahora().slice(0,x.length))return'La fecha y la hora no pueden ser futuras.';
   if(k==='deteccion'&&x&&v.fecha&&x<v.fecha)return'No puede ser antes de que ocurriera.';
   if(k==='numero'&&x==='0')return'Escribe un número mayor que cero.';
@@ -528,7 +544,7 @@ function validar(s,caja){let p;s.c.filter(toca).forEach(k=>{const w=$('w-'+k);if
   if(p){p.scrollIntoView({behavior:'smooth',block:'center'});const i=p.querySelector('input:not([hidden]),textarea');if(i&&i.type!=='search'&&i.type!=='file')i.focus({preventScroll:true});}return!p;}
 function respuestas(){const v=E.v,o={};
   MOD[E.mod].f.forEach(f=>{const k=f.k;if(f.t==='files'||f.t==='auto'||!toca(k)&&k!=='clasificacion'&&k!=='tipo')return;
-    let x=v[k];if(k==='anonimo')x=x?'Sí':'';else if(x===true)x='Sí';else if(x===false)x='No';if(Array.isArray(x))x=x.join('; ');if(v[k+'Desc'])x=f.unk;if(x==='Otro'&&v[k+'Otro'])x='Otro: '+v[k+'Otro'].trim();
+    let x=v[k];if(k==='anonimo')x=x?'Sí':'';else if(x===true)x='Sí';else if(x===false)x='No';if(Array.isArray(x))x=x.map(y=>y==='Otro'&&v[k+'Otro']?'Otro: '+v[k+'Otro'].trim().replace(/;/g,','):y).join('; ');if(v[k+'Desc'])x=f.unk;if(x==='Otro'&&v[k+'Otro'])x='Otro: '+v[k+'Otro'].trim();
     x=String(x==null?'':x).trim();if(x)o[k]=x;});return o;}
 function fin(caja){
   const d=respuestas(),P_=pantallas();
@@ -536,7 +552,7 @@ function fin(caja){
   const l=el('div',{className:'rev'});
   P_.forEach((s,n)=>{if(s.id==='fin')return;const ks=s.c.concat(E.mod==='PDPSI'&&s.id==='tipo'&&!P_.some(x=>x.id==='clas')?['clasificacion']:[]).filter(k=>d[k]);const arch=s.id==='relato'&&E.arch.length;if(!ks.length&&!arch&&!s.c.includes('anonimo'))return;
     const b=el('button',{type:'button',className:'rev-b','aria-label':'Editar: '+(typeof s.q==='function'?s.q(E.v):s.q)}),dl=el('span',{className:'rev-d'});
-    ks.forEach(k=>{if(k==='anonimo')return;const z=el('span',{},el('small',{textContent:ROT[k]||campo(E.mod,k).l}),el('b',{textContent:/^(fecha|deteccion)$/.test(k)&&!E.v[k+'Desc']?legible(d[k]):k==='valor'?'$ '+Number(d[k]).toLocaleString('es-CO'):OPC[d[k]]||d[k]}));dl.append(z);});
+    ks.forEach(k=>{if(k==='anonimo')return;const z=el('span',{},el('small',{textContent:(ROT[k]||campo(E.mod,k).l).replace(/ <small>.*/,'')}),el('b',{textContent:/^(fecha|deteccion)$/.test(k)&&!E.v[k+'Desc']?legible(d[k]):k==='valor'?'$ '+Number(d[k]).toLocaleString('es-CO'):OPC[d[k]]||d[k]}));dl.append(z);});
     if(s.c.includes('anonimo'))dl.prepend(el('span',{},el('small',{textContent:'Forma de reporte'}),el('b',{textContent:E.v.anonimo?'Anónimo':'Con mi nombre'})));
     if(arch)dl.append(el('span',{},el('small',{textContent:'Fotos o documentos'}),el('b',{textContent:E.arch.length+(E.arch.length===1?' archivo':' archivos')})));
     b.append(dl,el('i',{innerHTML:ico('pencil-line',18)}));b.onclick=()=>ir(n);l.append(b);});
