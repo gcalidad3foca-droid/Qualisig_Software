@@ -274,7 +274,7 @@ const verPD=v=>[D.PD,NOSE].includes(v.clasificacion)||si(v,'hayDatos'), verSI=v=
 const RELATO=a=>({id:'relato',q:'Cuéntanos con tus palabras',a,c:['descripcion','evidencias']});
 const TU={id:'tu',q:'¿Cómo quieres reportar?',a:'Tú decides si dejas tu nombre.',c:['anonimo','nombre','cargo','contacto']};
 const GUION={
-SP:[{id:'tipo',q:'¿Qué pasó?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El equipo la confirma después.',c:['clasificacion'],auto:1},{id:'lugar',q:'¿Dónde y cuándo fue?',c:['sede','servicio','fecha']},RELATO('Qué viste, cómo se dieron cuenta y qué se hizo. Sin buscar culpables.'),{id:'pac',q:'¿Quién era el paciente?',a:'Nos ayuda a revisar su atención.',c:['pacienteEstado','paciente']},TU],
+SP:[TU,{id:'tipo',q:'¿Qué pasó?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El equipo la confirma después.',c:['clasificacion'],auto:1},{id:'lugar',q:'¿Dónde y cuándo fue?',c:['sede','servicio','fecha']},RELATO('Qué viste, cómo se dieron cuenta y qué se hizo. Sin buscar culpables.'),{id:'pac',q:'¿Quién era el paciente?',a:'Nos ayuda a revisar su atención.',c:['pacienteEstado','paciente']}],
 SST:[{id:'tipo',q:'¿Qué pasó?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El responsable de SST la confirma.',c:['clasificacion'],auto:1},{id:'pel',q:'¿Qué lo hizo peligroso?',a:'El tipo de peligro asociado a la situación.',c:['peligro'],auto:1},{id:'cuerpo',q:v=>/^Presunto accidente|enfermedad/.test(v.clasificacion||'')?'¿Cómo afectó a la persona?':'¿Alguien resultó afectado?',c:['afectacion','parte','atencion']},{id:'lugar',q:'¿Dónde y cuándo fue?',c:['sede','servicio','fecha']},RELATO('Qué pasó, en qué condiciones y qué se hizo. Sin buscar culpables.'),{id:'gente',q:'¿Quiénes participaron?',c:['involucrado','trabajador','documento','nombre']}],
 PDPSI:[{id:'tipo',q:'¿Qué pasó?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Qué se vio comprometido?',c:['clasificacion','adicionales']},{id:'datos',q:'¿Qué datos personales se afectaron?',a:'Si no estás seguro de algo, puedes decirlo.',c:['hayDatos','tipoDato','titulares','menores','numero']},{id:'sis',q:'¿Qué sistema o activo se afectó?',c:['hayActivo','sistema','atributos']},{id:'lugar',q:'¿Dónde y cuándo fue?',c:['sede','fecha','deteccion','estado']},RELATO('Qué pasó, cómo se dieron cuenta y qué medidas se tomaron.'),{id:'tu',q:'¿Quién reporta?',c:['nombre']}],
 SARLAFT:[{id:'tipo',q:'¿Qué te llamó la atención?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El Oficial de Cumplimiento la confirma.',c:['clasificacion'],auto:1},{id:'contra',q:'¿Con quién se relaciona?',c:['contraparte','area','valor']},{id:'lugar',q:'¿Dónde y cuándo lo identificaste?',c:['sede','fecha']},RELATO('Cuenta los hechos que observaste, sin acusar a nadie.'),TU],
@@ -367,7 +367,7 @@ const pantallas=()=>GUION[E.mod].filter(visible).concat({id:'fin',q:'Revisa y en
 function abrir(m,tipo){
   E.mod=m;E.v={};E.arch=[];E.i=0;E.vis=0;E.t0=Date.now();E.clave=null;
   const s=Q.get('s')||leeLS('qrep_s_'+E.inst);if(s&&(D.sedes[E.inst]||[]).includes(s))E.v.sede=s;
-  if(tipo){ponTipo(tipo);E.i=1;E.vis=1;}
+  E.pre=false;if(tipo){ponTipo(tipo);if(GUION[m][0].id==='tipo'){E.i=1;E.vis=1;}else E.pre=true;}
   history.pushState({q:1},'');pinta();
 }
 function ponTipo(t){const v=E.v;v.tipo=t;
@@ -396,7 +396,7 @@ function pinta(dir){
   form.append(el('input',{className:'trampa',name:'web_url',tabIndex:-1,'aria-hidden':'true'}));
   const sig=el('button',{type:'submit',className:'btn',id:'sig',innerHTML:s.id==='fin'?'Enviar reporte':'Continuar'});
   form.append(el('div',{className:'pie'},el('button',{type:'button',className:'btn sec',id:'atras2',textContent:E.i?'Atrás':'Salir'}),sig));
-  form.onsubmit=e=>{e.preventDefault();if(s.id==='fin')return enviar(form,sig);if(validar(s,caja)){if(s.id==='lugar'&&E.v.sede)guardaLS('qrep_s_'+E.inst,E.v.sede);ir(E.i+1);}};
+  form.onsubmit=e=>{e.preventDefault();if(s.id==='fin')return enviar(form,sig);if(validar(s,caja)){if(s.id==='lugar'&&E.v.sede)guardaLS('qrep_s_'+E.inst,E.v.sede);const dos=E.pre&&E.i===0;E.pre=false;if(dos)history.pushState({q:1},'');ir(E.i+(dos?2:1));}};
   app.append(lado,el('main',{className:'zona-f'},barra,form));
   $('atras').onclick=$('atras2').onclick=atras;
   window.scrollTo(0,0);form.querySelector('h1').focus({preventScroll:true});
@@ -492,7 +492,7 @@ function cuerpo(){ // varias partes a la vez, con lado
   [['Espalda','Espalda'],['Otro','Otra parte'],['No aplica','No aplica']].forEach(([o,t])=>{const b=el('button',{type:'button',className:'chip',textContent:t});b.dataset.o=o;b.onclick=()=>{cambia(o);if(o==='Otro'){const q=der.querySelector('.otro');if(q)q.focus();}};ch.append(b);});
   der.append(marc,ch);g.append(der);pon();return g;}
 function identidad(){
-  const d=el('div',{className:'quien'});[[false,'user','Con mi nombre','Podrán escribirte si hace falta un dato.'],[true,'lock','Anónimo','No te pedimos ningún dato tuyo.']].forEach(([x,i,t,s])=>{const b=el('button',{type:'button',innerHTML:`<span class="ic">${ico(i,24)}</span><b>${t}</b><small>${s}</small>`,'aria-pressed':String(E.v.anonimo===x)});b.onclick=()=>{sel(d,b);fija('anonimo',x);};d.append(b);});
+  const d=el('div',{className:'quien'});[[false,'user','Con mi nombre','Podrán buscarte si hace falta un dato.'],[true,'lock','Anónimo','No te pedimos ningún dato tuyo.']].forEach(([x,i,t,s])=>{const b=el('button',{type:'button',innerHTML:`<span class="ic">${ico(i,24)}</span><b>${t}</b><small>${s}</small>`,'aria-pressed':String(E.v.anonimo===x)});b.onclick=()=>{sel(d,b);fija('anonimo',x);};d.append(b);});
   return[d,el('p',{className:'fina',textContent:'Aunque el reporte sea anónimo, la conexión a internet puede dejar datos técnicos. Por eso no podemos prometer un anonimato absoluto.'})];}
 function campoUI(k,s){
   if(!toca(k))return null;const f=campo(E.mod,k),v=E.v,solo=s.c.filter(toca).length===1;
