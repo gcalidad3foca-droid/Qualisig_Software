@@ -19974,8 +19974,8 @@ window.GDL = (function(){
     const resp = d.actual && o.name(d.actual) ? o.name(d.actual) : '';
     const elab = d.elaborador && d.elaborador.nombre ? d.elaborador.nombre : '';
     const who = resp
-      ? '<span class="av">' + E(ini(resp)) + '</span><span class="nm">' + E(resp) + '</span>'
-      : (elab ? '<span class="nm mut" title="Elaboró">' + E(elab) + '</span>' : '<span class="nm mut">—</span>');
+      ? '<span class="av">' + E(ini(resp)) + '</span><span class="nm" title="' + E(resp) + '">' + E(resp) + '</span>'
+      : (elab ? '<span class="nm mut" title="Elaboró: ' + E(elab) + '">' + E(elab) + '</span>' : '<span class="nm mut">—</span>');
     const meta = [d.tipoNombre, d.procesoNombre, d.subNombre].filter(Boolean).join(' · ');
     const tip = E(d.titulo + (meta ? ' — ' + meta : ''));
     const on = o.isSel && o.isSel(d);
@@ -24684,33 +24684,33 @@ window.AAI_ITEMS={"foca":[["admisi-n-0","Verificar el saludo de bienvenida al us
 <style id="rp-css">#module-reportes,.rp-cfg{--rp-bg:#fff;--rp-b:#E3E7EF;--rp-t:#111A2E;--rp-m:#5F6B81;--rp-s:#F4F6FA;--rp-a:#1F47B8;--rp-heat:31,71,184;color:var(--rp-t)}
 html.qs-dark #module-reportes,body.qs-dark #module-reportes,html.qs-dark .rp-cfg,body.qs-dark .rp-cfg{--rp-bg:#141C2E;--rp-b:#26324A;--rp-t:#E8ECF5;--rp-m:#9AA6BF;--rp-s:#1B2539;--rp-a:#7C9BFF;--rp-heat:124,155,255}
 #tab-reportes[hidden]{display:none!important}
-.rp{max-width:1320px;margin:0 auto;padding:20px 24px 48px;font-variant-numeric:tabular-nums}
-.rp *{box-sizing:border-box}
-.rp button{font-family:inherit;color:inherit}
-.rp input[type=search],.rp input[type=date],.rp input[type=text],.rp select,.rp textarea{border:1px solid var(--rp-b);border-radius:10px;background:var(--rp-bg);color:var(--rp-t);font-size:13px;font-family:inherit;padding:8px 11px;min-height:38px;max-width:100%}
-.rp :focus-visible{outline:2px solid var(--rp-a);outline-offset:2px}
-.rp .rp-btn{border:1px solid var(--rp-b);background:var(--rp-bg);color:var(--rp-t);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:38px}
-.rp .rp-btn.pri{background:#1F47B8;border-color:#1F47B8;color:#fff}.rp .rp-btn:hover{filter:brightness(.97)}
+.rp-w{max-width:1320px;margin:0 auto;padding:20px 24px 48px;font-variant-numeric:tabular-nums}
+.rp-w *{box-sizing:border-box}
+.rp-w button{font-family:inherit;color:inherit}
+.rp-w input[type=search],.rp-w input[type=date],.rp-w input[type=text],.rp-w select,.rp-w textarea{border:1px solid var(--rp-b);border-radius:10px;background:var(--rp-bg);color:var(--rp-t);font-size:13px;font-family:inherit;padding:8px 11px;min-height:38px;max-width:100%}
+.rp-w :focus-visible{outline:2px solid var(--rp-a);outline-offset:2px}
+.rp-w .rp-btn{border:1px solid var(--rp-b);background:var(--rp-bg);color:var(--rp-t);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:38px}
+.rp-w .rp-btn.pri{background:#1F47B8;border-color:#1F47B8;color:#fff}.rp-w .rp-btn:hover{filter:brightness(.97)}
 .rp-card{background:var(--rp-bg);border:1px solid var(--rp-b);border-radius:14px;padding:16px 18px;min-width:0}
 .rp-card>header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
-.rp .rp-card h3{font-size:13.5px;font-weight:700;margin:0;color:var(--rp-t)}.rp-card>header small{font-size:11.5px;color:var(--rp-m)}
-.rp-card>h3{margin-bottom:12px!important}.rp .rp-card h4{font-size:12px;color:var(--rp-m);margin:16px 0 6px}
+.rp-w .rp-card h3{font-size:13.5px;font-weight:700;margin:0;color:var(--rp-t)}.rp-card>header small{font-size:11.5px;color:var(--rp-m)}
+.rp-card>h3{margin-bottom:12px!important}.rp-w .rp-card h4{font-size:12px;color:var(--rp-m);margin:16px 0 6px}
 .rp-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--rp-bg);border:1px solid var(--rp-b);border-radius:14px;overflow:hidden;margin-bottom:14px;gap:1px;background-color:var(--rp-b)}
 .rp-tw{overflow-x:auto;background:var(--rp-bg);border:1px solid var(--rp-b);border-radius:14px}
-.rp table{width:100%;border-collapse:collapse;font-size:13px}
+.rp-w table{width:100%;border-collapse:collapse;font-size:13px}
 .rp-tw th{text-align:left;font-size:11.5px;color:var(--rp-m);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--rp-b);white-space:nowrap}
 .rp-tw td{padding:11px 14px;border-bottom:1px solid var(--rp-b);vertical-align:top}
 .rp-tw tbody tr{cursor:pointer}.rp-tw tbody tr:hover{background:var(--rp-s)}.rp-tw tbody tr:last-child td{border-bottom:0}
-.rp td code{font:600 12px ui-monospace,Menlo,monospace;white-space:nowrap}
-.rp td small{display:block;color:var(--rp-m);font-size:11.5px;margin-top:2px}.rp td b{font-weight:600}
+.rp-w td code{font:600 12px ui-monospace,Menlo,monospace;white-space:nowrap}
+.rp-w td small{display:block;color:var(--rp-m);font-size:11.5px;margin-top:2px}.rp-w td b{font-weight:600}
 .rp-vacio{padding:34px 16px;text-align:center;color:var(--rp-m);font-size:13px}
 .rp-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .rp-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--rp-m);min-width:0}
 .rp-form .f{grid-column:1/-1}.rp-form textarea{min-height:74px;resize:vertical}
 .rp-qr{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:14px;align-items:start}
 .rp-poster{background:#fff;color:#111A2E;border:1px solid var(--rp-b);border-radius:14px;padding:26px 22px;text-align:center}
-.rp .rp-poster h4,.rp-poster h4{font-size:20px;margin:0 0 6px;color:#111A2E}.rp-poster p{font-size:12.5px;margin:6px 0;color:#38455F}.rp-poster svg{width:220px;height:220px;margin:10px auto;display:block}
-.rp-cfg .rp{max-width:none;margin:0;padding:0}
+.rp-w .rp-poster h4,.rp-poster h4{font-size:20px;margin:0 0 6px;color:#111A2E}.rp-poster p{font-size:12.5px;margin:6px 0;color:#38455F}.rp-poster svg{width:220px;height:220px;margin:10px auto;display:block}
+.rp-cfg .rp-w{max-width:none;margin:0;padding:0}
 .rp-sel{border:1px solid #CDD3DF;border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;background:transparent;color:inherit;min-width:150px}
 html.qs-dark .rp-sel,body.qs-dark .rp-sel{background:#1B2539;border-color:#26324A}
 #rp-perm{display:grid!important;grid-template-columns:1fr!important}
@@ -24741,7 +24741,7 @@ html.qs-dark .rp-sel,body.qs-dark .rp-sel{background:#1B2539;border-color:#26324
 .rp-obs{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rp-b);background:none;padding:12px 4px;font-family:inherit;cursor:pointer;color:inherit}.rp-obs:hover{background:var(--rp-s)}.rp-obs small{color:var(--rp-m);font-size:12px}.rp-obs p{margin:3px 0 0;font-size:13.5px;line-height:1.45}
 .rp-dlg footer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--rp-b);padding:12px 20px;display:flex;justify-content:flex-end}
 .rp-adj{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.rp-adj a{border:1px solid var(--rp-b);border-radius:10px;padding:6px;font-size:12px;color:var(--rp-t);text-decoration:none;text-align:center;max-width:130px;word-break:break-all}.rp-adj img{display:block;width:116px;height:88px;object-fit:cover;border-radius:6px;margin-bottom:4px}
-.rp-btn{border:1px solid var(--rp-b);background:var(--rp-bg);color:var(--rp-t);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer;min-height:38px;display:inline-flex;gap:8px;align-items:center}.rp-btn.pri,.rp .rp-btn.pri{background:#1E3C72;border-color:#1E3C72;color:#fff}
+.rp-btn{border:1px solid var(--rp-b);background:var(--rp-bg);color:var(--rp-t);border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer;min-height:38px;display:inline-flex;gap:8px;align-items:center}.rp-btn.pri,.rp-w .rp-btn.pri{background:#1E3C72;border-color:#1E3C72;color:#fff}
 .rp-fil{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.rp-pl{display:flex;justify-content:center;gap:26px;margin-bottom:16px}.rp-pl img{height:44px}.rp-pl [hidden]{display:none}
 html.qs-dark .rp-desc,html.qs-dark .rp-dlg,html.qs-dark .rp-dlg header,html.qs-dark .rp-dlg footer{background:#141C2E;color:#E8ECF5}
 html.qs-dark .rp-dlg{--rp-b:#26324A;--rp-bg:#141C2E;--rp-t:#E8ECF5;--rp-m:#9AA6BF;--rp-s:#1B2539}
@@ -24956,7 +24956,7 @@ function render(){
   if(!['TODO','QR'].concat(V).includes(S.vista)||S.vista==='TODO'&&V.length<2)S.vista=V.length>1?'TODO':V[0];
   const tab=(k,ic,l,c)=>`<button type="button" class="nav-tab ${S.vista===k?'active':''}" data-v="${k}" aria-pressed="${S.vista===k}">${ic}<span class="tl">${l}</span><span class="ts">${c}</span></button>`;
   root.innerHTML=`<div class="rp-zona"><div class="nav-tabs rp-nav">${V.length>1?tab('TODO','<i class="fas fa-layer-group"></i>','Consolidado','Todos'):''}${V.map(m=>tab(m,emblema(m,19),{SP:'Seguridad del Paciente',SST:'Seguridad y Salud',PDPSI:'Datos e Información',SARLAFT:'SARLAFT',SICOF:'SICOF'}[m],{SP:'Paciente',SST:'SST',PDPSI:'Datos',SARLAFT:'SARLAFT',SICOF:'SICOF'}[m])).join('')}${tab('QR','<i class="fas fa-qrcode"></i>','Código QR','QR')}</div><div id="rp-v"></div></div>`;
-  if(S.vista==='QR'){$('rp-v').innerHTML='<div class="rp" id="rp-qrv"></div>';return qr($('rp-qrv'));}
+  if(S.vista==='QR'){$('rp-v').innerHTML='<div class="rp-w" id="rp-qrv"></div>';return qr($('rp-qrv'));}
   esqueleto();llena();
 }
 function esqueleto(){
@@ -25225,7 +25225,7 @@ function regCfg(){
   if(!window.QCF||!QCF.reg||QCF.SEC.some(x=>x.id==='reportes'))return;
   QCF.reg({id:'reportes',g:'Módulos y canales',t:'Portal de reportes',i:'bell',d:'Quién puede ver los reportes recibidos por QR, y el código para imprimir.',kw:'reportes qr accesos permisos sarlaft sicof sst paciente datos',r:function(el){
     const root=$('rp-root');if(root)root.innerHTML='';
-    el.innerHTML='<div class="rp-cfg rp-zona"><div id="rp-cfg-acc" class="rp"></div><div id="rp-cfg-qr" class="rp" style="margin-top:18px"></div></div>';
+    el.innerHTML='<div class="rp-cfg rp-zona"><div id="rp-cfg-acc" class="rp-w"></div><div id="rp-cfg-qr" class="rp-w" style="margin-top:18px"></div></div>';
     const a=el.querySelector('#rp-cfg-acc'),q=el.querySelector('#rp-cfg-qr');
     if(S.admin)accesos(a);else a.innerHTML='<div class="rp-card">Solo un administrador puede asignar accesos a los reportes.</div>';
     qr(q);
