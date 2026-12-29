@@ -26,6 +26,45 @@
 <script>try{if(window.Chart){Chart.defaults.resizeDelay=250;}}catch(e){}</script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.28/dist/jspdf.plugin.autotable.min.js"></script>
+<script id="qs-txtpdf">
+/* Texto seguro para el PDF: un solo carácter invisible o fuera del juego de la fuente (espacio de ancho cero,
+   tilde suelta, guion raro) hacía que jsPDF imprimiera la línea completa con las letras separadas y sin cortar. */
+(function(){
+  if (window.qsTextoPDF) return;
+  var MAP = { '\u2010':'-','\u2011':'-','\u2012':'-','\u2015':'—','\u2212':'-','\u2044':'/','\u2215':'/','\u29F8':'/','\u2032':"'",'\u2033':'"','\u02BC':"'",'\u201B':"'",'\u2192':'->','\u2190':'<-','\u21D2':'=>','\u2265':'>=','\u2264':'<=','\u2260':'!=','\u2248':'~','\u25CF':'•','\u25AA':'•','\u25A0':'•','\u25E6':'•','\u2043':'•','\u2219':'·','\u2713':'','\u2714':'','\uFB01':'fi','\uFB02':'fl' };
+  var WIN = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+  function limpio(t){
+    if (typeof t !== 'string' || !/[^\x20-\x7E\xA1-\xAC\xAE-\xFF\n]/.test(t)) return t;
+    t = t.normalize('NFC').replace(/\r\n?/g, '\n').replace(/[\u2028\u2029]/g, '\n')
+      .replace(/[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+      .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF]/g, '');
+    return Array.from(t).map(function(c){
+      if (c === '\n' || c.charCodeAt(0) < 256 || WIN.indexOf(c) > -1) return c;
+      if (MAP[c] !== undefined) return MAP[c];
+      return c.normalize('NFKD').replace(/[^\x20-\x7E\xA1-\xFF]/g, '');
+    }).join('');
+  }
+  window.qsTextoPDF = limpio;
+  var todo = function(x){ return Array.isArray(x) ? x.map(todo) : limpio(x); };
+  function instalar(){
+    var J = window.jspdf && window.jspdf.jsPDF; if (!J || !J.API || !J.API.events) return false; if (J.API.__qsTxt) return true;
+    J.API.__qsTxt = function(){ return true; };
+    J.API.events.push(['initialized', function(){
+      var d = this; ['text', 'splitTextToSize', 'getTextWidth', 'getStringUnitWidth'].forEach(function(n){
+        var f = d[n]; if (typeof f !== 'function') return;
+        d[n] = function(){
+          var a = [].slice.call(arguments), std = true;
+          try { std = !/Identity/i.test(d.internal.getFont().encoding || ''); } catch (e) {}
+          if (std) for (var i = 0; i < a.length; i++) if (typeof a[i] === 'string' && (i === 0 || n === 'text' && i === 2 && typeof a[0] === 'number') || Array.isArray(a[i]) && i === 0) a[i] = todo(a[i]);
+          return f.apply(this, a);
+        };
+      });
+    }]);
+    return true;
+  }
+  if (!instalar()) { document.addEventListener('DOMContentLoaded', instalar); window.addEventListener('load', instalar); var k = 0, t = setInterval(function(){ if (instalar() || ++k > 120) clearInterval(t); }, 500); }
+})();
+</script>
 <script defer src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.0/dist/docx-preview.min.js"></script>
@@ -7817,6 +7856,7 @@ html.qs-dark #au-q,html.qs-dark #gd-ai-q{background:transparent!important;border
         <button class="filter-btn active" id="fbtn-todas" onclick="setFilter('todas', this)">Todas</button>
         <button class="filter-btn" id="fbtn-progreso" onclick="setFilter('en-progreso', this)">En progreso</button>
         <button class="filter-btn" id="fbtn-completada" onclick="setFilter('completada', this)">Completadas</button>
+        <button class="filter-btn" id="fbtn-colaborar" onclick="setFilter('colaborar', this)" title="Auditorías de otras personas que puedes ayudar a completar">Del equipo <span class="aud-cn" id="colab-count" hidden>0</span></button>
         <button class="filter-btn" id="fbtn-papelera" onclick="setFilter('papelera', this)">
           <i class="fas fa-trash-alt" style="font-size:10px"></i> Papelera
           <span class="papelera-badge" id="papelera-count" style="display:none">0</span>
@@ -9317,6 +9357,7 @@ function loadAuditorias() {
   // Esto funciona con las reglas de Firebase actuales (no requiere lectura total)
   loadTeamAuditorias();
   loadTeamPerfiles();
+  audPresencia();
 }
 
 function loadTeamAuditorias() {
@@ -9332,7 +9373,7 @@ function loadTeamAuditorias() {
         if (!a.deletedAt) allTeamAuditorias.push(a);
       });
     }
-    renderEquipo();
+    renderEquipo(); audColabCuenta(); if (currentFilter === 'colaborar') renderAuditorias();
   });
 }
 
@@ -9382,6 +9423,8 @@ function renderAuditorias() {
     return;
   }
 
+  if (currentFilter === 'colaborar') { audColabLista(list); return; }
+
   // Filtrar activas (sin deletedAt)
   let items = allAuditorias.filter(a => !a.deletedAt);
   if (currentFilter !== 'todas') items = items.filter(a => a.estado === currentFilter);
@@ -9396,7 +9439,7 @@ function renderAuditorias() {
     return;
   }
 
-  list.innerHTML = items.map(a => _renderAuditItem(a, false)).join('');
+  audPinta(list, items.map(a => _renderAuditItem(a, false)).join(''));
 }
 
 function _renderAuditItem(a, isPapelera) {
@@ -9445,6 +9488,7 @@ function _renderAuditItem(a, isPapelera) {
         <div class="audit-meta-item"><i class="fas fa-tag"></i>${a.id}</div>
       </div>
     </div>
+    <div class="aud-gente" data-aud="${a.id}">${audGente(a.id)}</div>
     <div class="audit-score ${scoreClass}">${scoreText}</div>
     <div class="audit-badge ${badgeClass}">${badgeText}</div>
     <div class="audit-actions">
@@ -9488,6 +9532,7 @@ async function crearAuditoria() {
   const btn = document.getElementById('btn-crear');
   btn.disabled = true;
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Iniciando...';
+  const hoja = svcHoja();   // la pestaña se abre con el clic: después el navegador la bloquearía
 
   const ts   = Date.now();
   const id   = 'AUD-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + ts.toString().slice(-4);
@@ -9515,10 +9560,9 @@ async function crearAuditoria() {
     await db.ref('auditorias/' + id).set(newAudit);
     closeNuevaModal();
     showToast('Auditoría creada — abriendo lista...', 'success');
-    setTimeout(() => {
-      svcOpen(selectedInst, id);
-    }, 350);
+    svcOpen(selectedInst, id, hoja);
   } catch(e) {
+    if (hoja) hoja.close();
     showToast('Error al crear: ' + e.message, 'error');
   } finally {
     btn.disabled = false;
@@ -9528,8 +9572,8 @@ async function crearAuditoria() {
 
 function abrirAuditoria(id, inst) { svcOpen(inst || 'foca', id); }
 
-/* ── Lista de auditoría de servicio dentro de Qualisig (igual que la 3100) ── */
-const SVC = { base: {}, slow: null, lastFocus: null, warm: false };
+/* ── La lista de auditoría de servicio se abre en su propia página ── */
+const SVC = { base: {}, warm: false };
 function svcLocal(inst) {
   try { if (/^https?:$/.test(location.protocol) && !/github\.io$/.test(location.hostname)) return new URL(LISTA_URLS[inst].split('/').pop(), location.href).href; } catch (e) {}
   return LISTA_URLS[inst];
@@ -9544,33 +9588,58 @@ async function svcWarm() {
   if (SVC.warm) return; SVC.warm = true;
   for (const inst of ['foca', 'viu']) { try { const u = await svcBase(inst); await fetch(u, { cache: 'force-cache' }); } catch (e) {} }
 }
-async function svcOpen(inst, id) {
+/* App instalada en un celular: se queda en la misma ventana (allí no hay pestañas); en el resto, pestaña nueva */
+const svcMisma = () => navigator.standalone === true || (matchMedia('(display-mode: standalone)').matches && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+function svcHoja() {
+  if (svcMisma()) return null; const w = window.open('', '_blank'); if (!w) return null;
+  try { w.document.title = 'Auditoría de servicio'; w.document.body.style.cssText = 'margin:0;height:100vh;display:grid;place-items:center;background:#E3EAF6;color:#38455F;font:600 15px system-ui,sans-serif'; w.document.body.textContent = 'Abriendo la lista de auditoría…'; } catch (e) {}
+  return w;
+}
+function svcOpen(inst, id, hoja) {
   if (!LISTA_URLS[inst]) inst = 'foca';
-  const ov = document.getElementById('svc-overlay'), fr = document.getElementById('svc-frame');
-  SVC.lastFocus = document.activeElement;
-  ov.classList.remove('ready', 'slow'); ov.setAttribute('aria-hidden', 'false'); document.documentElement.classList.add('hab-lock');
-  requestAnimationFrame(() => ov.classList.add('open'));
-  const base = await svcBase(inst);
-  SVC.url = base + '?auditId=' + encodeURIComponent(id) + '&uid=' + encodeURIComponent(currentUser.uid);
-  fr.onload = () => { if (fr.getAttribute('src') === SVC.url) setTimeout(svcShown, 120); };
-  fr.setAttribute('src', SVC.url);
-  clearTimeout(SVC.slow); SVC.slow = setTimeout(() => { if (!ov.classList.contains('ready')) ov.classList.add('slow'); }, 4000);
+  const url = (SVC.base[inst] || svcLocal(inst)) + '?auditId=' + encodeURIComponent(id);
+  if (hoja && !hoja.closed) { hoja.location.replace(url); return; }
+  /* la misma auditoría reutiliza su pestaña en vez de abrir otra */
+  const w = svcMisma() ? null : window.open(url, 'qs_' + String(id).replace(/\W/g, '_'));
+  if (w) { try { w.focus(); } catch (e) {} } else location.href = url;
 }
-function svcShown() { const ov = document.getElementById('svc-overlay'); clearTimeout(SVC.slow); ov.classList.remove('slow'); ov.classList.add('ready'); }
-function svcOpenTab() { if (SVC.url) window.open(SVC.url, '_blank'); svcClose(); }
-function svcClose() {
-  const ov = document.getElementById('svc-overlay'); if (!ov.classList.contains('open')) return; clearTimeout(SVC.slow);
-  switchModule('auditorias'); switchAuditView('servicio');
-  ov.classList.remove('open', 'slow'); ov.setAttribute('aria-hidden', 'true');
-  setTimeout(() => { document.documentElement.classList.remove('hab-lock'); ov.classList.remove('ready'); }, 420);
-  try { document.getElementById('svc-frame').blur(); window.focus(); const lf = SVC.lastFocus; if (lf && lf !== document.body && document.contains(lf) && lf.offsetParent) lf.focus({ preventScroll: true, focusVisible: false }); } catch (e) {}
+
+/* ── Colaboración: quién está dentro de cada auditoría y auditorías del equipo ── */
+let audPres = {}, audOff = 0;
+function audPresencia() {
+  if (audPresencia.on) return; audPresencia.on = true;
+  db.ref('.info/serverTimeOffset').on('value', s => { audOff = +s.val() || 0; });
+  const ver = () => document.querySelectorAll('.aud-gente').forEach(e => { const h = audGente(e.dataset.aud); if (e._h !== h) { e.innerHTML = h; e._h = h; } });
+  db.ref('auditorias_presencia').on('value', s => { audPres = s.val() || {}; ver(); }, () => {});
+  setInterval(ver, 30000);
 }
-window.addEventListener('message', e => {
-  const fr = document.getElementById('svc-frame'); if (!fr || e.source !== fr.contentWindow) return; const m = e.data || {};
-  if (m.type === 'qs-svc-shown') svcShown();
-  else if (m.type === 'qs-svc-close') svcClose();
-});
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { const ov = document.getElementById('svc-overlay'); if (ov && ov.classList.contains('open') && !ov.classList.contains('ready')) svcClose(); } });
+function audDentro(id) {
+  const t = Date.now() + audOff, u = {}; Object.values(audPres[id] || {}).forEach(p => { if (p && p.uid && t - (p.at || 0) < 95000) u[p.uid] = p; }); return Object.values(u);
+}
+function audCara(uid, nombre, on) {
+  const p = _allPerfiles[uid] || {}, n = p.nombre || nombre || 'Sin nombre', f = p.avatarUrl || '', ini = n.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  return `<span class="aud-av${on ? ' on' : ''}" style="background:${_eqColor(n)}" title="${habEsc(n)}${on ? ' · está en la lista ahora' : ' · colaboró'}">${habEsc(ini)}${/^(https?:|data:image)/.test(f) ? `<img alt="" src="${habEsc(f)}" onerror="this.remove()">` : ''}</span>`;
+}
+function audGente(id) {
+  const D = audDentro(id), a = allTeamAuditorias.find(x => x.id === id) || allAuditorias.find(x => x.id === id) || {}, en = new Set(D.map(p => p.uid));
+  const C = Object.entries(a.colaboradores || {}).filter(([u]) => !en.has(u) && u !== a.uid), T = D.map(p => audCara(p.uid, p.n, true)).concat(C.map(([u, c]) => audCara(u, (c || {}).n, false)));
+  if (!T.length) return ''; return `<div class="aud-pila">${T.slice(0, 4).join('')}${T.length > 4 ? `<span class="aud-av mas">+${T.length - 4}</span>` : ''}</div>` + (D.length ? `<span class="aud-ahora">${D.length === 1 ? '1 en línea' : D.length + ' en línea'}</span>` : '');
+}
+function audPinta(list, h) { if (list._h === h && list.firstElementChild && list.firstElementChild.classList.contains('audit-item')) return; list.innerHTML = h; list._h = h; }
+const audMia = a => !!((a.colaboradores || {})[currentUser.uid]);
+const audDelEquipo = () => allTeamAuditorias.filter(a => currentUser && a.uid && a.uid !== currentUser.uid && !a.deletedAt && a.institucion && (a.estado !== 'completada' || audMia(a)));
+function audColabCuenta() { const e = document.getElementById('colab-count'), n = currentUser ? audDelEquipo().filter(a => a.estado !== 'completada').length : 0; if (e) { e.textContent = n; e.hidden = !n; } }
+function audColabLista(list) {
+  const L = audDelEquipo().sort((a, b) => (audDentro(b.id).length > 0) - (audDentro(a.id).length > 0) || (b.estado !== 'completada') - (a.estado !== 'completada') || audMia(b) - audMia(a) || (b.updatedAt || 0) - (a.updatedAt || 0));
+  if (!L.length) { list._h = ''; list.innerHTML = '<div class="empty-state"><i class="fas fa-user-group"></i><h3>No hay auditorías del equipo en progreso</h3><p>Cuando otra persona tenga una auditoría abierta, podrás entrar aquí y ayudarle a completarla</p></div>'; return; }
+  audPinta(list, L.map(a => {
+    const pct = a.porcentaje != null ? a.porcentaje : null, sc = pct == null ? 'none' : pct >= 92 ? 'high' : pct >= 85 ? 'medium' : 'low', fin = a.estado === 'completada', est = fin ? 'completada' : 'en-progreso', id = habEsc(a.id), inst = a.institucion === 'viu' ? 'viu' : 'foca';
+    return `<div class="audit-item" data-id="${id}"><div class="audit-status-dot ${est}"></div><div class="audit-inst-logo"><img src="${INST_LOGOS[inst]}" alt="${inst}"></div>
+      <div class="audit-info"><div class="audit-title">${habEsc(a.sede || 'Sin sede')} — ${inst.toUpperCase()}</div><div class="audit-meta"><div class="audit-meta-item"><i class="fas fa-user"></i>De ${habEsc((_allPerfiles[a.uid] || {}).nombre || a.auditorNombre || a.email || '—')}</div><div class="audit-meta-item"><i class="fas fa-calendar"></i>${habFecha(a.fecha)}</div><div class="audit-meta-item"><i class="fas fa-tag"></i>${id}</div></div></div>
+      <div class="aud-gente" data-aud="${id}">${audGente(a.id)}</div><div class="audit-score ${sc}">${pct == null ? 'Sin calificar' : pct + '%'}</div><div class="audit-badge ${est}">${fin ? 'Completada' : 'En progreso'}</div>
+      <div class="audit-actions"><button class="btn-action btn-continuar" onclick="abrirAuditoria('${id}','${inst}')"><i class="fas ${fin ? 'fa-folder-open' : 'fa-user-plus'}"></i> ${fin ? 'Abrir' : 'Colaborar'}</button></div></div>`;
+  }).join(''));
+}
 
 // ══════════════════════════════════════════════════════════════
 // MÓDULO: PACIENTE INCÓGNITO
@@ -19159,11 +19228,6 @@ document.addEventListener('click', e => {
 })();
 
 </script>
-<div class="hab-ov" id="svc-overlay" aria-hidden="true" role="dialog" aria-label="Lista de auditoría de servicio">
-  <div class="hab-ov-load"><img src="https://i.imgur.com/L8Fpofk.png" alt=""><div class="hab-ov-bar"></div><span>Abriendo la lista de auditoría…</span>
-    <div class="hab-ov-slow">La lista está tardando en responder.<br><span style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button class="btn-ghost" onclick="svcClose()">Volver</button><button class="btn-nueva" onclick="svcOpenTab()">Abrir en pestaña nueva</button></span></div></div>
-  <iframe id="svc-frame" title="Lista de auditoría de servicio" allow="camera; microphone; clipboard-write"></iframe>
-</div>
 <div class="hab-ov" id="hab-overlay" aria-hidden="true" role="dialog" aria-label="Lista de habilitación 3100">
   <div class="hab-ov-load"><img src="https://i.imgur.com/L8Fpofk.png" alt=""><div class="hab-ov-bar"></div><span>Abriendo la lista de habilitación…</span>
     <div class="hab-ov-slow">La lista está tardando en responder.<br><span style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button class="btn-ghost" onclick="habClose()">Volver</button><button class="btn-nueva" onclick="habOpenTab()">Abrir en pestaña nueva</button></span></div></div>
@@ -26088,6 +26152,16 @@ return{init,S,K,_:{leeLibro,mismo,perfilDe,busca,res,DO}};
 })();
 
 </script>
+<style id="aud-css">.aud-gente{display:flex;align-items:center;gap:12px;flex:none}.aud-gente:empty{display:none}
+.aud-pila{display:flex;padding:0 2px}
+.aud-av{position:relative;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11.5px;font-weight:700;flex:none;overflow:hidden;box-shadow:0 0 0 2px #fff;opacity:.62}
+.aud-av+.aud-av{margin-left:-8px}.aud-av.on{opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 4px #14915B;z-index:1}.aud-av.on+.aud-av{margin-left:-3px}
+.aud-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.aud-av.mas{background:#E8EDF5;color:#38455F;opacity:1}
+.aud-ahora{font-size:12.5px;font-weight:600;color:#107A4C;white-space:nowrap}
+.aud-cn{margin-left:5px;font-variant-numeric:tabular-nums;opacity:.75}
+html.qs-dark .aud-av{box-shadow:0 0 0 2px #1b202a}html.qs-dark .aud-av.on{box-shadow:0 0 0 2px #1b202a,0 0 0 4px #35B57C}html.qs-dark .aud-ahora{color:#5CCB97}html.qs-dark .aud-av.mas{background:#2A3140;color:#C9D2E3}
+@media(max-width:760px){.audit-item .aud-gente{order:4;width:100%}.section-header .filters{overflow-x:auto}}
+</style>
 <style id="qcf-css">/* ═══ Configuración v2 (QCF) ═══ */
 .qcf-scope{--c-card:#fff;--c-ink:#0E1A33;--c-ink2:#38455F;--c-mut:#68758E;--c-line:#E4E9F2;--c-line2:#EDF0F6;--c-wash:#F7F9FC;--c-brand:#1F47B8;--c-bfill:#1F47B8;--c-bfill2:#193A98;--c-soft:#EBF0FD;--c-bline:#CFDBFA;--c-ok:#15803D;--c-okbg:#E8F6EC;--c-warn:#A15C07;--c-warnbg:#FFF4E0;--c-warnln:#F3DDB0;--c-bad:#B91C1C;--c-badbg:#FDECEC;--c-sh:0 1px 2px rgba(14,26,51,.04),0 14px 34px -24px rgba(14,26,51,.22);font-family:'Geist',system-ui,sans-serif;color:var(--c-ink)}
 html.qs-dark .qcf-scope{--c-card:#151a24;--c-ink:#E8EDF8;--c-ink2:#B5C0D6;--c-mut:#8895AE;--c-line:#232C3D;--c-line2:#1C2433;--c-wash:#101622;--c-brand:#8EA8FF;--c-bfill:#3563E9;--c-bfill2:#2B52C8;--c-soft:#18233F;--c-bline:#2A3C68;--c-ok:#6FD196;--c-okbg:#12281C;--c-warn:#F0C27A;--c-warnbg:#2A2113;--c-warnln:#4A3A1C;--c-bad:#FF9A9A;--c-badbg:#2C1719;--c-sh:0 1px 2px rgba(0,0,0,.3)}
