@@ -226,6 +226,7 @@ dialog{border:0;color:var(--t);margin:auto}dialog::backdrop{background:rgb(21 40
 .tramos .ya::after{transform:none}.tramos .va::after{animation:llena .55s cubic-bezier(.4,0,.12,1) .08s backwards}.tramos .sale::after{animation:vacia .4s cubic-bezier(.4,0,.12,1)}@keyframes llena{from{transform:scaleX(0)}}@keyframes vacia{from{transform:none}}
 .hoja-n{display:none}.barra .tramos{position:absolute;left:0;right:0;bottom:-1px;gap:3px}.barra .tramos i{height:3px;border-radius:0}
 @media(min-width:960px){.hoja-n{display:flex;align-items:center;gap:16px;margin-bottom:20px;font-size:14.5px;color:var(--m);font-variant-numeric:tabular-nums}.hoja-n b{color:var(--n);font-weight:700}.hoja-n .tramos{width:min(46%,calc(var(--k,4)*46px))}}
+@media(min-width:620px){.campos:has(#w-tipoDocTrabajador){display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-content:start}.campos:has(#w-tipoDocTrabajador)>*{grid-column:1/-1}.campos>#w-tipoDocTrabajador{grid-column:1}.campos>#w-documento{grid-column:2}}
 </style>
 </head>
 <body class="ini">
@@ -253,22 +254,56 @@ const servicios = [
   ];
 const L=t=>t.split("|"), NS="No sabe / No está seguro", SINO=["Sí","No",NS];
 const F=(k,l,t,x={})=>({k,l,t,req:true,...x}), S=(k,l,o,x)=>F(k,l,"sel",{o:L(o),...x}), M=(k,l,o,x)=>F(k,l,"multi",{o:L(o),...x});
-const nombre=F("nombre","Nombre del reportante","text"), sede=F("sede","Sede","sede"), auto=F("fechaReporte","Fecha y hora de reporte","auto",{req:false});
+const sede=F("sede","Sede","sede"), auto=F("fechaReporte","Fecha y hora de reporte","auto",{req:false});
 const ev=(l="Evidencias")=>F("evidencias",l,"files",{req:false}), desc=(h,l="Descripción de lo ocurrido")=>F("descripcion",l,"area",{help:h});
 const anon=[F("anonimo","Deseo realizar un reporte anónimo.","check",{req:false,help:"El formulario no pide datos de identificación. No se puede garantizar anonimato absoluto: la infraestructura podría registrar datos técnicos."}),
  F("nombre","Nombre completo","text",{si:v=>!v.anonimo}),F("cargo","Cargo o área","text",{req:false,si:v=>!v.anonimo}),F("contacto","Medio de contacto","text",{req:false,si:v=>!v.anonimo})];
 const sedeX=F("sede","Sede","sede",{extra:["No identificada","No aplica"]});
-const persona=v=>/accidente|enfermedad/.test(v.clasificacion||"")||v.afectacion;
 const PD="Protección de Datos Personales",SI="Seguridad de la Información",AMBOS=PD+" y "+SI,NOSE="No sé cómo clasificarlo";
 const T_PD=L("Acceso no autorizado a datos personales|Divulgación no autorizada de datos personales|Envío de información a destinatario incorrecto|Tratamiento de datos sin autorización cuando sea requerida|Uso de datos para finalidades no autorizadas|Pérdida o extravío de documentos|Hurto o pérdida de dispositivos con datos personales|Publicación no autorizada de imágenes o videos|Uso de canales de comunicación no autorizados|Alteración no autorizada de datos personales|Eliminación o destrucción indebida de datos|Incumplimiento de los derechos del titular|Tratamiento inadecuado de datos sensibles|Tratamiento inadecuado de datos personales de menores de edad|Transferencia o transmisión no autorizada de datos personales|Conservación o disposición inadecuada de datos personales|Otro").slice(0,-1),T_SI=L("Acceso no autorizado a sistemas de información|Compromiso o uso indebido de credenciales|Software malicioso (malware)|Secuestro de información (ransomware)|Phishing o ingeniería social|Suplantación de identidad digital|Pérdida o hurto de activos de información|Fuga o filtración de información|Alteración no autorizada de información|Eliminación o pérdida de información|Indisponibilidad de sistemas o servicios|Falla de infraestructura tecnológica|Falla en copias de seguridad|Uso de software o dispositivos no autorizados|Vulnerabilidad de seguridad identificada|Otro").slice(0,-1);
-const ns=v=>v.clasificacion===NOSE, verPD=v=>[PD,AMBOS,NOSE].includes(v.clasificacion)||v.hayDatos, verSI=v=>[SI,AMBOS,NOSE].includes(v.clasificacion)||v.hayActivo;
-const grupos=v=>{const g=[];if(v.clasificacion!==SI)g.push([ns(v)?PD:"",T_PD]);if(v.clasificacion!==PD)g.push([ns(v)?SI:"",T_SI]);g.push(["",["Otro"]]);return g;};
 const ATR={"Confidencialidad":"Acceso, consulta o divulgación no autorizada de información.","Integridad":"Modificación, alteración o afectación de la exactitud y completitud de la información.","Disponibilidad":"Imposibilidad o dificultad para acceder a la información o a los sistemas cuando se requieren.",[NS]:"El reportante no logra identificar el atributo de seguridad afectado."};
 const DOC_REP=L("Cédula de ciudadanía|Cédula de extranjería|Pasaporte|Permiso por Protección Temporal|Otro documento"),DOC_PAC=L("Cédula de ciudadanía|Tarjeta de identidad|Registro civil|Cédula de extranjería|Pasaporte|Permiso por Protección Temporal|Certificado de nacido vivo|Otro documento");
 /* Seguridad del Paciente: diez categorías; la clasificación definitiva la hace el equipo */
 const SP_CAT={"Caídas y lesiones":"Caídas, golpes, traumas o quemaduras.","Medicamentos y dispositivos médicos":"Medicamentos, insumos o dispositivos médicos.","Cirugía y anestesia":"Procedimientos quirúrgicos, anestesia o sedación.","Identificación y comunicación":"Identificación del paciente o comunicación asistencial.","Atención y diagnóstico":"Procesos asistenciales, diagnósticos, exámenes o remisiones.","Infecciones":"Infecciones asociadas a la atención en salud.","Equipos e infraestructura":"Equipos biomédicos, instalaciones o gases medicinales.","Documentación clínica":"Historia clínica o consentimiento informado.","Otra situación":"Situaciones no contempladas anteriormente.","No estoy seguro":"No sé cómo clasificar la situación."};
 /* los reportes hechos con la lista anterior se suman a la categoría que les corresponde */
 const SP_ANTES=t=>{if(SP_CAT[t])return t;const x=[[/^(Caída|Trauma|Quemadura)/,0],[/medicamentos|dispositivos/,1],[/quirúrgicos|anestesia/,2],[/^Identificación|comunicación/,3],[/proceso asistencial|diagnóstic|referencia/,4],[/^Infección/,5],[/biomédicos|infraestructura|gases/,6],[/historia|consentimiento/,7],[/^Otr/,8]].find(r=>r[0].test(t));return x?Object.keys(SP_CAT)[x[1]]:t;};
+/* demás reportes: pocas categorías para quien reporta. «de» trae las situaciones de la lista anterior: sirven para sumar lo ya reportado y para que el equipo precise el caso */
+const OTRA="Otra situación",DUDA="No estoy seguro",FIN_={[OTRA]:{d:"Situaciones no contempladas anteriormente.",de:[]},[DUDA]:{d:"No sé cómo clasificar la situación.",de:[]}};
+const CATS={
+SST:{"Caídas y golpes":{d:"Tropiezos, caídas, choques u objetos que caen.",de:L("Caída al mismo nivel|Caída a diferente nivel|Golpe o choque contra objetos|Caída de objetos")},
+ "Cortes y atrapamientos":{d:"Heridas con objetos o partes del cuerpo atrapadas.",de:L("Corte o laceración|Atrapamiento")},
+ "Pinchazos y fluidos biológicos":{d:"Agujas, bisturís, sangre u otros fluidos.",de:L("Accidente cortopunzante|Exposición a fluidos biológicos")},
+ "Químicos, quemaduras y electricidad":{d:"Sustancias, calor o contacto eléctrico.",de:L("Exposición a sustancias químicas|Quemadura|Contacto eléctrico")},
+ "Esfuerzos y posturas":{d:"Cargas, movimientos repetidos o malas posturas.",de:L("Sobreesfuerzo físico|Movimientos repetitivos|Posturas prolongadas o inadecuadas")},
+ "Agresiones y estrés laboral":{d:"Maltrato, amenazas, sobrecarga o acoso.",de:L("Agresión física o verbal|Exposición a factores psicosociales")},
+ "Accidentes de tránsito":{d:"En un vehículo o en la vía, por trabajo.",de:L("Accidente de tránsito")},
+ "Instalaciones, equipos y protección":{d:"Espacios o equipos en mal estado, o falta de elementos de protección.",de:L("Condición locativa insegura|Falla de maquinaria, equipos o herramientas|Uso inadecuado o ausencia de elementos de protección personal (EPP)")},...FIN_},
+PDPSI:{"Información enviada o divulgada":{d:"Datos enviados a quien no era, publicados o contados.",de:L("Envío de información a destinatario incorrecto|Divulgación no autorizada de datos personales|Publicación no autorizada de imágenes o videos|Uso de canales de comunicación no autorizados|Transferencia o transmisión no autorizada de datos personales|Fuga o filtración de información")},
+ "Accesos y contraseñas":{d:"Alguien entró sin permiso o usó la clave de otra persona.",de:L("Acceso no autorizado a datos personales|Acceso no autorizado a sistemas de información|Compromiso o uso indebido de credenciales")},
+ "Correos o mensajes engañosos":{d:"Enlaces falsos, estafas o alguien que se hace pasar por otro.",de:L("Phishing o ingeniería social|Suplantación de identidad digital")},
+ "Virus y programas no autorizados":{d:"Equipos infectados, archivos secuestrados o programas sin permiso.",de:L("Software malicioso (malware)|Secuestro de información (ransomware)|Uso de software o dispositivos no autorizados")},
+ "Pérdida o robo de documentos y equipos":{d:"Carpetas, celulares, computadores o memorias.",de:L("Pérdida o extravío de documentos|Hurto o pérdida de dispositivos con datos personales|Pérdida o hurto de activos de información")},
+ "Información cambiada o borrada":{d:"Datos modificados, dañados o eliminados.",de:L("Alteración no autorizada de datos personales|Eliminación o destrucción indebida de datos|Alteración no autorizada de información|Eliminación o pérdida de información")},
+ "Fallas de sistemas":{d:"Sistemas caídos, copias que fallan o debilidades de seguridad.",de:L("Indisponibilidad de sistemas o servicios|Falla de infraestructura tecnológica|Falla en copias de seguridad|Vulnerabilidad de seguridad identificada")},
+ "Uso indebido de datos personales":{d:"Datos usados sin autorización o para otro fin.",de:L("Tratamiento de datos sin autorización cuando sea requerida|Uso de datos para finalidades no autorizadas|Incumplimiento de los derechos del titular|Tratamiento inadecuado de datos sensibles|Tratamiento inadecuado de datos personales de menores de edad|Conservación o disposición inadecuada de datos personales")},...FIN_},
+SARLAFT:{"Efectivo y pagos inusuales":{d:"Mucho efectivo, pagos divididos o hechos por terceros.",de:L("Operaciones en efectivo inusuales|Fraccionamiento de operaciones|Pagos realizados por terceros sin justificación aparente")},
+ "Origen o motivo del dinero":{d:"No se entiende de dónde viene o para qué es.",de:L("Inconsistencias en el origen de los recursos|Operaciones sin justificación económica aparente|Movimientos financieros atípicos")},
+ "Documentos que no coinciden":{d:"Datos incompletos, dudosos o que no quieren entregar.",de:L("Inconsistencias en documentación|Posible falsedad o adulteración documental|Negativa injustificada a suministrar información")},
+ "Personas o empresas de riesgo":{d:"Aparecen en listas de control o no se sabe quién está detrás.",de:L("Posible coincidencia en listas restrictivas o vinculantes|Inconsistencias en la identificación del beneficiario final|Contratación con contrapartes de riesgo")},
+ "Controles que no se hicieron":{d:"Se omitió una verificación o un paso obligatorio.",de:L("Incumplimiento de la debida diligencia|Omisión de controles SARLAFT")},...FIN_},
+SICOF:{"Sobornos, regalos y favores":{d:"Dinero, regalos o ventajas a cambio de algo.",de:L("Soborno o cohecho|Favorecimiento indebido de terceros|Recepción indebida de regalos o beneficios")},
+ "Conflicto de interés":{d:"Un interés personal o familiar influye en una decisión.",de:L("Conflicto de interés no declarado")},
+ "Dinero o recursos de la institución":{d:"Alguien los toma o los usa para sí.",de:L("Apropiación indebida de recursos|Uso indebido de recursos institucionales")},
+ "Facturación, cobros y contabilidad":{d:"Cobros de más, servicios no prestados o cuentas alteradas.",de:L("Fraude en facturación de servicios de salud|Cobros indebidos|Fraude financiero o contable")},
+ "Contratación y compras":{d:"Contratos o compras fuera de las reglas.",de:L("Irregularidades en contratación|Irregularidades en compras y adquisiciones")},
+ "Documentos o información":{d:"Falsificados, alterados u ocultos.",de:L("Falsificación o adulteración documental|Manipulación de información institucional|Ocultamiento de información")},
+ "Abuso de autoridad u obstrucción":{d:"Presiones, órdenes indebidas o trabas a un control.",de:L("Abuso de autoridad|Obstrucción de actividades de control o auditoría")},...FIN_}};
+/* de la situación anterior a su categoría */
+const aCat=(m,t)=>{const c=CATS[m];if(m==="SP")return SP_ANTES(t);if(!c||c[t])return t;if(/^Otro(:|$)/.test(t))return OTRA;return Object.keys(c).find(k=>c[k].de.includes(t))||t;};
+const tipoCat=m=>F("tipo","¿Con qué está relacionada la situación?","sel",{o:Object.keys(CATS[m]),info:Object.fromEntries(Object.entries(CATS[m]).map(([k,x])=>[k,x.d]))}),sit=F("situacion","Situación específica","text",{req:false});
+/* quién reporta: igual en todos los reportes */
+const QUIEN=()=>[F("anonimo","Reporte anónimo","check",{req:false}),F("nombre","Nombre completo del reportante","text",{req:false}),F("tipoDocumento","Tipo de identificación del reportante","sel",{o:DOC_REP,req:false}),F("numDocumento","Número de identificación del reportante","text",{req:false})];
+const CARGO=[F("cargo","Cargo o área del reportante","text",{req:false}),F("contacto","Medio de contacto","text",{req:false})],AREAS=L("Gerencia|Contratación|Compras y adquisiciones|Facturación|Cartera|Contabilidad|Tesorería|Talento Humano|Atención Asistencial|Admisiones|Servicio Farmacéutico|Tecnología de la Información|Calidad|Otro|No identificado");
 const PEL={"Biológico":"Virus, bacterias, hongos, parásitos, picaduras, mordeduras, fluidos o excrementos.","Físico":"Ruido, iluminación, vibración, temperaturas extremas, radiaciones ionizantes y radiaciones no ionizantes.","Psicosocial":"Gestión organizacional, características de la organización del trabajo, características del grupo social de trabajo, condiciones de la tarea, interfase persona-tarea y jornada de trabajo.","Biomecánico":"Postura prolongada, mantenida o forzada; esfuerzo, movimiento repetitivo y manipulación manual de cargas.","Condiciones de seguridad":"Mecánico, eléctrico, locativo, tecnológico, accidentes de tránsito, públicos, trabajo en alturas y trabajo en espacios confinados.","Fenómenos naturales":"Movimiento sísmico, vendaval, inundación, derrumbe, lluvias y granizadas.","Químico":"Gases, vapores, polvos, ácidos y solventes de limpieza.",[NS]:"El reportante no logra identificar el tipo de peligro asociado a la situación."};
 const trab=v=>v.involucrado==="Sí, identificada";
 const MOD=[
@@ -280,49 +315,43 @@ const MOD=[
  F("descripcion","Descripción de lo sucedido","area",{help:"Cuéntanos qué ocurrió, cómo se identificó la situación, si tuvo alguna consecuencia para el paciente y qué acciones se tomaron, si las conoces."}),ev("Fotografías o evidencias"),
  S("pacienteEstado","¿Conoce los datos del paciente?","Identificado|No identificado|No aplica"),
  F("tipoDocPaciente","Tipo de identificación del paciente","sel",{o:DOC_PAC,req:false}),F("paciente","Número de identificación del paciente","text",{req:false}),F("pacienteNombre","Nombre completo del paciente","text",{req:false})]},
-{p:"PDPSI",c:"#7C3AED",t:"Protección de Datos Personales y Seguridad de la Información",d:"Reporte de incidentes e incumplimientos relacionados con el tratamiento y protección de datos personales, así como situaciones que comprometan la seguridad de la información institucional.",i:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9a2 2 0 0 1 4 0v2"/>',f:[nombre,sede,
- S("clasificacion","Clasificación preliminar del reporte",[PD,SI,NOSE].join("|")),
- S("tipo","¿Qué tipo de situación deseas reportar?","",{opc:ns,si:v=>v.clasificacion,dyn:v=>grupos(v),esp:"Especifica la situación *"}),
- M("adicionales","Tipificaciones adicionales","",{req:false,si:v=>v.clasificacion===AMBOS||ns(v),dyn:v=>grupos(v)}),
- F("hayDatos","Hay datos personales afectados","check",{req:false,si:v=>v.clasificacion===SI}),
- F("hayActivo","Hay un activo de información involucrado","check",{req:false,si:v=>v.clasificacion===PD}),
- M("tipoDato","Tipo de dato personal comprometido","Datos públicos|Datos semiprivados|Datos privados|Datos sensibles|"+NS,{x:NS,si:verPD,opc:ns}),
- S("menores","¿La situación involucra datos personales de niños, niñas o adolescentes?",SINO.join("|"),{si:verPD,opc:ns}),
- M("titulares","¿De quién son los datos personales afectados?","Paciente o usuario|Familiar o acompañante|Empleado o colaborador|Excolaborador|Proveedor|Contratista|Otro tercero|No identificado",{x:"No identificado",si:verPD,opc:ns}),
- F("numero","Número aproximado de personas afectadas","num",{si:verPD,opc:ns,unk:"No se conoce"}),
- S("sistema","Sistema o activo afectado","Historia clínica electrónica|Correo institucional|Red / Wi-Fi|Equipos de cómputo|Servidores|Aplicativo web|Copias de seguridad|Dispositivos móviles|Medios de almacenamiento extraíble|Bases de datos|Documentos físicos|Otro|No identificado|No aplica",{si:verSI,opc:ns}),
- M("atributos","¿Qué atributo de seguridad considera afectado?",Object.keys(ATR).join("|"),{x:NS,si:verSI,opc:ns,info:ATR}),
+{p:"PDPSI",c:"#7C3AED",t:"Protección de Datos Personales y Seguridad de la Información",d:"Reporte de incidentes e incumplimientos relacionados con el tratamiento y protección de datos personales, así como situaciones que comprometan la seguridad de la información institucional.",i:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9a2 2 0 0 1 4 0v2"/>',f:[...QUIEN(),sede,
+ S("clasificacion","Clasificación del reporte",[PD,SI,AMBOS].join("|")),tipoCat("PDPSI"),sit,
+ S("hayDatos","¿Hay datos personales afectados?","Sí|No|No lo sé"),S("hayActivo","¿Hay un sistema, equipo o documento afectado?","Sí|No|No lo sé"),
+ M("tipoDato","Tipo de dato personal comprometido","Datos públicos|Datos semiprivados|Datos privados|Datos sensibles|"+NS,{x:NS}),
+ S("menores","¿La situación involucra datos personales de niños, niñas o adolescentes?",SINO.join("|")),
+ M("titulares","¿De quién son los datos personales afectados?","Paciente o usuario|Familiar o acompañante|Empleado o colaborador|Excolaborador|Proveedor|Contratista|Otro tercero|No identificado",{x:"No identificado"}),
+ F("numero","Número aproximado de personas afectadas","num",{unk:"No se conoce"}),
+ S("sistema","Sistema o activo afectado","Historia clínica electrónica|Correo institucional|Red / Wi-Fi|Equipos de cómputo|Servidores|Aplicativo web|Copias de seguridad|Dispositivos móviles|Medios de almacenamiento extraíble|Bases de datos|Documentos físicos|Otro|No identificado|No aplica",{}),
+ M("atributos","¿Qué atributo de seguridad considera afectado?",Object.keys(ATR).join("|"),{x:NS,info:ATR}),
  F("fecha","Fecha y hora de ocurrencia","dt",{unk:"No se conoce"}),F("deteccion","Fecha y hora de identificación o detección","dt"),auto,
  S("estado","Estado actual del incidente","Activo / En curso|Controlado|No estoy seguro"),
  desc("Describa de forma clara y objetiva lo sucedido, indicando qué ocurrió, dónde, cuándo y cómo se identificó la situación, los datos personales, sistemas o activos de información comprometidos y las medidas adoptadas hasta el momento, cuando aplique. Enfóquese en los hechos observados, sin realizar suposiciones ni señalar responsables. Evite incluir información personal que no sea necesaria para la gestión del reporte."),ev()]},
-{p:"SST",c:"#D97706",t:"Seguridad y Salud en el Trabajo",d:"Reporte de accidentes, incidentes laborales, actos y condiciones inseguras.",r:"Responsable del SG-SST",i:'<path d="M4 20h16"/><path d="M6 20V10l6-5 6 5v10"/><path d="M10 20v-6h4v6"/>',f:[nombre,
+{p:"SST",c:"#D97706",t:"Seguridad y Salud en el Trabajo",d:"Reporte de accidentes, incidentes laborales, actos y condiciones inseguras.",r:"Responsable del SG-SST",i:'<path d="M4 20h16"/><path d="M6 20V10l6-5 6 5v10"/><path d="M10 20v-6h4v6"/>',f:[...QUIEN(),
  S("involucrado","¿Hay un trabajador involucrado o afectado?","Sí, identificada|No identificado|No aplica"),
  F("trabajador","Nombre completo del trabajador involucrado o afectado","text",{si:trab}),
- F("documento","Número de identificación del trabajador involucrado o afectado","text",{si:trab}),sede,F("servicio","Área o servicio donde ocurrió","sel",{o:servicios}),
+ F("tipoDocTrabajador","Tipo de identificación del trabajador","sel",{o:DOC_REP,req:false}),F("documento","Número de identificación del trabajador involucrado o afectado","text",{si:trab}),sede,F("servicio","Área o servicio donde ocurrió","sel",{o:servicios.concat("Pasillos","Otro","No lo sé")}),
  S("clasificacion","Clasificación preliminar del reporte","Presunto accidente de trabajo|Incidente de trabajo (casi accidente)|Sospecha de enfermedad laboral|Condición insegura|Acto inseguro|Otro",{help:"Es preliminar y deberá ser validada por el responsable del SG-SST."}),
- S("tipo","¿Qué tipo de situación deseas reportar?","Caída al mismo nivel|Caída a diferente nivel|Golpe o choque contra objetos|Caída de objetos|Atrapamiento|Corte o laceración|Accidente cortopunzante|Exposición a fluidos biológicos|Exposición a sustancias químicas|Sobreesfuerzo físico|Movimientos repetitivos|Posturas prolongadas o inadecuadas|Contacto eléctrico|Quemadura|Agresión física o verbal|Accidente de tránsito|Exposición a factores psicosociales|Condición locativa insegura|Falla de maquinaria, equipos o herramientas|Uso inadecuado o ausencia de elementos de protección personal (EPP)|Otro"),
+ tipoCat("SST"),sit,
  F("peligro","Tipo de peligro asociado","cards",{info:PEL}),
- F("afectacion","Hubo una afectación física o de salud","check",{req:false,si:v=>v.clasificacion&&!/accidente|enfermedad/.test(v.clasificacion)}),
- S("parte","Parte del cuerpo afectada","Cabeza|Rostro|Ojos|Cuello|Hombros|Brazos|Codos|Muñecas|Manos y dedos|Tórax|Abdomen|Espalda|Cadera|Piernas|Rodillas|Tobillos|Pies|Múltiples partes del cuerpo|No aplica|Otro",{si:persona}),
- F("fecha","Fecha y hora del evento","dt",{unk:"Fecha desconocida"}),auto,S("atencion","¿Requirió atención médica?","Sí|No|No aplica",{si:persona}),desc("Describa de forma clara y objetiva lo sucedido, indicando qué ocurrió, dónde, cuándo y cómo se identificó la situación, así como las condiciones presentes al momento del evento y las medidas adoptadas, cuando aplique. Enfóquese en los hechos observados, sin hacer suposiciones ni señalar responsables."),ev()]},
+ F("afectacion","¿Hubo lesión o afectación de salud?","check",{req:false}),
+ S("parte","Parte del cuerpo afectada","Cabeza|Rostro|Ojos|Cuello|Hombros|Brazos|Codos|Muñecas|Manos y dedos|Tórax|Abdomen|Espalda|Cadera|Piernas|Rodillas|Tobillos|Pies|Múltiples partes del cuerpo|No aplica|Otro"),
+ F("fecha","Fecha y hora del evento","dt",{unk:"Fecha desconocida"}),auto,S("atencion","¿Requirió atención médica?","Sí|No|No aplica"),desc("Describa de forma clara y objetiva lo sucedido, indicando qué ocurrió, dónde, cuándo y cómo se identificó la situación, así como las condiciones presentes al momento del evento y las medidas adoptadas, cuando aplique. Enfóquese en los hechos observados, sin hacer suposiciones ni señalar responsables."),ev()]},
 {p:"SARLAFT",c:"#0F766E",t:"SARLAFT – LA/FT/FPADM",d:"Reporte de señales de alerta y posibles operaciones inusuales relacionadas con el lavado de activos, financiación del terrorismo y financiación de la proliferación de armas de destrucción masiva.",r:"Oficial de Cumplimiento o responsable autorizado",i:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="M12 8v5M12 16h.01"/>',
  sub:"Sistema de Administración del Riesgo de Lavado de Activos, Financiación del Terrorismo y Financiación de la Proliferación de Armas de Destrucción Masiva.",
- aviso:"🔒 La información suministrada será tratada de manera reservada y gestionada exclusivamente por el personal autorizado. El presente formulario constituye un canal interno de reporte y no corresponde a un Reporte de Operación Sospechosa (ROS) ante la UIAF. La clasificación definitiva y la necesidad de realizar reportes externos corresponden al Oficial de Cumplimiento o responsable autorizado.",f:[...anon,sedeX,
- S("clasificacion","Clasificación preliminar del reporte","Señal de alerta|Posible operación inusual|Posible operación sospechosa|Incumplimiento de controles SARLAFT|No sé cómo clasificarlo|Otro"),
- S("tipo","¿Qué tipo de situación deseas reportar?","Operaciones en efectivo inusuales|Fraccionamiento de operaciones|Pagos realizados por terceros sin justificación aparente|Inconsistencias en documentación|Posible falsedad o adulteración documental|Negativa injustificada a suministrar información|Inconsistencias en el origen de los recursos|Operaciones sin justificación económica aparente|Posible coincidencia en listas restrictivas o vinculantes|Inconsistencias en la identificación del beneficiario final|Movimientos financieros atípicos|Contratación con contrapartes de riesgo|Incumplimiento de la debida diligencia|Omisión de controles SARLAFT|Otro"),
+ aviso:"🔒 La información suministrada será tratada de manera reservada y gestionada exclusivamente por el personal autorizado. El presente formulario constituye un canal interno de reporte y no corresponde a un Reporte de Operación Sospechosa (ROS) ante la UIAF. La clasificación definitiva y la necesidad de realizar reportes externos corresponden al Oficial de Cumplimiento o responsable autorizado.",f:[...QUIEN(),...CARGO,sedeX,
+ S("clasificacion","Clasificación del reporte","Señal de alerta|Posible operación inusual|Posible operación sospechosa|Incumplimiento de controles SARLAFT|Otro"),tipoCat("SARLAFT"),sit,
  S("contraparte","Contraparte relacionada","Paciente o usuario|Proveedor|Contratista|Colaborador|Cliente institucional|Accionista o asociado|Aliado estratégico|Otro|No identificado"),
- F("area","Área o proceso relacionado","text"),F("fecha","Fecha de identificación de la situación","date",{unk:"Fecha desconocida"}),auto,F("valor","Valor aproximado de la operación (COP)","num",{req:false}),
+ S("area","Área o proceso relacionado",AREAS.join("|")),F("fecha","Fecha de identificación de la situación","date",{unk:"Fecha desconocida"}),auto,F("valor","Valor aproximado de la operación (COP)","num",{req:false}),
  desc("Describa de manera clara y objetiva la situación identificada, indicando los hechos observados, las personas o contrapartes relacionadas, las fechas y demás información relevante, cuando se conozca. Evite emitir juicios, realizar acusaciones o afirmar la existencia de actividades ilícitas sin el análisis correspondiente.","Descripción de los hechos"),ev("Documentos, fotografías o evidencias")]},
 {p:"SICOF",c:"#9F1239",t:"SICOF – Corrupción, Opacidad y Fraude",d:"Reporte de posibles situaciones de corrupción, opacidad y fraude.",r:"Responsable designado del SICOF",i:'<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7h6ZM19 7l-3 7h6Z"/>',
- sub:"Subsistema de Administración del Riesgo de Corrupción, Opacidad y Fraude.",aviso:"🔒 La información suministrada será tratada de manera reservada y su consulta estará restringida al personal autorizado para la gestión y análisis del reporte.",f:[...anon,sedeX,
- S("clasificacion","Clasificación preliminar del reporte","Posible acto de corrupción|Posible acto de fraude|Posible acto de opacidad|Conflicto de interés|Incumplimiento de controles institucionales|No sé cómo clasificarlo|Otro"),
- S("tipo","¿Qué tipo de situación deseas reportar?","Soborno o cohecho|Conflicto de interés no declarado|Favorecimiento indebido de terceros|Apropiación indebida de recursos|Fraude financiero o contable|Fraude en facturación de servicios de salud|Falsificación o adulteración documental|Manipulación de información institucional|Ocultamiento de información|Irregularidades en contratación|Irregularidades en compras y adquisiciones|Cobros indebidos|Abuso de autoridad|Uso indebido de recursos institucionales|Recepción indebida de regalos o beneficios|Obstrucción de actividades de control o auditoría|Otro"),
- S("area","Área o proceso relacionado","Gerencia|Contratación|Compras y adquisiciones|Facturación|Cartera|Contabilidad|Tesorería|Talento Humano|Atención Asistencial|Admisiones|Servicio Farmacéutico|Tecnología de la Información|Calidad|Otro|No identificado"),
+ sub:"Subsistema de Administración del Riesgo de Corrupción, Opacidad y Fraude.",aviso:"🔒 La información suministrada será tratada de manera reservada y su consulta estará restringida al personal autorizado para la gestión y análisis del reporte.",f:[...QUIEN(),...CARGO,sedeX,
+ S("clasificacion","Clasificación del reporte","Posible acto de corrupción|Posible acto de fraude|Posible acto de opacidad|Conflicto de interés|Incumplimiento de controles institucionales|Otro"),tipoCat("SICOF"),sit,S("area","Área o proceso relacionado",AREAS.join("|")),
  F("fecha","Fecha de ocurrencia o identificación de la situación","date",{unk:"Fecha desconocida"}),auto,
  desc("Describa los hechos identificados de manera clara y objetiva, indicando qué ocurrió, dónde, cuándo y cómo tuvo conocimiento de la situación. Incluya únicamente la información relevante y evite realizar acusaciones o emitir juicios sin contar con los elementos correspondientes.","Descripción de los hechos"),ev("Documentos, fotografías o evidencias")]}];
 
 
-window.QREP_DEF={SP_ANTES,sedes:sedesPorInstitucion,servicios,MOD,L,T_PD,T_SI,PD,SI,AMBOS,NOSE,DB:'https://qualisig-auditorias-default-rtdb.firebaseio.com',INST:{foca:{n:'FOCA',d:'Fundación Oftalmológica del Caribe'},viu:{n:'VIU',d:'Clínica Oftalmológica Internacional'}}};
+window.QREP_DEF={SP_ANTES,CATS,aCat,ATR,OTRA,DUDA,sedes:sedesPorInstitucion,servicios,MOD,L,T_PD,T_SI,PD,SI,AMBOS,NOSE,DB:'https://qualisig-auditorias-default-rtdb.firebaseio.com',INST:{foca:{n:'FOCA',d:'Fundación Oftalmológica del Caribe'},viu:{n:'VIU',d:'Clínica Oftalmológica Internacional'}}};
 })();
 (function(){
 'use strict';
@@ -343,8 +372,6 @@ const COL={SP:'#39A3DC',PDPSI:'#7567D8',SST:'#EE9A2B',SARLAFT:'#25A08F',SICOF:'#
 const NOM={SP:['Seguridad','del paciente'],PDPSI:['Datos personales','y seguridad de la información'],SST:['Seguridad y salud','en el trabajo'],SARLAFT:['SARLAFT','Lavado de activos y financiación'],SICOF:['SICOF','Corrupción, opacidad y fraude']};
 const CORTA={SP:'Caídas, medicamentos, identificación, cirugía o cualquier falla en la atención.',SST:'Accidentes, casi accidentes, enfermedades laborales y condiciones o actos inseguros.',PDPSI:'Datos expuestos, correos equivocados, equipos perdidos o sistemas en riesgo.',SARLAFT:'Dinero, documentos o contrapartes que no cuadran.',SICOF:'Sobornos, fraudes, cobros indebidos o conflictos de interés.'};
 const RESERVA={SARLAFT:'Canal interno y reservado. No equivale a un reporte ante la UIAF.',SICOF:'Canal reservado. Solo lo consulta el personal autorizado.'};
-/* las seis primeras que se muestran; el resto queda en «Ver todas» */
-const PRIMERAS={SP:[0,3,2,6,10,17],SST:[0,6,3,17,19,12],SARLAFT:[0,3,2,6,10,13],SICOF:[0,1,3,11,9,13],PDPSI:[0,2,5,'s4','s1','s10']};
 const DESC={'Evento adverso':'La atención le causó un daño al paciente','Incidente (sin daño al paciente)':'Algo falló, pero no hubo daño','Indicio de atención insegura':'Una señal de alerta que conviene revisar','Complicación clínica':'Se debe a la enfermedad, no a la atención',[NOSE]:'El equipo encargado lo clasificará',
 'Presunto accidente de trabajo':'Un suceso repentino en el trabajo causó una lesión','Incidente de trabajo (casi accidente)':'Pudo causar una lesión, pero no la causó','Sospecha de enfermedad laboral':'Una molestia que puede venir del trabajo','Condición insegura':'Algo del lugar o del equipo es peligroso','Acto inseguro':'Una acción que pone a alguien en riesgo','Otro':'Ninguna de las anteriores',
 'Protección de Datos Personales':'Información de personas expuesta, perdida o mal usada','Seguridad de la Información':'Sistemas, equipos, claves o archivos en riesgo',
@@ -353,8 +380,12 @@ const DESC={'Evento adverso':'La atención le causó un daño al paciente','Inci
 const PELICO={'Biológico':'biohazard','Físico':'audio-lines','Psicosocial':'brain','Biomecánico':'biceps-flexed','Condiciones de seguridad':'triangle-alert','Fenómenos naturales':'cloud-lightning','Químico':'flask-conical',[NS]:'circle-help'};
 const PELCORTO={'Biológico':'Fluidos, virus, bacterias, picaduras','Físico':'Ruido, luz, temperatura, radiación','Psicosocial':'Carga, jornada, trato, organización','Biomecánico':'Posturas, esfuerzos, movimientos repetidos','Condiciones de seguridad':'Eléctrico, mecánico, pisos, alturas, tránsito','Fenómenos naturales':'Lluvia, sismo, inundación, vendaval','Químico':'Gases, vapores, ácidos, limpieza',[NS]:'Lo definirá el equipo de SST'};
 /* peligro sugerido según la situación (la persona siempre puede cambiarlo) */
-const SUGIERE=t=>/fluidos/.test(t)?'Biológico':/químicas/.test(t)?'Químico':/Sobreesfuerzo|repetitivos|Posturas/.test(t)?'Biomecánico':/psicosociales/.test(t)?'Psicosocial':/Caída|Golpe|Atrapamiento|Corte|cortopunzante|eléctrico|tránsito|locativa|maquinaria/.test(t)?'Condiciones de seguridad':null;
-const ICOS=[[/^Caídas y/,'caida'],[/^Medicamentos y/,'pill'],[/^Cirugía y/,'scissors'],[/^Identificación y/,'id-card'],[/^Atención y/,'stethoscope'],[/^Infecciones$/,'biohazard'],[/^Equipos e/,'heart-pulse'],[/^Documentación clínica/,'file-text'],[/^No estoy seguro/,'circle-help'],[/^Otr/,'ellipsis'],[/No sé/,'circle-help'],
+const SUGIERE=t=>({'Caídas y golpes':'Condiciones de seguridad','Cortes y atrapamientos':'Condiciones de seguridad','Pinchazos y fluidos biológicos':'Biológico','Esfuerzos y posturas':'Biomecánico','Agresiones y estrés laboral':'Psicosocial','Accidentes de tránsito':'Condiciones de seguridad','Instalaciones, equipos y protección':'Condiciones de seguridad'})[t]||null;
+const ICOS=[[/^Caídas y golpes/,'caida'],[/^Cortes y/,'scissors'],[/^Pinchazos/,'syringe'],[/^Químicos,/,'flask-conical'],[/^Esfuerzos/,'dumbbell'],[/^Agresiones/,'angry'],[/^Accidentes de t/,'car'],[/^Instalaciones,/,'hard-hat'],
+[/^Información enviada/,'mail-x'],[/^Accesos/,'key-round'],[/^Correos/,'fish'],[/^Virus/,'bug'],[/^Pérdida o robo/,'laptop'],[/^Información cambiada/,'pencil'],[/^Fallas/,'server-crash'],[/^Uso indebido de datos/,'fingerprint'],
+[/^Efectivo/,'banknote'],[/^Origen/,'coins'],[/^Documentos que/,'file-search'],[/^Personas o/,'user-search'],[/^Controles/,'shield-off'],
+[/^Sobornos/,'hand-coins'],[/^Conflicto/,'scale'],[/^Dinero o/,'wallet'],[/^Facturación,/,'receipt'],[/^Contratación y/,'file-signature'],[/^Documentos o/,'file-pen'],[/^Abuso de autoridad u/,'gavel'],
+[/^Caídas y/,'caida'],[/^Medicamentos y/,'pill'],[/^Cirugía y/,'scissors'],[/^Identificación y/,'id-card'],[/^Atención y/,'stethoscope'],[/^Infecciones$/,'biohazard'],[/^Equipos e/,'heart-pulse'],[/^Documentación clínica/,'file-text'],[/^No estoy seguro/,'circle-help'],[/^Otr/,'ellipsis'],[/No sé/,'circle-help'],
 [/Caída de paciente|mismo nivel/,'caida'],[/Trauma/,'bandage'],[/Identificación incorrecta/,'id-card'],[/medicamentos/,'pill'],[/dispositivos médicos|cortopunzante/,'syringe'],[/biomédicos/,'heart-pulse'],[/quirúrgicos|Corte/,'scissors'],[/anestesia/,'wind'],[/Infección/,'biohazard'],[/proceso asistencial/,'clipboard-list'],[/comunicación asistencial/,'messages-square'],[/el diagnóstico/,'stethoscope'],[/ayudas diag/,'scan-eye'],[/historia clínica/,'file-text'],[/consentimiento/,'file-pen-line'],[/referencia/,'ambulance'],[/gases/,'cylinder'],[/infraestructura y ambiente/,'building-2'],[/Quemadura/,'flame'],
 [/no autorizado a datos/,'lock-open'],[/Divulgación/,'megaphone'],[/destinatario/,'mail-x'],[/sin autorización/,'file-x'],[/finalidades/,'target'],[/extravío/,'file-search'],[/Hurto o pérdida de disp/,'smartphone'],[/Publicación/,'image'],[/canales/,'message-circle-warning'],[/Alteración/,'pencil'],[/Eliminación/,'trash-2'],[/derechos del titular/,'user-x'],[/sensibles/,'fingerprint'],[/menores/,'baby'],[/Transferencia/,'arrow-right-left'],[/Conservación/,'archive'],
 [/no autorizado a sistemas/,'monitor-x'],[/credenciales/,'key-round'],[/malware/,'bug'],[/ransomware/,'file-lock'],[/Phishing/,'fish'],[/Suplantación/,'venetian-mask'],[/hurto de activos/,'laptop'],[/Fuga/,'droplets'],[/Indisponibilidad/,'cloud-off'],[/tecnológica/,'server-crash'],[/copias/,'database-backup'],[/Uso de software/,'usb'],[/Vulnerabilidad/,'shield-alert'],
@@ -370,29 +401,35 @@ SST:{'Caída al mismo nivel':'me cai resbale tropece piso mojado compañero trab
 PDPSI:{'Envío de información a destinatario incorrecto':'correo equivocado whatsapp envie otra persona','Phishing o ingeniería social':'correo sospechoso enlace falso estafa','Pérdida o extravío de documentos':'perdio carpeta papeles documento','Hurto o pérdida de dispositivos con datos personales':'robaron celular computador usb','Compromiso o uso indebido de credenciales':'clave contraseña usuario prestada','Software malicioso (malware)':'virus','Indisponibilidad de sistemas o servicios':'sistema caido no funciona internet','Publicación no autorizada de imágenes o videos':'foto video redes instagram','Divulgación no autorizada de datos personales':'contaron divulgaron publicaron','Acceso no autorizado a datos personales':'vio miro historia ajena','Fuga o filtración de información':'filtro filtracion'},
 SARLAFT:{'Operaciones en efectivo inusuales':'efectivo mucho dinero billetes','Pagos realizados por terceros sin justificación aparente':'pago otra persona tercero','Inconsistencias en documentación':'documentos no coinciden','Posible falsedad o adulteración documental':'documento falso','Inconsistencias en el origen de los recursos':'origen plata dinero','Posible coincidencia en listas restrictivas o vinculantes':'lista clinton ofac'},
 SICOF:{'Soborno o cohecho':'soborno coima pidio plata','Conflicto de interés no declarado':'familiar contrato amigo','Cobros indebidos':'cobro cobraron demas','Fraude en facturación de servicios de salud':'factura facturo','Apropiación indebida de recursos':'robo tomo dinero caja','Recepción indebida de regalos o beneficios':'regalo','Uso indebido de recursos institucionales':'uso personal insumos','Falsificación o adulteración documental':'firma falsa'}};
-const si=(v,k)=>v[k]===true;
-const PERS=v=>/^Presunto accidente|enfermedad/.test(v.clasificacion||'')||si(v,'afectacion');
-const verPD=v=>[D.PD,NOSE].includes(v.clasificacion)||si(v,'hayDatos'), verSI=v=>[D.SI,NOSE].includes(v.clasificacion)||si(v,'hayActivo');
+Object.keys(D.CATS).forEach(m=>{const o={};Object.entries(D.CATS[m]).forEach(([c,x])=>{if(x.de.length)o[c]=x.de.map(t=>t+' '+(VOZ[m][t]||'')).join(' ')+' '+x.d;});VOZ[m]=o;});
 /* pantallas de cada reporte: q=pregunta, a=ayuda, c=campos */
-const RELATO=a=>({id:'relato',q:'Cuéntanos con tus palabras',a,c:['descripcion','evidencias']});
-const TU={id:'tu',q:'¿Cómo quieres reportar?',a:'Tú decides si dejas tu nombre.',c:['anonimo','nombre','cargo','contacto']};
+const QUIEN=['anonimo','nombre','tipoDocumento','numDocumento'],SECQ=['¿Quién reporta?','Todo es opcional. Si lo dejas vacío, el reporte queda anónimo.'],DONDE=['¿Dónde y cuándo pasó?'];
+const INICIO=(c,x=[])=>({id:'inicio',q:'Iniciemos tu reporte',c:[...QUIEN,...x,...c],sec:{anonimo:SECQ,sede:DONDE}}),QUE=a=>({id:'que',q:'Cuéntanos qué pasó',a,c:['tipo','descripcion','evidencias']});
 const GUION={
-SP:[{id:'inicio',q:'Iniciemos tu reporte',c:['anonimo','nombre','tipoDocumento','numDocumento','sede','servicio','fecha'],sec:{anonimo:['¿Quién reporta?','Todo es opcional. Si lo dejas vacío, el reporte queda anónimo.'],sede:['¿Dónde y cuándo pasó?']}},
- {id:'que',q:'Cuéntanos qué pasó',c:['tipo','descripcion','evidencias']},
+SP:[INICIO(['sede','servicio','fecha']),QUE(),
  {id:'pac',q:'Datos del paciente',c:['pacienteEstado','tipoDocPaciente','paciente','pacienteNombre']}],
-SST:[{id:'tipo',q:'¿Qué pasó?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El responsable de SST la confirma.',c:['clasificacion'],auto:1},{id:'pel',q:'¿Qué lo hizo peligroso?',a:'El tipo de peligro asociado a la situación.',c:['peligro'],auto:1},{id:'cuerpo',q:v=>/^Presunto accidente|enfermedad/.test(v.clasificacion||'')?'¿Cómo afectó a la persona?':'¿Alguien resultó afectado?',c:['afectacion','parte','atencion']},{id:'lugar',q:'¿Dónde y cuándo fue?',c:['sede','servicio','fecha']},RELATO('Qué pasó, en qué condiciones y qué se hizo. Sin buscar culpables.'),{id:'gente',q:'¿Quiénes participaron?',c:['involucrado','trabajador','documento','nombre']}],
-PDPSI:[{id:'tipo',q:'¿Qué pasó?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Qué se vio comprometido?',c:['clasificacion','adicionales']},{id:'datos',q:'¿Qué datos personales se afectaron?',a:'Si no estás seguro de algo, puedes decirlo.',c:['hayDatos','tipoDato','titulares','menores','numero']},{id:'sis',q:'¿Qué sistema o activo se afectó?',c:['hayActivo','sistema','atributos']},{id:'lugar',q:'¿Dónde y cuándo fue?',c:['sede','fecha','deteccion','estado']},RELATO('Qué pasó, cómo se dieron cuenta y qué medidas se tomaron.'),{id:'tu',q:'¿Quién reporta?',c:['nombre']}],
-SARLAFT:[{id:'tipo',q:'¿Qué te llamó la atención?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El Oficial de Cumplimiento la confirma.',c:['clasificacion'],auto:1},{id:'contra',q:'¿Con quién se relaciona?',c:['contraparte','area','valor']},{id:'lugar',q:'¿Dónde y cuándo lo identificaste?',c:['sede','fecha']},RELATO('Cuenta los hechos que observaste, sin acusar a nadie.'),TU],
-SICOF:[{id:'tipo',q:'¿Qué situación conociste?',a:'Elige lo que más se parezca.',c:['tipo'],auto:1},{id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El responsable la confirma.',c:['clasificacion'],auto:1},{id:'contra',q:'¿En qué área ocurrió?',c:['area'],auto:1},{id:'lugar',q:'¿Dónde y cuándo fue?',c:['sede','fecha']},RELATO('Cuenta los hechos que conoces, sin acusar a nadie.'),TU]};
+SST:[INICIO(['sede','servicio','fecha']),QUE(),
+ {id:'clas',q:'¿Cómo lo describirías?',a:'Es una primera idea. El responsable de SST la confirma.',c:['clasificacion','peligro']},
+ {id:'gente',q:'El trabajador y su salud',c:['involucrado','trabajador','tipoDocTrabajador','documento','afectacion','parte','atencion'],sec:{afectacion:['¿Hubo alguna lesión?','Una herida, un golpe, dolor o cualquier molestia de salud.']}}],
+PDPSI:[INICIO(['sede','fecha','deteccion']),QUE(),
+ {id:'afec',q:'¿Qué se afectó?',a:'Si no estás seguro de algo, puedes decirlo. El equipo lo revisa.',c:['hayDatos','titulares','menores','numero','hayActivo','sistema','estado']}],
+SARLAFT:[INICIO(['sede','fecha'],['cargo','contacto']),QUE('Cuenta los hechos que observaste, sin acusar a nadie.'),
+ {id:'contra',q:'¿Con quién se relaciona?',c:['contraparte','area','valor']}],
+SICOF:[INICIO(['sede','area','fecha'],['cargo','contacto']),QUE('Cuenta los hechos que conoces, sin acusar a nadie.')]};
 /* rótulos en lenguaje cotidiano (el nombre oficial se conserva en Qualisig) */
-const ROT={sede:'Sede',servicio:'Servicio o área',fecha:'Fecha',deteccion:'¿Cuándo se dieron cuenta?',estado:'¿Cómo está ahora?',descripcion:'¿Qué ocurrió?',evidencias:'Fotos o documentos',pacienteEstado:'¿Sabes quién es?',paciente:'Documento o dato del paciente',nombre:'Tu nombre',cargo:'Cargo o área',contacto:'Teléfono o correo',involucrado:'¿Hay un trabajador involucrado?',trabajador:'Nombre del trabajador',documento:'Documento del trabajador',parte:'¿Qué partes del cuerpo? <small>puedes marcar varias</small>',atencion:'¿Necesitó atención médica?',contraparte:'Persona o entidad relacionada',area:'Área o proceso',valor:'Valor aproximado',tipoDato:'Tipo de dato',titulares:'¿De quién son?',menores:'¿Hay datos de niños, niñas o adolescentes?',numero:'¿Cuántas personas, más o menos?',sistema:'Sistema o activo',atributos:'¿Qué se afectó de la información?',adicionales:'¿Aplica alguna de estas?',tipo:'Situación',clasificacion:'Clasificación',peligro:'Peligro',afectacion:'¿Alguien resultó afectado?',hayDatos:'¿Hay datos de personas afectados?',hayActivo:'¿Hay un sistema o equipo involucrado?',anonimo:'Forma de reporte'};
-const OPC={'Sí, identificada':'Sí, sé quién es','No identificado':'No sé quién es','Identificado':'Sí','No aplica':'No aplica','Activo / En curso':'Sigue ocurriendo','Controlado':'Ya está controlado','No estoy seguro':'No estoy seguro'};
-const ATRC={'Confidencialidad':'Alguien vio o recibió lo que no debía','Integridad':'Se cambió o dañó la información','Disponibilidad':'No se pudo usar cuando se necesitaba',[NS]:'Lo definirá el equipo'};
+const ROT={sede:'Sede',servicio:'Servicio o área',fecha:'Fecha',deteccion:'¿Cuándo se dieron cuenta?',estado:'¿Cómo está ahora?',descripcion:'¿Qué ocurrió?',evidencias:'Fotos o documentos',pacienteEstado:'¿Sabes quién es?',paciente:'Documento o dato del paciente',nombre:'Tu nombre',cargo:'Cargo o área',contacto:'Teléfono o correo',involucrado:'¿Hay un trabajador involucrado?',trabajador:'Nombre del trabajador',documento:'Documento del trabajador',parte:'¿Qué partes del cuerpo? <small>puedes marcar varias</small>',atencion:'¿Necesitó atención médica?',contraparte:'Persona o entidad relacionada',area:'Área o proceso',valor:'Valor aproximado',tipoDato:'Tipo de dato',titulares:'¿De quién son?',menores:'¿Hay datos de niños, niñas o adolescentes?',numero:'¿Cuántas personas, más o menos?',sistema:'Sistema o activo',atributos:'¿Qué se afectó de la información?',adicionales:'¿Aplica alguna de estas?',tipo:'Situación',clasificacion:'Clasificación',peligro:'Peligro',afectacion:'¿Hubo alguna lesión?',hayDatos:'¿Hay datos de personas afectados?',hayActivo:'¿Hay un sistema o equipo involucrado?',anonimo:'Forma de reporte'};
+const OPC={'Sí, identificada':'Sí, sé quién es','No identificado':'No sé quién es','Identificado':'Sí','No aplica':'No aplica','Activo / En curso':'Sigue ocurriendo','Controlado':'Ya está controlado','No estoy seguro':'No estoy seguro',[NS]:'No lo sé'};
 
 /* Seguridad del Paciente usa sus propios rótulos */
-const ROTM={SP:{nombre:'Nombre completo',tipoDocumento:'Tipo de identificación',numDocumento:'Número de identificación',sede:'Sede donde ocurrió',servicio:'Servicio donde ocurrió',fecha:'Fecha de lo ocurrido',tipo:'¿Con qué está relacionada la situación?',descripcion:'Describe lo sucedido',evidencias:'Adjuntar evidencias',pacienteEstado:'¿Conoces los datos del paciente?',tipoDocPaciente:'Tipo de identificación',paciente:'Número de identificación',pacienteNombre:'Nombre completo del paciente'}};
-const rotulo=(m,k)=>(ROTM[m]||{})[k]||ROT[k];
-const OPCK={pacienteEstado:{'Identificado':'Sí','No identificado':'No los conozco'},servicio:{'Otro':'Otro servicio','Sala de espera':'Salas de espera'}};
+const COMUN={nombre:'Nombre completo',tipoDocumento:'Tipo de identificación',numDocumento:'Número de identificación',sede:'Sede donde ocurrió',servicio:'Servicio donde ocurrió',fecha:'Fecha de lo ocurrido',tipo:'¿Con qué está relacionada la situación?',descripcion:'Describe lo sucedido',evidencias:'Adjuntar evidencias'};
+const ROTM={SP:{pacienteEstado:'¿Conoces los datos del paciente?',tipoDocPaciente:'Tipo de identificación',paciente:'Número de identificación',pacienteNombre:'Nombre completo del paciente'},
+SST:{servicio:'Servicio o área donde ocurrió',clasificacion:'Tipo de reporte',peligro:'¿Qué lo hizo peligroso?',involucrado:'¿Hay un trabajador involucrado?',trabajador:'Nombre completo del trabajador',tipoDocTrabajador:'Tipo de identificación',documento:'Número de identificación'},
+PDPSI:{fecha:'¿Cuándo ocurrió?',hayActivo:'¿Hay un sistema, equipo o documento afectado?',sistema:'¿Cuál?',hayDatos:'¿Hay datos de personas afectados?',titulares:'¿De quién son los datos? <small>puedes marcar varios</small>'},
+SARLAFT:{sede:'Sede',fecha:'¿Cuándo lo identificaste?',cargo:'Cargo o área'},SICOF:{sede:'Sede',area:'Área donde ocurrió',fecha:'¿Cuándo ocurrió o te enteraste?',cargo:'Cargo o área'}};
+const rotulo=(m,k)=>(ROTM[m]||{})[k]||COMUN[k]||ROT[k];
+/* qué conviene contar en cada reporte; la guía oficial completa queda en «Recomendaciones» */
+const GUIA={SST:'Qué ocurrió, en qué condiciones estaba el lugar y qué se hizo después, si lo sabes.',PDPSI:'Qué ocurrió, cómo se dieron cuenta y qué se ha hecho hasta ahora. No escribas los datos personales afectados.',SARLAFT:'Qué viste, cuándo y con quién se relaciona. Basta con los hechos; el análisis lo hace el Oficial de Cumplimiento.',SICOF:'Qué ocurrió, dónde, cuándo y cómo te enteraste. Basta con los hechos; el análisis lo hace el responsable.'};
+const OPCK={pacienteEstado:{'Identificado':'Sí','No identificado':'No los conozco'},servicio:{'Otro':'Otro servicio','Sala de espera':'Salas de espera'},area:{'Otro':'Otra área','No identificado':'No lo sé'},contraparte:{'No identificado':'No lo sé'},sistema:{'No identificado':'No lo sé'}};
 /* en pantalla la sede va sin FOCA ni VIU; se guarda con su nombre oficial para que el tablero las distinga */
 const sedeC=s=>{const t=String(s||'').replace(/^(foca|viu)\s+/i,'').replace(/^Sede dos$/i,'Sede 2').replace(/Sabana ?larga/i,'Sabanalarga').replace(/^Barano$/,'Baranoa');return t.charAt(0).toUpperCase()+t.slice(1);};
 const COMUNES=['Baños','Pasillos','Sala de espera'];
@@ -518,8 +555,8 @@ const raiz=w=>w.length>5?w.slice(0,5):w;
 function buscar(t){
   const w=norm(t).split(/[^a-z0-9ñ]+/).filter(x=>x.length>2&&!VACIAS.has(x)).map(raiz);if(!w.length)return[];
   const out=[];
-  Object.keys(GUION).forEach(m=>{const f=m==='PDPSI'?D.T_PD.concat(D.T_SI):campo(m,'tipo').o;
-    f.forEach(x=>{if(x==='Otro')return;const a=norm(x).split(/[^a-z0-9]+/).filter(y=>y.length>2).map(raiz),z=norm((VOZ[m]||{})[x]||'').split(' ').filter(Boolean).map(raiz),n=norm(MOD[m].t).split(/[^a-z]+/).filter(y=>y.length>3).map(raiz);
+  Object.keys(GUION).forEach(m=>{const f=campo(m,'tipo').o;
+    f.forEach(x=>{if(x===D.OTRA||x===D.DUDA)return;const a=norm(x).split(/[^a-z0-9]+/).filter(y=>y.length>2).map(raiz),z=norm((VOZ[m]||{})[x]||'').split(' ').filter(Boolean).map(raiz),n=norm(MOD[m].t).split(/[^a-z]+/).filter(y=>y.length>3).map(raiz);
       let p=0;w.forEach(k=>{if(a.includes(k))p+=3;else if(z.includes(k))p+=2.5;else if(a.concat(z).some(y=>y.length>3&&k.length>3&&(y.startsWith(k)||k.startsWith(y))))p+=1.5;});if(p)w.forEach(k=>{if(n.includes(k))p+=.8;});
       if(p>=1.5)out.push({m,t:x,p});});});
   return out.sort((a,b)=>b.p-a.p).slice(0,5);
@@ -527,18 +564,17 @@ function buscar(t){
 
 /* ── recorrido ── */
 const lleva=()=>E.arch.length>0||Object.keys(E.v).some(k=>k!=='sede'&&E.v[k]!==undefined&&E.v[k]!==''&&E.v[k]!==false);
-const visible=s=>{const v=E.v;
-  if(s.id==='clas'&&E.mod==='PDPSI')return v.tipo==='Otro'||v.clasificacion===NOSE;
-  return true;};
+const visible=s=>s.c.some(toca);
 const pantallas=()=>GUION[E.mod].filter(visible).concat({id:'fin',q:'Revisa y envía',c:[]});
 function abrir(m,tipo){
   avVisto=true;  E.mod=m;E.v={};E.arch=[];E.i=0;E.vis=0;E.t0=Date.now();E.clave=null;
   const s=Q.get('s');if(s&&(D.sedes[E.inst]||[]).includes(s))E.v.sede=s;
-  E.pre=false;if(tipo){ponTipo(tipo);if(GUION[m][0].id==='tipo'){E.i=1;E.vis=1;}else E.pre=true;}
+  E.pre=false;if(tipo){ponTipo(tipo);E.pre=true;}
   history.pushState({q:1},'');pinta();
 }
-function ponTipo(t){const v=E.v;v.tipo=t;
-  if(E.mod==='PDPSI'){if(D.T_PD.includes(t)&&!D.T_SI.includes(t))v.clasificacion=D.PD;else if(D.T_SI.includes(t))v.clasificacion=D.SI;else if(v.clasificacion!==NOSE)delete v.clasificacion;}}
+function ponTipo(t){E.v.tipo=t;sugerido();}
+/* el tipo de peligro se propone según la situación; si la persona lo cambia, se respeta */
+function sugerido(){const v=E.v;if(E.mod!=='SST'||v.peligro&&!v.peligroAuto)return;const g=SUGIERE(v.tipo);if(g){v.peligro=g;v.peligroAuto=true;}else{delete v.peligro;delete v.peligroAuto;}}
 function ir(n){const P_=pantallas();n=Math.max(0,Math.min(n,P_.length-1));const antes=E.i;E.i=n;E.vis=Math.max(E.vis,n);if(n>antes)history.pushState({q:1},'');guarda();pinta(n>=antes?1:-1);}
 function atras(){if(E.i>0){E.i--;guarda();pinta(-1);}else salir();}
 function salir(){if(lleva()&&!confirm('¿Salir sin enviar? Se perderá lo que llevas.')){history.pushState({q:1},'');return;}paso(inicio);}
@@ -562,11 +598,11 @@ function pinta(dir){
   form.append(el('h1',{tabIndex:-1,textContent:typeof s.q==='function'?s.q(E.v):s.q}));if(s.a)form.append(el('p',{className:'ay',textContent:s.a}));
   const caja=el('div',{className:'campos'});form.append(caja);
   if(s.id==='fin'){fin(caja);caja.append(polBoton(E.inst));}else s.c.forEach(k=>{const w=campoUI(k,s);if(w)caja.append(w);});
-  if(s.id==='tipo'&&MOD[m].aviso)caja.append(el('details',{className:'mas',innerHTML:`<summary>Sobre la reserva de este canal</summary><p>${MOD[m].aviso.replace('🔒 ','')}</p>`}));
+  if(s.id==='inicio'&&MOD[m].aviso)caja.append(el('details',{className:'mas',innerHTML:`<summary>Sobre la reserva de este canal</summary><p>${MOD[m].aviso.replace('🔒 ','')}</p>`}));
   form.append(el('input',{className:'trampa',name:'web_url',tabIndex:-1,'aria-hidden':'true'}));
   const sig=el('button',{type:'submit',className:'btn',id:'sig',innerHTML:s.id==='fin'?'Enviar reporte':'Continuar'});
   form.append(el('div',{className:'pie'},el('button',{type:'button',className:'btn sec',id:'atras2',textContent:E.i?'Atrás':'Salir'}),sig));
-  form.onsubmit=e=>{e.preventDefault();if(s.id==='fin')return enviar(form,sig);if(validar(s,caja)){const dos=E.pre&&E.i===0&&(pantallas()[1].c.join()==='tipo');E.pre=false;if(dos)history.pushState({q:1},'');ir(E.i+(dos?2:1));}};
+  form.onsubmit=e=>{e.preventDefault();if(s.id==='fin')return enviar(form,sig);if(validar(s,caja)){E.pre=false;ir(E.i+1);}};
   app.append(lado,el('main',{className:'zona-f'},barra,form));
   $('atras').onclick=$('atras2').onclick=atras;
   window.scrollTo(0,0);form.querySelector('h1').focus({preventScroll:true});
@@ -574,24 +610,21 @@ function pinta(dir){
 const refrescaFrase=()=>{const f=$('frase');if(f)f.innerHTML=frase();guarda();};
 
 /* ── piezas de respuesta ── */
-const oblig=k=>{const v=E.v,f=campo(E.mod,k);
-  if(k==='afectacion'||k==='hayDatos'||k==='hayActivo')return true;if(k==='adicionales'||!f.req)return false;if(k==='anonimo')return false;
-  if(E.mod==='PDPSI'&&v.clasificacion===NOSE&&['tipo','tipoDato','menores','titulares','numero','sistema','atributos'].includes(k))return false;
-  if(k==='pacienteEstado'&&v.clasificacion==='Indicio de atención insegura')return false;return true;};
-const toca=k=>{const v=E.v;if(!campo(E.mod,k))return false;switch(k){
-  case'afectacion':return!/^Presunto accidente|enfermedad/.test(v.clasificacion||'');case'parte':case'atencion':return PERS(v);
-  case'trabajador':case'documento':return v.involucrado==='Sí, identificada';case'paciente':case'tipoDocPaciente':case'pacienteNombre':return v.pacienteEstado==='Identificado';
-  case'tipoDocumento':case'numDocumento':return v.anonimo!==true;case'descripcion':case'evidencias':return E.mod!=='SP'||!!v.tipo;
-  case'nombre':case'cargo':case'contacto':return v.anonimo!==true&&(E.mod==='SP'||!campo(E.mod,'anonimo')||v.anonimo===false);
-  case'hayDatos':return v.clasificacion===D.SI;case'hayActivo':return v.clasificacion===D.PD;
-  case'tipoDato':case'titulares':case'menores':case'numero':return verPD(v);case'sistema':case'atributos':return verSI(v);
-  case'adicionales':return v.clasificacion===NOSE;}return true;};
-const SINOPC=['nombre','tipoDocumento','numDocumento','tipoDocPaciente','paciente','pacienteNombre'];
-function rot(k){const f=campo(E.mod,k);return el('span',{className:'rot',innerHTML:`${rotulo(E.mod,k)||f.l}${oblig(k)||SINOPC.includes(k)&&E.mod==='SP'?'':' <small>opcional</small>'}`,id:'r-'+k});}
+const oblig=k=>k==='afectacion'||!!campo(E.mod,k).req;
+const toca=k=>{const v=E.v,trab=v.involucrado&&v.involucrado!=='No aplica';if(!campo(E.mod,k))return false;switch(k){
+  case'nombre':case'tipoDocumento':case'numDocumento':case'cargo':case'contacto':return v.anonimo!==true;
+  case'descripcion':case'evidencias':return!!v.tipo;
+  case'paciente':case'tipoDocPaciente':case'pacienteNombre':return v.pacienteEstado==='Identificado';
+  case'trabajador':case'tipoDocTrabajador':case'documento':return v.involucrado==='Sí, identificada';
+  case'afectacion':return!!trab;case'parte':case'atencion':return!!trab&&v.afectacion===true; // la figura del cuerpo solo si hubo lesión
+  case'titulares':case'menores':case'numero':return v.hayDatos==='Sí';case'sistema':return v.hayActivo==='Sí';
+  case'clasificacion':return E.mod==='SST';case'situacion':case'tipoDato':case'atributos':return false;}return true;}; // lo demás lo define quien recibe
+const SINOPC=['nombre','tipoDocumento','numDocumento','tipoDocPaciente','paciente','pacienteNombre','trabajador','tipoDocTrabajador','documento','cargo','contacto'];
+function rot(k){const f=campo(E.mod,k);return el('span',{className:'rot',innerHTML:`${rotulo(E.mod,k)||f.l}${oblig(k)||SINOPC.includes(k)?'':' <small>opcional</small>'}`,id:'r-'+k});}
 function envuelve(k,...h){const w=el('div',{className:'campo',id:'w-'+k,role:'group','aria-labelledby':'r-'+k});w.append(...h.filter(Boolean),el('p',{className:'err',role:'alert'}));return w;}
 function repintaCampos(){ // muestra u oculta lo que depende de otra respuesta, sin mover el resto
-  const s=pantallas()[E.i],caja=app.querySelector('.campos');s.c.forEach((k,n)=>{const hay=$('w-'+k),ver=toca(k);if(!ver&&hay){hay.remove();}else if(ver&&!hay){const w=campoUI(k,s);if(!w)return;w.classList.add('entra');const sigu=s.c.slice(n+1).map(x=>$('w-'+x)).find(Boolean);caja.insertBefore(w,sigu||caja.querySelector('.mas'));}});}
-function fija(k,x,s,nodo){E.v[k]=x;refrescaFrase();const w=$('w-'+k);if(w){w.classList.remove('mal');w.querySelector('.err').textContent='';}repintaCampos();
+  const s=pantallas()[E.i],caja=app.querySelector('.campos');s.c.forEach((k,n)=>{const hay=$('w-'+k),ver=toca(k);if(!ver&&hay){hay.remove();}else if(ver&&!hay){const w=campoUI(k,s);if(!w)return;w.classList.add('entra');const sigu=s.c.slice(n+1).map(x=>$('w-'+x)).find(Boolean);caja.insertBefore(w,sigu||caja.querySelector(':scope>.mas'));}});}
+function fija(k,x,s,nodo){E.v[k]=x;if(k==='tipo')sugerido();refrescaFrase();const w=$('w-'+k);if(w){w.classList.remove('mal');w.querySelector('.err').textContent='';}repintaCampos();
   if(s&&s.auto&&x&&x!=='Otro'){const n=E.i;setTimeout(()=>{if(E.mod&&E.i===n)ir(n+1);},300);}}
 const sel=(cont,b)=>{cont.querySelectorAll('[aria-pressed]').forEach(o=>o.setAttribute('aria-pressed',String(o===b)));};
 function otro(k,esp){return el('input',{type:'text',className:'otro',maxLength:200,placeholder:esp||'Cuéntanos cuál',value:E.v[k+'Otro']||'','aria-label':esp||'Especifica cuál',oninput:e=>{E.v[k+'Otro']=e.target.value;refrescaFrase();const w=$('w-'+k);if(w){w.classList.remove('mal');w.querySelector('.err').textContent='';}}});}
@@ -603,43 +636,19 @@ function sino(k){const d=el('div',{className:'chips dos'});[[true,'Sí'],[false,
 function varias(k,ops,excl,desc){const d=el('div',{className:desc?'opc':'chips'});const act=()=>E.v[k]||[];
   ops.forEach(o=>{const b=el('button',{type:'button',className:desc?'fila':'chip',innerHTML:desc?`<span class="tx"><b>${o}</b><small>${desc[o]||''}</small></span><span class="mk sq">${ico('check',14,3)}</span>`:'','aria-pressed':String(act().includes(o))});if(!desc)b.textContent=o;
     b.onclick=()=>{let a=act();a=a.includes(o)?a.filter(x=>x!==o):o===excl?[o]:a.filter(x=>x!==excl).concat(o);[...d.children].forEach((c,n)=>c.setAttribute('aria-pressed',String(a.includes(ops[n]))));fija(k,a);};d.append(b);});return d;}
-function tarjetas(k,ops,s,desc,icoF,sug){const d=el('div',{className:'opc'});
-  if(sug)ops=[sug].concat(ops.filter(o=>o!==sug));
-  ops.forEach(o=>{const b=el('button',{type:'button',className:'fila',innerHTML:`<span class="ic">${ico(icoF(o),22)}</span><span class="tx"><b>${k==='clasificacion'&&o===NOSE?'No estoy seguro':o}${o===sug?'<em>Sugerido</em>':''}</b><small>${desc[o]||''}</small></span><span class="mk">${ico('check',14,3)}</span>`,'aria-pressed':String(E.v[k]===o)});
-    b.onclick=()=>{sel(d,b);const q=d.parentNode.querySelector('.otro');if(o==='Otro'){if(!q){const z=otro(k);d.after(z);z.focus();}}else if(q)q.remove();fija(k,o,s);};d.append(b);});
-  const w=[d];if(E.v[k]==='Otro')w.push(otro(k));return w;}
-const ICOCLAS=o=>/No sé/.test(o)?'circle-help':/^Otro/.test(o)?'ellipsis':/adverso|Presunto accidente/.test(o)?'circle-alert':/Incidente/.test(o)?'shield-alert':/Indicio|Señal/.test(o)?'eye':/Complicación|enfermedad/.test(o)?'heart-pulse':/Condición/.test(o)?'triangle-alert':/Acto inseguro/.test(o)?'user-x':/Datos/.test(o)?'fingerprint':/Información/.test(o)?'monitor-x':/inusual/.test(o)?'chart-line':/sospechosa/.test(o)?'search':/Incumplimiento/.test(o)?'clipboard-x':/corrupción/.test(o)?'hand-coins':/fraude/.test(o)?'receipt':/opacidad/.test(o)?'eye-off':'scale';
-function situaciones(s){
-  const m=E.mod,todas=m==='PDPSI'?[['Datos personales',D.T_PD],['Sistemas e información',D.T_SI]]:[['',campo(m,'tipo').o.filter(o=>o!=='Otro')]];
-  const plano=todas.flatMap(g=>g[1]),prim=PRIMERAS[m].map(i=>typeof i==='string'?D.T_SI[+i.slice(1)]:(m==='PDPSI'?D.T_PD:campo(m,'tipo').o)[i]);
-  const w=el('div',{}),g=el('div',{className:'losas'}),lista=el('div',{className:'opc todas',hidden:true});let abierto=false;
-  const elegir=(o,b)=>{w.querySelectorAll('[aria-pressed]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(m==='PDPSI'&&o!==NOSE&&E.v.clasificacion===NOSE)delete E.v.clasificacion;ponTipo(o);const z=w.querySelector('.otro');if(o==='Otro'){if(!z){const q=otro('tipo','Escribe qué pasó');w.append(q);q.focus();q.scrollIntoView({block:'center',behavior:'smooth'});}}else if(z)z.remove();fija('tipo',o,s);};
-  const losa=o=>{const b=el('button',{type:'button',className:'losa',innerHTML:ico(icoTipo(o),26,1.6)+'<span></span>','aria-pressed':String(E.v.tipo===o),title:o});b.lastChild.textContent=corto(o);b.onclick=()=>elegir(o,b);return b;};
-  const fila=o=>{const b=el('button',{type:'button',className:'fila',innerHTML:`<span class="ic">${ico(icoTipo(o),20)}</span><span class="tx"><b></b></span><span class="mk">${ico('check',14,3)}</span>`,'aria-pressed':String(E.v.tipo===o)});b.querySelector('b').textContent=corto(o);b.onclick=()=>elegir(o,b);return b;};
-  if(E.v.tipo&&E.v.tipo!=='Otro'&&!prim.includes(E.v.tipo))prim.splice(5,1,E.v.tipo);
-  prim.forEach(o=>g.append(losa(o)));
-  const q=el('input',{type:'search',placeholder:'Buscar entre todas',maxLength:60,'aria-label':'Buscar situación',autocomplete:'off'});
-  const pintaL=()=>{lista.textContent='';const t=norm(q.value.trim()),b=t.length>2?buscar(t).filter(x=>x.m===m).map(x=>x.t):[];
-    todas.forEach(([n,l])=>{const r=l.filter(o=>!t||norm(o).includes(t)||b.includes(o));if(r.length&&n)lista.append(el('p',{className:'grupo',textContent:n}));r.forEach(o=>lista.append(fila(o)));});
-    if(!lista.children.length)lista.append(el('p',{className:'grupo',textContent:'No aparece. Elige «Otra situación» y cuéntanos.'}));};
-  const bus=el('div',{className:'busca',innerHTML:ico('search',19)},q);
-  const mas=el('button',{type:'button',className:'lnk mas-b',innerHTML:`Ver las ${plano.length} opciones ${ico('chevron-down',17)}`});
-  const muestra=x=>{abierto=x;lista.hidden=!x;g.hidden=x;mas.innerHTML=x?'Ver menos':`Ver las ${plano.length} opciones ${ico('chevron-down',17)}`;if(x)pintaL();};
-  mas.onclick=()=>{q.value='';muestra(!abierto);};q.oninput=()=>{muestra(!!q.value.trim());};q.onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};
-  const ot=el('div',{className:'chips'});
-  const bo=el('button',{type:'button',className:'chip',textContent:'Otra situación','aria-pressed':String(E.v.tipo==='Otro')});bo.onclick=()=>elegir('Otro',bo);ot.append(bo);
-  if(m==='PDPSI'){const bn=el('button',{type:'button',className:'chip',textContent:'No sé cómo clasificarlo','aria-pressed':String(E.v.clasificacion===NOSE)});bn.onclick=()=>{delete E.v.tipo;E.v.clasificacion=NOSE;ir(E.i+1);};ot.append(bn);}
-  w.append(bus,g,lista,mas,ot);if(E.v.tipo==='Otro')w.append(otro('tipo','Escribe qué pasó'));return w;
-}
-/* diez categorías en fichas; al elegir, las demás se recogen y aparece el relato */
-function categorias(){
-  const k='tipo',inf=campo('SP',k).info,w=el('div',{className:'cat'});
-  const ficha=o=>{const b=el('button',{type:'button',className:'fila',innerHTML:`<span class="ic">${ico(icoTipo(o),23,1.7)}</span><span class="tx"><b>${o}</b><small>${inf[o]}</small></span>`,'aria-pressed':String(E.v[k]===o)});return b;};
-  const abierta=foco=>{w.textContent='';w.classList.remove('una');Object.keys(inf).forEach(o=>{const b=ficha(o);b.onclick=()=>{fija(k,o);una(true);};w.append(b);});if(foco){(w.querySelector('[aria-pressed=true]')||w.firstChild).focus({preventScroll:true});$('w-'+k).scrollIntoView({block:'start',behavior:'smooth'});}};
-  const una=foco=>{const o=E.v[k];w.textContent='';w.classList.add('una');const b=ficha(o);b.append(el('span',{className:'camb-c',textContent:'Cambiar'}));b.setAttribute('aria-label',`${o}. Cambiar`);b.removeAttribute('aria-pressed');b.classList.add('puesta');b.onclick=()=>abierta(true);w.append(b);if(foco){b.focus({preventScroll:true});window.scrollTo({top:0,behavior:'smooth'});}};
+/* fichas que se recogen al elegir: queda la escogida, con la opción de cambiarla */
+function plegable(k,inf,icoF,ops){
+  const w=el('div',{className:'cat'}),nom=o=>o==='Otro'?'Otro tipo':o===NS?'No estoy seguro':o;
+  const ficha=o=>{const b=el('button',{type:'button',className:'fila',innerHTML:`<span class="ic">${ico(icoF(o),23,1.7)}</span><span class="tx"><b>${nom(o)}${k==='peligro'&&E.v.peligroAuto&&E.v[k]===o?'<em>Sugerido</em>':''}</b><small>${inf[o]||''}</small></span>`,'aria-pressed':String(E.v[k]===o)});return b;};
+  const pasa=f=>{const a=w.offsetHeight;f();const b=w.offsetHeight;if(a&&w.animate&&a!==b){w.style.overflow='hidden';w.animate([{height:a+'px'},{height:b+'px'}],{duration:320,easing:'cubic-bezier(.4,0,.12,1)'}).finished.catch(()=>{}).then(()=>w.style.overflow='');}};
+  const abierta=foco=>{w.textContent='';w.classList.remove('una');ops.forEach(o=>{const b=ficha(o);b.onclick=()=>{if(k==='peligro')delete E.v.peligroAuto;fija(k,o);pasa(()=>una(true));};w.append(b);});if(foco){(w.querySelector('[aria-pressed=true]')||w.firstChild).focus({preventScroll:true});$('w-'+k).scrollIntoView({block:k==='tipo'?'start':'nearest',behavior:'smooth'});}};
+  const una=foco=>{const o=E.v[k];w.textContent='';w.classList.add('una');const b=ficha(o);b.append(el('span',{className:'camb-c',textContent:'Cambiar'}));b.setAttribute('aria-label',`${nom(o)}. Cambiar`);b.removeAttribute('aria-pressed');b.classList.add('puesta');b.onclick=()=>pasa(()=>abierta(true));w.append(b);
+    if(o==='Otro'){const z=otro(k);w.append(z);if(foco)return z.focus();}if(foco){b.focus({preventScroll:true});if(k==='tipo')window.scrollTo({top:0,behavior:'smooth'});}};
   E.v[k]?una():abierta();return w;}
+const ICOCLAS=o=>/^Otro/.test(o)?'ellipsis':/^Presunto/.test(o)?'circle-alert':/^Incidente/.test(o)?'shield-alert':/enfermedad/.test(o)?'heart-pulse':/Condición/.test(o)?'triangle-alert':'user-x';
 function anonimoUI(){const k='anonimo',b=el('button',{type:'button',className:'inter',role:'switch','aria-checked':String(E.v[k]===true),innerHTML:`<span class="ic">${ico('venetian-mask',24,1.7)}</span><span class="tx"><b>Reportar de forma anónima</b><small>No guardaremos tu nombre ni tu identificación.</small></span><i></i>`});
-  b.onclick=()=>{const x=E.v[k]!==true;b.setAttribute('aria-checked',String(x));if(x)['nombre','tipoDocumento','numDocumento'].forEach(q=>delete E.v[q]);fija(k,x);};return b;}
+  b.onclick=()=>{const x=E.v[k]!==true;b.setAttribute('aria-checked',String(x));if(x)['nombre','tipoDocumento','numDocumento','cargo','contacto'].forEach(q=>delete E.v[q]);fija(k,x);};return b;}
+const ULTIMAS=['Otro','No lo sé','No identificado','No identificada','No aplica'],grupos=(o,t='')=>{const u=ULTIMAS.filter(x=>o.includes(x));return u.length?[[t,o.filter(x=>!u.includes(x))],['¿No está en la lista?',u]]:null;};
 function desplegable(k,ops,nom=o=>o,gr,esp){ // el mismo campo busca y elige: se escribe ahí y la lista se va reduciendo
   const id='l-'+k,d=el('div',{className:'desp'}),p=el('div',{className:'opc todas',id,role:'listbox','aria-labelledby':'r-'+k,hidden:true});
   const q=el('input',{type:'search',maxLength:60,placeholder:'Buscar o elegir',autocomplete:'off',spellcheck:false,role:'combobox','aria-autocomplete':'list','aria-expanded':'false','aria-controls':id,'aria-labelledby':'r-'+k});
@@ -650,7 +659,7 @@ function desplegable(k,ops,nom=o=>o,gr,esp){ // el mismo campo busca y elige: se
   const elige=(o,dedo)=>{const t=q.value.trim(),z=d.querySelector('.otro');if(z)z.remove();if(o==='Otro'&&tecleo&&!hay&&t)E.v[k+'Otro']=t;cierra();fija(k,o);cara();if(o==='Otro'){const n=otro(k,esp);d.append(n);n.focus();}else if(dedo)q.blur();};
   const lista=()=>{p.textContent='';const w=tecleo?norm(q.value).split(/\s+/).filter(Boolean):[],ok=o=>{const x=norm(nom(o)+' '+o);return w.every(y=>x.includes(y));};hay=0;let n=0;
     const g_=gr||[['',ops]];g_.forEach(([,l])=>l.forEach(o=>{if(ok(o))hay++;}));
-    g_.forEach(([g,l])=>{const r=l.filter(o=>ok(o)||gr&&(o==='Otro'||o==='No lo sé'));if(r.length&&g)p.append(el('p',{className:'grupo',role:'presentation',textContent:g}));r.forEach(o=>{const f=el('button',{type:'button',tabIndex:-1,id:id+'-'+n++,role:'option',className:'fila',innerHTML:`<span class="tx"><b></b></span><span class="mk">${ico('check',14,3)}</span>`,'aria-selected':String(E.v[k]===o)});f.querySelector('b').textContent=nom(o);f.onclick=()=>elige(o,true);f.dataset.o=o;p.append(f);});});
+    g_.forEach(([g,l])=>{const r=l.filter(o=>ok(o)||gr&&ULTIMAS.includes(o));if(r.length&&g)p.append(el('p',{className:'grupo',role:'presentation',textContent:g}));r.forEach(o=>{const f=el('button',{type:'button',tabIndex:-1,id:id+'-'+n++,role:'option',className:'fila',innerHTML:`<span class="tx"><b></b></span><span class="mk">${ico('check',14,3)}</span>`,'aria-selected':String(E.v[k]===o)});f.querySelector('b').textContent=nom(o);f.onclick=()=>elige(o,true);f.dataset.o=o;p.append(f);});});
     if(!hay&&!gr)p.append(el('p',{className:'grupo',textContent:'Sin coincidencias. Prueba con otra palabra.'}));p.scrollTop=0;marca(w.length&&hay?0:-1);};
   const abre=()=>{if(!p.hidden)return;p.hidden=false;q.setAttribute('aria-expanded','true');b.classList.add('on');lista();const s=filas().find(x=>x.getAttribute('aria-selected')==='true');if(s)p.scrollTop=s.offsetTop-p.offsetTop-60;
     requestAnimationFrame(()=>{if(p.getBoundingClientRect().bottom>innerHeight-84)d.scrollIntoView({block:'start',behavior:'smooth'});});};
@@ -744,40 +753,34 @@ function cuerpo(){
     const q=der.querySelector('.otro');if(a.includes('Otro')){if(!q)der.append(otro(k,'¿Qué otra parte?'));}else if(q)q.remove();};
   [['Otro','Otra parte'],['No aplica','No aplica']].forEach(([o,t])=>{const b=el('button',{type:'button',className:'chip',textContent:t});b.dataset.o=o;b.onclick=()=>{cambia(o);if(o==='Otro'){const q=der.querySelector('.otro');if(q)q.focus();}};ch.append(b);});
   caja.append(arr,lam,pie);der.append(marc,ch);g.append(caja,der);pinta();pon();return g;}
-function identidad(){
-  const d=el('div',{className:'quien'});[[false,'user','Con mi nombre','Podrán buscarte si hace falta un dato.'],[true,'lock','Anónimo','No te pedimos ningún dato tuyo.']].forEach(([x,i,t,s])=>{const b=el('button',{type:'button',innerHTML:`<span class="ic">${ico(i,24)}</span><b>${t}</b><small>${s}</small>`,'aria-pressed':String(E.v.anonimo===x)});b.onclick=()=>{sel(d,b);fija('anonimo',x);};d.append(b);});
-  return[d,el('p',{className:'fina',textContent:'Aunque el reporte sea anónimo, la conexión a internet puede dejar datos técnicos. Por eso no podemos prometer un anonimato absoluto.'})];}
 function campoUI(k,s){
   if(!toca(k))return null;const w=campoDe(k,s),x=(s.sec||{})[k];
   if(x&&w)w.prepend(el('div',{className:'secc',innerHTML:`<h2>${x[0]}</h2>${x[1]?`<p>${x[1]}</p>`:''}`}));return w;}
 function campoDe(k,s){
-  const f=campo(E.mod,k),v=E.v,solo=s.c.filter(toca).length===1;
+  const f=campo(E.mod,k),v=E.v,solo=s.c.filter(toca).length===1,rt=(OPCK[k]||{}),nm=o=>rt[o]||o;
   switch(k){
-  case'tipo':return E.mod==='SP'?envuelve(k,rot(k),categorias()):envuelve(k,situaciones(s));
-  case'clasificacion':{const o=f.o;return envuelve(k,...tarjetas(k,o,E.mod==='PDPSI'?null:s,DESC,ICOCLAS));}
-  case'peligro':return envuelve(k,...tarjetas(k,Object.keys(f.info),s,PELCORTO,o=>PELICO[o],SUGIERE(v.tipo||'')));
+  case'tipo':return envuelve(k,rot(k),plegable(k,f.info,icoTipo,f.o));
+  case'clasificacion':return envuelve(k,rot(k),plegable(k,DESC,ICOCLAS,f.o));
+  case'peligro':return envuelve(k,rot(k),plegable(k,PELCORTO,o=>PELICO[o],Object.keys(f.info)));
   case'parte':return envuelve(k,rot(k),cuerpo());
-  case'anonimo':if(E.mod==='SP')return envuelve(k,anonimoUI());return envuelve(k,...identidad());
-  case'tipoDocumento':case'tipoDocPaciente':return envuelve(k,rot(k),desplegable(k,f.o));
+  case'anonimo':return envuelve(k,anonimoUI(),RESERVA[E.mod]?el('p',{className:'fina',textContent:'Aunque el reporte sea anónimo, la conexión a internet puede dejar datos técnicos. Por eso no podemos prometer un anonimato absoluto.'}):null);
+  case'tipoDocumento':case'tipoDocPaciente':case'tipoDocTrabajador':return envuelve(k,rot(k),desplegable(k,f.o));
   case'pacienteEstado':return envuelve(k,rot(k),fichas(k,f.o,null,OPCK[k]));
-  case'servicio':if(E.mod==='SP')return envuelve(k,rot(k),desplegable(k,f.o,o=>OPCK.servicio[o]||o,[['Servicios',f.o.filter(o=>!COMUNES.includes(o)&&o!=='Otro'&&o!=='No lo sé')],['Zonas comunes',COMUNES],['¿No está en la lista?',['Otro','No lo sé']]],'Escribe cuál servicio'));break;
+  case'servicio':return envuelve(k,rot(k),desplegable(k,f.o,o=>OPCK.servicio[o]||o,[['Servicios',f.o.filter(o=>!COMUNES.includes(o)&&o!=='Otro'&&o!=='No lo sé')],['Zonas comunes',COMUNES],['¿No está en la lista?',['Otro','No lo sé']]],'Escribe cuál servicio'));
   case'afectacion':return envuelve(k,sino(k));
-  case'hayDatos':case'hayActivo':return envuelve(k,rot(k),sino(k));
   case'evidencias':return envuelve(k,rot(k),archivos());
-  case'descripcion':{const t=el('textarea',{maxLength:4000,value:v[k]||'',placeholder:E.mod==='SP'?'':'Escribe aquí…','aria-labelledby':'r-'+k}),n=el('span',{className:'cta'});const pon=()=>{const l=t.value.trim().length;n.textContent=l<20?`Faltan ${20-l} caracteres`:'';t.style.height='auto';t.style.height=Math.max(168,t.scrollHeight+2)+'px';};t.oninput=()=>{v[k]=t.value;pon();guarda();};setTimeout(pon);
-    return E.mod==='SP'?envuelve(k,rot(k),el('p',{className:'guia',textContent:f.help}),t,n):envuelve(k,rot(k),t,n,el('details',{className:'mas',innerHTML:`<summary>Recomendaciones para describirlo bien</summary><p>${f.help}</p>`}));}
-  case'atributos':return envuelve(k,rot(k),varias(k,Object.keys(f.info),f.x,ATRC));
-  case'adicionales':return envuelve(k,rot(k),varias(k,D.T_PD.concat(D.T_SI)));
+  case'descripcion':{const t=el('textarea',{maxLength:4000,value:v[k]||'','aria-labelledby':'r-'+k}),n=el('span',{className:'cta'});const pon=()=>{const l=t.value.trim().length;n.textContent=l<20?`Faltan ${20-l} caracteres`:'';t.style.height='auto';t.style.height=Math.max(168,t.scrollHeight+2)+'px';};t.oninput=()=>{v[k]=t.value;pon();guarda();};setTimeout(pon);
+    return E.mod==='SP'?envuelve(k,rot(k),el('p',{className:'guia',textContent:f.help}),t,n):envuelve(k,rot(k),el('p',{className:'guia',textContent:GUIA[E.mod]}),t,n,el('details',{className:'mas',innerHTML:`<summary>Recomendaciones para describirlo bien</summary><p>${f.help}</p>`}));}
   case'numero':case'valor':{const i=el('input',{type:'text',inputMode:'numeric',maxLength:18,value:v[k]?Number(v[k]).toLocaleString('es-CO'):'',placeholder:k==='valor'?'$ 0':'0',disabled:!!v[k+'Desc'],'aria-labelledby':'r-'+k});
     i.oninput=()=>{const n=i.value.replace(/\D/g,'').slice(0,13);v[k]=n;i.value=n?Number(n).toLocaleString('es-CO'):'';guarda();const w=$('w-'+k);w.classList.remove('mal');w.querySelector('.err').textContent='';};
     const c=f.unk?el('button',{type:'button',className:'chip',textContent:'No se sabe','aria-pressed':String(!!v[k+'Desc'])}):null;if(c)c.onclick=()=>{const x=!v[k+'Desc'];if(x){v[k+'Desc']=true;delete v[k];i.value='';}else delete v[k+'Desc'];i.disabled=x;c.setAttribute('aria-pressed',String(x));guarda();};
     return envuelve(k,rot(k),el('div',{className:'num'},i,c));}
   }
-  if(f.t==='date'||f.t==='dt')return envuelve(k,rot(k),cuando(k),E.mod==='SP'?el('p',{className:'fina',innerHTML:`Fecha del reporte: <b>${legible(ahora())}</b> <span>(se registra automáticamente)</span>`}):null);
+  if(f.t==='date'||f.t==='dt')return envuelve(k,rot(k),cuando(k),k==='fecha'?el('p',{className:'fina',innerHTML:`Fecha del reporte: <b>${legible(ahora())}</b> <span>(se registra automáticamente)</span>`}):null);
   if(f.t==='multi')return envuelve(k,rot(k),varias(k,f.o,f.x));
-  if(f.t==='sede')return envuelve(k,rot(k),desplegable(k,(D.sedes[E.inst]||[]).concat(f.extra||[]),sedeC));
-  if(f.t==='sel'){if(k==='sistema')return envuelve(k,rot(k),desplegable(k,f.o));return envuelve(k,solo?null:rot(k),fichas(k,f.o,solo?s:null,OPC));}
-  const i=el('input',{type:'text',maxLength:200,value:v[k]||'','aria-labelledby':'r-'+k,inputMode:k==='documento'?'numeric':'text',autocomplete:'off',oninput:e=>{v[k]=e.target.value;guarda();const w=$('w-'+k);w.classList.remove('mal');w.querySelector('.err').textContent='';}});
+  if(f.t==='sede')return envuelve(k,rot(k),desplegable(k,(D.sedes[E.inst]||[]).concat(f.extra||[]),sedeC,f.extra?[['',D.sedes[E.inst]||[]],['¿No está en la lista?',f.extra]]:null));
+  if(f.t==='sel'){if(f.o.length>8)return envuelve(k,rot(k),desplegable(k,f.o,nm,grupos(f.o),k==='area'?'Escribe cuál área':''));return envuelve(k,rot(k),fichas(k,f.o,null,OPCK[k]||OPC));}
+  const i=el('input',{type:'text',maxLength:200,value:v[k]||'','aria-labelledby':'r-'+k,inputMode:'text',autocomplete:'off',oninput:e=>{v[k]=e.target.value;guarda();const w=$('w-'+k);w.classList.remove('mal');w.querySelector('.err').textContent='';}});
   return envuelve(k,rot(k),i);
 }
 
@@ -804,11 +807,11 @@ function archivos(){
 
 /* ── validación, revisión y envío ── */
 function falta(k){const v=E.v,x=v[k];
-  if(k==='anonimo'&&E.mod==='SP')return'';if(k==='pacienteNombre')return['pacienteNombre','paciente'].some(q=>String(v[q]||'').trim())?'':'Escribe el nombre o el número. Si no los sabes, elige «No los conozco».';
-  if(k==='anonimo')return x===undefined?'Elige una de las dos.':'';if(k==='evidencias')return'';
-  if(['afectacion','hayDatos','hayActivo'].includes(k))return x===undefined?'Elige sí o no.':'';
+  if(k==='anonimo'||k==='evidencias')return'';if(k==='pacienteNombre')return['pacienteNombre','paciente'].some(q=>String(v[q]||'').trim())?'':'Escribe el nombre o el número. Si no los sabes, elige «No los conozco».';
+  if(k==='trabajador')return['trabajador','documento'].some(q=>String(v[q]||'').trim())?'':'Escribe el nombre o el número. Si no los sabes, elige «No sé quién es».';if(k==='documento')return'';
+  if(k==='afectacion')return x===undefined?'Elige sí o no.':'';
   const lleno=v[k+'Desc']||(Array.isArray(x)?x.length:String(x||'').trim());
-  if(oblig(k)&&!lleno)return({tipo:'Elige una opción para continuar.',servicio:'Elige el servicio. Si no lo sabes, elige «No lo sé».',pacienteEstado:'Elige una de las tres.',descripcion:'Cuéntanos qué ocurrió.',nombre:'Escribe tu nombre.',fecha:'Indica cuándo fue.',deteccion:'Indica cuándo se dieron cuenta.',sede:'Elige la sede.'})[k]||'Falta esta respuesta.';
+  if(oblig(k)&&!lleno)return({tipo:'Elige una opción para continuar.',servicio:'Elige el servicio. Si no lo sabes, elige «No lo sé».',pacienteEstado:'Elige una de las tres.',descripcion:'Cuéntanos qué ocurrió.',nombre:'Escribe tu nombre.',fecha:'Indica cuándo fue.',deteccion:'Indica cuándo se dieron cuenta.',sede:'Elige la sede.',clasificacion:'Elige la que más se parezca.',peligro:'Elige una opción para continuar.',area:'Elige el área. Si no la sabes, elige «No lo sé».',contraparte:'Elige una opción. Si no lo sabes, elige «No lo sé».',parte:'Señala al menos una parte del cuerpo.'})[k]||'Falta esta respuesta.';
   if((x==='Otro'||Array.isArray(x)&&x.includes('Otro'))&&!String(v[k+'Otro']||'').trim())return'Cuéntanos cuál.';
   if((k==='fecha'||k==='deteccion')&&x&&x>ahora().slice(0,x.length))return'La fecha y la hora no pueden ser futuras.';
   if(k==='deteccion'&&x&&v.fecha&&x<v.fecha)return'No puede ser antes de que ocurriera.';
@@ -816,16 +819,16 @@ function falta(k){const v=E.v,x=v[k];
   if(k==='descripcion'&&x.trim().length<20)return'Cuéntanos un poco más (mínimo 20 caracteres).';return'';}
 function validar(s,caja){let p;s.c.filter(toca).forEach(k=>{const w=$('w-'+k);if(!w)return;const e=falta(k);w.querySelector('.err').textContent=e;w.classList.toggle('mal',!!e);if(e&&!p)p=w;});
   if(p){p.scrollIntoView({behavior:'smooth',block:'center'});const i=p.querySelector('input:not([hidden]),textarea');if(i&&i.type!=='search'&&i.type!=='file')i.focus({preventScroll:true});}return!p;}
-const sinNombre=()=>!['nombre','numDocumento'].some(k=>String(E.v[k]||'').trim());
+const sinNombre=()=>!['nombre','numDocumento','contacto'].some(k=>String(E.v[k]||'').trim());
 function respuestas(){const v=E.v,o={};
-  MOD[E.mod].f.forEach(f=>{const k=f.k;if(f.t==='files'||f.t==='auto'||!toca(k)&&k!=='clasificacion'&&k!=='tipo')return;
-    let x=v[k];if(k==='anonimo')x=x||E.mod==='SP'&&sinNombre()?'Sí':'';else if(k==='tipoDocumento'&&!String(v.numDocumento||'').trim()||k==='tipoDocPaciente'&&!String(v.paciente||'').trim())x='';else if(x===true)x='Sí';else if(x===false)x='No';if(k==='parte'&&Array.isArray(x)){const u=x.includes('Otro')?['Otro']:[];x=agrupa(x.filter(y=>y!=='Otro')).map(w=>w.p+(w.q.length?': '+w.q.join(', '):'')).concat(u);}if(Array.isArray(x))x=x.map(y=>y==='Otro'&&v[k+'Otro']?'Otro: '+v[k+'Otro'].trim().replace(/;/g,','):y).join('; ');if(v[k+'Desc'])x=f.unk;if(x==='Otro'&&v[k+'Otro'])x='Otro: '+v[k+'Otro'].trim();
+  MOD[E.mod].f.forEach(f=>{const k=f.k;if(f.t==='files'||f.t==='auto'||!toca(k))return;
+    let x=v[k];if(k==='anonimo')x=x||sinNombre()?'Sí':'';else if(k==='tipoDocumento'&&!String(v.numDocumento||'').trim()||k==='tipoDocPaciente'&&!String(v.paciente||'').trim()||k==='tipoDocTrabajador'&&!String(v.documento||'').trim())x='';else if(x===true)x='Sí';else if(x===false)x='No';if(k==='parte'&&Array.isArray(x)){const u=x.includes('Otro')?['Otro']:[];x=agrupa(x.filter(y=>y!=='Otro')).map(w=>w.p+(w.q.length?': '+w.q.join(', '):'')).concat(u);}if(Array.isArray(x))x=x.map(y=>y==='Otro'&&v[k+'Otro']?'Otro: '+v[k+'Otro'].trim().replace(/;/g,','):y).join('; ');if(v[k+'Desc'])x=f.unk;if(x==='Otro'&&v[k+'Otro'])x='Otro: '+v[k+'Otro'].trim();
     x=String(x==null?'':x).trim();if(x)o[k]=x;});return o;}
 function fin(caja){
   const d=respuestas(),P_=pantallas();
   caja.append(el('p',{className:'frase grande',innerHTML:frase()}));
   const l=el('div',{className:'rev'});
-  P_.forEach((s,n)=>{if(s.id==='fin')return;const ks=s.c.concat(E.mod==='PDPSI'&&s.id==='tipo'&&!P_.some(x=>x.id==='clas')?['clasificacion']:[]).filter(k=>d[k]);const arch=s.c.includes('evidencias')&&E.arch.length;if(!ks.length&&!arch&&!s.c.includes('anonimo'))return;
+  P_.forEach((s,n)=>{if(s.id==='fin')return;const ks=s.c.filter(k=>d[k]);const arch=s.c.includes('evidencias')&&E.arch.length;if(!ks.length&&!arch&&!s.c.includes('anonimo'))return;
     const b=el('button',{type:'button',className:'rev-b','aria-label':'Editar: '+(typeof s.q==='function'?s.q(E.v):s.q)}),dl=el('span',{className:'rev-d'});
     ks.forEach(k=>{if(k==='anonimo')return;const z=el('span',{},el('small',{textContent:(rotulo(E.mod,k)||campo(E.mod,k).l).replace(/ <small>.*/,'')}),el('b',{textContent:/^(fecha|deteccion)$/.test(k)&&!E.v[k+'Desc']?legible(d[k]):k==='valor'?'$ '+Number(d[k]).toLocaleString('es-CO'):k==='sede'?sedeC(d[k]):(OPCK[k]||{})[d[k]]||OPC[d[k]]||d[k]}));dl.append(z);});
     if(s.c.includes('anonimo'))dl.prepend(el('span',{},el('small',{textContent:'Forma de reporte'}),el('b',{textContent:d.anonimo?'Anónimo':'Con mis datos'})));

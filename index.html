@@ -24836,6 +24836,11 @@ html.qs-dark .rp-em img{background:#fff;border-radius:8px;padding:4px 7px}
 html.qs-dark .rp-clo [aria-pressed=true]{border-color:#E8ECF5}html.qs-dark .rp-clo [aria-pressed=true] i{border-color:#E8ECF5}
 .rp-pc{flex:none;font-style:normal;font-size:11px;font-weight:600;color:#8A4B08;background:#FCF0DC;border-radius:7px;padding:4px 8px;white-space:nowrap}html.qs-dark .rp-pc{color:#F3C98B;background:#3A2C17}
 @media(max-width:560px){.rp-clo{grid-template-columns:1fr}.rp-cl{padding:14px 12px}}
+
+/* análisis del equipo */
+.rp-an{margin-top:16px;padding-top:15px;border-top:1px solid var(--rp-b)}.rp-an.solo{margin-top:0;padding-top:0;border-top:0}.rp-ac{display:block;margin-top:12px}.rp-ac>span{display:block;margin-bottom:6px;font-size:12.5px;font-weight:600;color:var(--rp-m)}.rp-ac .rp-clv{margin:0}
+.rp-ch{display:flex;flex-wrap:wrap;gap:7px}.rp-ch button{min-height:40px;padding:0 14px;border:1.5px solid var(--rp-b);border-radius:11px;background:var(--rp-bg);color:var(--rp-t);font-family:inherit;font-size:13.5px;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s}.rp-ch button:hover{border-color:var(--rp-m)}.rp-ch [aria-pressed=true]{border-color:var(--rp-a);background:color-mix(in srgb,var(--rp-a) 10%,var(--rp-bg));font-weight:600}
+.rp-ss{width:100%;min-height:44px;padding:0 12px;border:1.5px solid var(--rp-b);border-radius:11px;background:var(--rp-bg);color:var(--rp-t);font-family:inherit;font-size:14px}.rp-ch button:focus-visible,.rp-ss:focus-visible{outline:2px solid var(--rp-a);outline-offset:2px}
 </style>
 <script id="rp-js">
 /* Definiciones compartidas portal publico <-> modulo Reportes (generado) */
@@ -24859,22 +24864,56 @@ const servicios = [
   ];
 const L=t=>t.split("|"), NS="No sabe / No está seguro", SINO=["Sí","No",NS];
 const F=(k,l,t,x={})=>({k,l,t,req:true,...x}), S=(k,l,o,x)=>F(k,l,"sel",{o:L(o),...x}), M=(k,l,o,x)=>F(k,l,"multi",{o:L(o),...x});
-const nombre=F("nombre","Nombre del reportante","text"), sede=F("sede","Sede","sede"), auto=F("fechaReporte","Fecha y hora de reporte","auto",{req:false});
+const sede=F("sede","Sede","sede"), auto=F("fechaReporte","Fecha y hora de reporte","auto",{req:false});
 const ev=(l="Evidencias")=>F("evidencias",l,"files",{req:false}), desc=(h,l="Descripción de lo ocurrido")=>F("descripcion",l,"area",{help:h});
 const anon=[F("anonimo","Deseo realizar un reporte anónimo.","check",{req:false,help:"El formulario no pide datos de identificación. No se puede garantizar anonimato absoluto: la infraestructura podría registrar datos técnicos."}),
  F("nombre","Nombre completo","text",{si:v=>!v.anonimo}),F("cargo","Cargo o área","text",{req:false,si:v=>!v.anonimo}),F("contacto","Medio de contacto","text",{req:false,si:v=>!v.anonimo})];
 const sedeX=F("sede","Sede","sede",{extra:["No identificada","No aplica"]});
-const persona=v=>/accidente|enfermedad/.test(v.clasificacion||"")||v.afectacion;
 const PD="Protección de Datos Personales",SI="Seguridad de la Información",AMBOS=PD+" y "+SI,NOSE="No sé cómo clasificarlo";
 const T_PD=L("Acceso no autorizado a datos personales|Divulgación no autorizada de datos personales|Envío de información a destinatario incorrecto|Tratamiento de datos sin autorización cuando sea requerida|Uso de datos para finalidades no autorizadas|Pérdida o extravío de documentos|Hurto o pérdida de dispositivos con datos personales|Publicación no autorizada de imágenes o videos|Uso de canales de comunicación no autorizados|Alteración no autorizada de datos personales|Eliminación o destrucción indebida de datos|Incumplimiento de los derechos del titular|Tratamiento inadecuado de datos sensibles|Tratamiento inadecuado de datos personales de menores de edad|Transferencia o transmisión no autorizada de datos personales|Conservación o disposición inadecuada de datos personales|Otro").slice(0,-1),T_SI=L("Acceso no autorizado a sistemas de información|Compromiso o uso indebido de credenciales|Software malicioso (malware)|Secuestro de información (ransomware)|Phishing o ingeniería social|Suplantación de identidad digital|Pérdida o hurto de activos de información|Fuga o filtración de información|Alteración no autorizada de información|Eliminación o pérdida de información|Indisponibilidad de sistemas o servicios|Falla de infraestructura tecnológica|Falla en copias de seguridad|Uso de software o dispositivos no autorizados|Vulnerabilidad de seguridad identificada|Otro").slice(0,-1);
-const ns=v=>v.clasificacion===NOSE, verPD=v=>[PD,AMBOS,NOSE].includes(v.clasificacion)||v.hayDatos, verSI=v=>[SI,AMBOS,NOSE].includes(v.clasificacion)||v.hayActivo;
-const grupos=v=>{const g=[];if(v.clasificacion!==SI)g.push([ns(v)?PD:"",T_PD]);if(v.clasificacion!==PD)g.push([ns(v)?SI:"",T_SI]);g.push(["",["Otro"]]);return g;};
 const ATR={"Confidencialidad":"Acceso, consulta o divulgación no autorizada de información.","Integridad":"Modificación, alteración o afectación de la exactitud y completitud de la información.","Disponibilidad":"Imposibilidad o dificultad para acceder a la información o a los sistemas cuando se requieren.",[NS]:"El reportante no logra identificar el atributo de seguridad afectado."};
 const DOC_REP=L("Cédula de ciudadanía|Cédula de extranjería|Pasaporte|Permiso por Protección Temporal|Otro documento"),DOC_PAC=L("Cédula de ciudadanía|Tarjeta de identidad|Registro civil|Cédula de extranjería|Pasaporte|Permiso por Protección Temporal|Certificado de nacido vivo|Otro documento");
 /* Seguridad del Paciente: diez categorías; la clasificación definitiva la hace el equipo */
 const SP_CAT={"Caídas y lesiones":"Caídas, golpes, traumas o quemaduras.","Medicamentos y dispositivos médicos":"Medicamentos, insumos o dispositivos médicos.","Cirugía y anestesia":"Procedimientos quirúrgicos, anestesia o sedación.","Identificación y comunicación":"Identificación del paciente o comunicación asistencial.","Atención y diagnóstico":"Procesos asistenciales, diagnósticos, exámenes o remisiones.","Infecciones":"Infecciones asociadas a la atención en salud.","Equipos e infraestructura":"Equipos biomédicos, instalaciones o gases medicinales.","Documentación clínica":"Historia clínica o consentimiento informado.","Otra situación":"Situaciones no contempladas anteriormente.","No estoy seguro":"No sé cómo clasificar la situación."};
 /* los reportes hechos con la lista anterior se suman a la categoría que les corresponde */
 const SP_ANTES=t=>{if(SP_CAT[t])return t;const x=[[/^(Caída|Trauma|Quemadura)/,0],[/medicamentos|dispositivos/,1],[/quirúrgicos|anestesia/,2],[/^Identificación|comunicación/,3],[/proceso asistencial|diagnóstic|referencia/,4],[/^Infección/,5],[/biomédicos|infraestructura|gases/,6],[/historia|consentimiento/,7],[/^Otr/,8]].find(r=>r[0].test(t));return x?Object.keys(SP_CAT)[x[1]]:t;};
+/* demás reportes: pocas categorías para quien reporta. «de» trae las situaciones de la lista anterior: sirven para sumar lo ya reportado y para que el equipo precise el caso */
+const OTRA="Otra situación",DUDA="No estoy seguro",FIN_={[OTRA]:{d:"Situaciones no contempladas anteriormente.",de:[]},[DUDA]:{d:"No sé cómo clasificar la situación.",de:[]}};
+const CATS={
+SST:{"Caídas y golpes":{d:"Tropiezos, caídas, choques u objetos que caen.",de:L("Caída al mismo nivel|Caída a diferente nivel|Golpe o choque contra objetos|Caída de objetos")},
+ "Cortes y atrapamientos":{d:"Heridas con objetos o partes del cuerpo atrapadas.",de:L("Corte o laceración|Atrapamiento")},
+ "Pinchazos y fluidos biológicos":{d:"Agujas, bisturís, sangre u otros fluidos.",de:L("Accidente cortopunzante|Exposición a fluidos biológicos")},
+ "Químicos, quemaduras y electricidad":{d:"Sustancias, calor o contacto eléctrico.",de:L("Exposición a sustancias químicas|Quemadura|Contacto eléctrico")},
+ "Esfuerzos y posturas":{d:"Cargas, movimientos repetidos o malas posturas.",de:L("Sobreesfuerzo físico|Movimientos repetitivos|Posturas prolongadas o inadecuadas")},
+ "Agresiones y estrés laboral":{d:"Maltrato, amenazas, sobrecarga o acoso.",de:L("Agresión física o verbal|Exposición a factores psicosociales")},
+ "Accidentes de tránsito":{d:"En un vehículo o en la vía, por trabajo.",de:L("Accidente de tránsito")},
+ "Instalaciones, equipos y protección":{d:"Espacios o equipos en mal estado, o falta de elementos de protección.",de:L("Condición locativa insegura|Falla de maquinaria, equipos o herramientas|Uso inadecuado o ausencia de elementos de protección personal (EPP)")},...FIN_},
+PDPSI:{"Información enviada o divulgada":{d:"Datos enviados a quien no era, publicados o contados.",de:L("Envío de información a destinatario incorrecto|Divulgación no autorizada de datos personales|Publicación no autorizada de imágenes o videos|Uso de canales de comunicación no autorizados|Transferencia o transmisión no autorizada de datos personales|Fuga o filtración de información")},
+ "Accesos y contraseñas":{d:"Alguien entró sin permiso o usó la clave de otra persona.",de:L("Acceso no autorizado a datos personales|Acceso no autorizado a sistemas de información|Compromiso o uso indebido de credenciales")},
+ "Correos o mensajes engañosos":{d:"Enlaces falsos, estafas o alguien que se hace pasar por otro.",de:L("Phishing o ingeniería social|Suplantación de identidad digital")},
+ "Virus y programas no autorizados":{d:"Equipos infectados, archivos secuestrados o programas sin permiso.",de:L("Software malicioso (malware)|Secuestro de información (ransomware)|Uso de software o dispositivos no autorizados")},
+ "Pérdida o robo de documentos y equipos":{d:"Carpetas, celulares, computadores o memorias.",de:L("Pérdida o extravío de documentos|Hurto o pérdida de dispositivos con datos personales|Pérdida o hurto de activos de información")},
+ "Información cambiada o borrada":{d:"Datos modificados, dañados o eliminados.",de:L("Alteración no autorizada de datos personales|Eliminación o destrucción indebida de datos|Alteración no autorizada de información|Eliminación o pérdida de información")},
+ "Fallas de sistemas":{d:"Sistemas caídos, copias que fallan o debilidades de seguridad.",de:L("Indisponibilidad de sistemas o servicios|Falla de infraestructura tecnológica|Falla en copias de seguridad|Vulnerabilidad de seguridad identificada")},
+ "Uso indebido de datos personales":{d:"Datos usados sin autorización o para otro fin.",de:L("Tratamiento de datos sin autorización cuando sea requerida|Uso de datos para finalidades no autorizadas|Incumplimiento de los derechos del titular|Tratamiento inadecuado de datos sensibles|Tratamiento inadecuado de datos personales de menores de edad|Conservación o disposición inadecuada de datos personales")},...FIN_},
+SARLAFT:{"Efectivo y pagos inusuales":{d:"Mucho efectivo, pagos divididos o hechos por terceros.",de:L("Operaciones en efectivo inusuales|Fraccionamiento de operaciones|Pagos realizados por terceros sin justificación aparente")},
+ "Origen o motivo del dinero":{d:"No se entiende de dónde viene o para qué es.",de:L("Inconsistencias en el origen de los recursos|Operaciones sin justificación económica aparente|Movimientos financieros atípicos")},
+ "Documentos que no coinciden":{d:"Datos incompletos, dudosos o que no quieren entregar.",de:L("Inconsistencias en documentación|Posible falsedad o adulteración documental|Negativa injustificada a suministrar información")},
+ "Personas o empresas de riesgo":{d:"Aparecen en listas de control o no se sabe quién está detrás.",de:L("Posible coincidencia en listas restrictivas o vinculantes|Inconsistencias en la identificación del beneficiario final|Contratación con contrapartes de riesgo")},
+ "Controles que no se hicieron":{d:"Se omitió una verificación o un paso obligatorio.",de:L("Incumplimiento de la debida diligencia|Omisión de controles SARLAFT")},...FIN_},
+SICOF:{"Sobornos, regalos y favores":{d:"Dinero, regalos o ventajas a cambio de algo.",de:L("Soborno o cohecho|Favorecimiento indebido de terceros|Recepción indebida de regalos o beneficios")},
+ "Conflicto de interés":{d:"Un interés personal o familiar influye en una decisión.",de:L("Conflicto de interés no declarado")},
+ "Dinero o recursos de la institución":{d:"Alguien los toma o los usa para sí.",de:L("Apropiación indebida de recursos|Uso indebido de recursos institucionales")},
+ "Facturación, cobros y contabilidad":{d:"Cobros de más, servicios no prestados o cuentas alteradas.",de:L("Fraude en facturación de servicios de salud|Cobros indebidos|Fraude financiero o contable")},
+ "Contratación y compras":{d:"Contratos o compras fuera de las reglas.",de:L("Irregularidades en contratación|Irregularidades en compras y adquisiciones")},
+ "Documentos o información":{d:"Falsificados, alterados u ocultos.",de:L("Falsificación o adulteración documental|Manipulación de información institucional|Ocultamiento de información")},
+ "Abuso de autoridad u obstrucción":{d:"Presiones, órdenes indebidas o trabas a un control.",de:L("Abuso de autoridad|Obstrucción de actividades de control o auditoría")},...FIN_}};
+/* de la situación anterior a su categoría */
+const aCat=(m,t)=>{const c=CATS[m];if(m==="SP")return SP_ANTES(t);if(!c||c[t])return t;if(/^Otro(:|$)/.test(t))return OTRA;return Object.keys(c).find(k=>c[k].de.includes(t))||t;};
+const tipoCat=m=>F("tipo","¿Con qué está relacionada la situación?","sel",{o:Object.keys(CATS[m]),info:Object.fromEntries(Object.entries(CATS[m]).map(([k,x])=>[k,x.d]))}),sit=F("situacion","Situación específica","text",{req:false});
+/* quién reporta: igual en todos los reportes */
+const QUIEN=()=>[F("anonimo","Reporte anónimo","check",{req:false}),F("nombre","Nombre completo del reportante","text",{req:false}),F("tipoDocumento","Tipo de identificación del reportante","sel",{o:DOC_REP,req:false}),F("numDocumento","Número de identificación del reportante","text",{req:false})];
+const CARGO=[F("cargo","Cargo o área del reportante","text",{req:false}),F("contacto","Medio de contacto","text",{req:false})],AREAS=L("Gerencia|Contratación|Compras y adquisiciones|Facturación|Cartera|Contabilidad|Tesorería|Talento Humano|Atención Asistencial|Admisiones|Servicio Farmacéutico|Tecnología de la Información|Calidad|Otro|No identificado");
 const PEL={"Biológico":"Virus, bacterias, hongos, parásitos, picaduras, mordeduras, fluidos o excrementos.","Físico":"Ruido, iluminación, vibración, temperaturas extremas, radiaciones ionizantes y radiaciones no ionizantes.","Psicosocial":"Gestión organizacional, características de la organización del trabajo, características del grupo social de trabajo, condiciones de la tarea, interfase persona-tarea y jornada de trabajo.","Biomecánico":"Postura prolongada, mantenida o forzada; esfuerzo, movimiento repetitivo y manipulación manual de cargas.","Condiciones de seguridad":"Mecánico, eléctrico, locativo, tecnológico, accidentes de tránsito, públicos, trabajo en alturas y trabajo en espacios confinados.","Fenómenos naturales":"Movimiento sísmico, vendaval, inundación, derrumbe, lluvias y granizadas.","Químico":"Gases, vapores, polvos, ácidos y solventes de limpieza.",[NS]:"El reportante no logra identificar el tipo de peligro asociado a la situación."};
 const trab=v=>v.involucrado==="Sí, identificada";
 const MOD=[
@@ -24886,49 +24925,43 @@ const MOD=[
  F("descripcion","Descripción de lo sucedido","area",{help:"Cuéntanos qué ocurrió, cómo se identificó la situación, si tuvo alguna consecuencia para el paciente y qué acciones se tomaron, si las conoces."}),ev("Fotografías o evidencias"),
  S("pacienteEstado","¿Conoce los datos del paciente?","Identificado|No identificado|No aplica"),
  F("tipoDocPaciente","Tipo de identificación del paciente","sel",{o:DOC_PAC,req:false}),F("paciente","Número de identificación del paciente","text",{req:false}),F("pacienteNombre","Nombre completo del paciente","text",{req:false})]},
-{p:"PDPSI",c:"#7C3AED",t:"Protección de Datos Personales y Seguridad de la Información",d:"Reporte de incidentes e incumplimientos relacionados con el tratamiento y protección de datos personales, así como situaciones que comprometan la seguridad de la información institucional.",i:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9a2 2 0 0 1 4 0v2"/>',f:[nombre,sede,
- S("clasificacion","Clasificación preliminar del reporte",[PD,SI,NOSE].join("|")),
- S("tipo","¿Qué tipo de situación deseas reportar?","",{opc:ns,si:v=>v.clasificacion,dyn:v=>grupos(v),esp:"Especifica la situación *"}),
- M("adicionales","Tipificaciones adicionales","",{req:false,si:v=>v.clasificacion===AMBOS||ns(v),dyn:v=>grupos(v)}),
- F("hayDatos","Hay datos personales afectados","check",{req:false,si:v=>v.clasificacion===SI}),
- F("hayActivo","Hay un activo de información involucrado","check",{req:false,si:v=>v.clasificacion===PD}),
- M("tipoDato","Tipo de dato personal comprometido","Datos públicos|Datos semiprivados|Datos privados|Datos sensibles|"+NS,{x:NS,si:verPD,opc:ns}),
- S("menores","¿La situación involucra datos personales de niños, niñas o adolescentes?",SINO.join("|"),{si:verPD,opc:ns}),
- M("titulares","¿De quién son los datos personales afectados?","Paciente o usuario|Familiar o acompañante|Empleado o colaborador|Excolaborador|Proveedor|Contratista|Otro tercero|No identificado",{x:"No identificado",si:verPD,opc:ns}),
- F("numero","Número aproximado de personas afectadas","num",{si:verPD,opc:ns,unk:"No se conoce"}),
- S("sistema","Sistema o activo afectado","Historia clínica electrónica|Correo institucional|Red / Wi-Fi|Equipos de cómputo|Servidores|Aplicativo web|Copias de seguridad|Dispositivos móviles|Medios de almacenamiento extraíble|Bases de datos|Documentos físicos|Otro|No identificado|No aplica",{si:verSI,opc:ns}),
- M("atributos","¿Qué atributo de seguridad considera afectado?",Object.keys(ATR).join("|"),{x:NS,si:verSI,opc:ns,info:ATR}),
+{p:"PDPSI",c:"#7C3AED",t:"Protección de Datos Personales y Seguridad de la Información",d:"Reporte de incidentes e incumplimientos relacionados con el tratamiento y protección de datos personales, así como situaciones que comprometan la seguridad de la información institucional.",i:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9a2 2 0 0 1 4 0v2"/>',f:[...QUIEN(),sede,
+ S("clasificacion","Clasificación del reporte",[PD,SI,AMBOS].join("|")),tipoCat("PDPSI"),sit,
+ S("hayDatos","¿Hay datos personales afectados?","Sí|No|No lo sé"),S("hayActivo","¿Hay un sistema, equipo o documento afectado?","Sí|No|No lo sé"),
+ M("tipoDato","Tipo de dato personal comprometido","Datos públicos|Datos semiprivados|Datos privados|Datos sensibles|"+NS,{x:NS}),
+ S("menores","¿La situación involucra datos personales de niños, niñas o adolescentes?",SINO.join("|")),
+ M("titulares","¿De quién son los datos personales afectados?","Paciente o usuario|Familiar o acompañante|Empleado o colaborador|Excolaborador|Proveedor|Contratista|Otro tercero|No identificado",{x:"No identificado"}),
+ F("numero","Número aproximado de personas afectadas","num",{unk:"No se conoce"}),
+ S("sistema","Sistema o activo afectado","Historia clínica electrónica|Correo institucional|Red / Wi-Fi|Equipos de cómputo|Servidores|Aplicativo web|Copias de seguridad|Dispositivos móviles|Medios de almacenamiento extraíble|Bases de datos|Documentos físicos|Otro|No identificado|No aplica",{}),
+ M("atributos","¿Qué atributo de seguridad considera afectado?",Object.keys(ATR).join("|"),{x:NS,info:ATR}),
  F("fecha","Fecha y hora de ocurrencia","dt",{unk:"No se conoce"}),F("deteccion","Fecha y hora de identificación o detección","dt"),auto,
  S("estado","Estado actual del incidente","Activo / En curso|Controlado|No estoy seguro"),
  desc("Describa de forma clara y objetiva lo sucedido, indicando qué ocurrió, dónde, cuándo y cómo se identificó la situación, los datos personales, sistemas o activos de información comprometidos y las medidas adoptadas hasta el momento, cuando aplique. Enfóquese en los hechos observados, sin realizar suposiciones ni señalar responsables. Evite incluir información personal que no sea necesaria para la gestión del reporte."),ev()]},
-{p:"SST",c:"#D97706",t:"Seguridad y Salud en el Trabajo",d:"Reporte de accidentes, incidentes laborales, actos y condiciones inseguras.",r:"Responsable del SG-SST",i:'<path d="M4 20h16"/><path d="M6 20V10l6-5 6 5v10"/><path d="M10 20v-6h4v6"/>',f:[nombre,
+{p:"SST",c:"#D97706",t:"Seguridad y Salud en el Trabajo",d:"Reporte de accidentes, incidentes laborales, actos y condiciones inseguras.",r:"Responsable del SG-SST",i:'<path d="M4 20h16"/><path d="M6 20V10l6-5 6 5v10"/><path d="M10 20v-6h4v6"/>',f:[...QUIEN(),
  S("involucrado","¿Hay un trabajador involucrado o afectado?","Sí, identificada|No identificado|No aplica"),
  F("trabajador","Nombre completo del trabajador involucrado o afectado","text",{si:trab}),
- F("documento","Número de identificación del trabajador involucrado o afectado","text",{si:trab}),sede,F("servicio","Área o servicio donde ocurrió","sel",{o:servicios}),
+ F("tipoDocTrabajador","Tipo de identificación del trabajador","sel",{o:DOC_REP,req:false}),F("documento","Número de identificación del trabajador involucrado o afectado","text",{si:trab}),sede,F("servicio","Área o servicio donde ocurrió","sel",{o:servicios.concat("Pasillos","Otro","No lo sé")}),
  S("clasificacion","Clasificación preliminar del reporte","Presunto accidente de trabajo|Incidente de trabajo (casi accidente)|Sospecha de enfermedad laboral|Condición insegura|Acto inseguro|Otro",{help:"Es preliminar y deberá ser validada por el responsable del SG-SST."}),
- S("tipo","¿Qué tipo de situación deseas reportar?","Caída al mismo nivel|Caída a diferente nivel|Golpe o choque contra objetos|Caída de objetos|Atrapamiento|Corte o laceración|Accidente cortopunzante|Exposición a fluidos biológicos|Exposición a sustancias químicas|Sobreesfuerzo físico|Movimientos repetitivos|Posturas prolongadas o inadecuadas|Contacto eléctrico|Quemadura|Agresión física o verbal|Accidente de tránsito|Exposición a factores psicosociales|Condición locativa insegura|Falla de maquinaria, equipos o herramientas|Uso inadecuado o ausencia de elementos de protección personal (EPP)|Otro"),
+ tipoCat("SST"),sit,
  F("peligro","Tipo de peligro asociado","cards",{info:PEL}),
- F("afectacion","Hubo una afectación física o de salud","check",{req:false,si:v=>v.clasificacion&&!/accidente|enfermedad/.test(v.clasificacion)}),
- S("parte","Parte del cuerpo afectada","Cabeza|Rostro|Ojos|Cuello|Hombros|Brazos|Codos|Muñecas|Manos y dedos|Tórax|Abdomen|Espalda|Cadera|Piernas|Rodillas|Tobillos|Pies|Múltiples partes del cuerpo|No aplica|Otro",{si:persona}),
- F("fecha","Fecha y hora del evento","dt",{unk:"Fecha desconocida"}),auto,S("atencion","¿Requirió atención médica?","Sí|No|No aplica",{si:persona}),desc("Describa de forma clara y objetiva lo sucedido, indicando qué ocurrió, dónde, cuándo y cómo se identificó la situación, así como las condiciones presentes al momento del evento y las medidas adoptadas, cuando aplique. Enfóquese en los hechos observados, sin hacer suposiciones ni señalar responsables."),ev()]},
+ F("afectacion","¿Hubo lesión o afectación de salud?","check",{req:false}),
+ S("parte","Parte del cuerpo afectada","Cabeza|Rostro|Ojos|Cuello|Hombros|Brazos|Codos|Muñecas|Manos y dedos|Tórax|Abdomen|Espalda|Cadera|Piernas|Rodillas|Tobillos|Pies|Múltiples partes del cuerpo|No aplica|Otro"),
+ F("fecha","Fecha y hora del evento","dt",{unk:"Fecha desconocida"}),auto,S("atencion","¿Requirió atención médica?","Sí|No|No aplica"),desc("Describa de forma clara y objetiva lo sucedido, indicando qué ocurrió, dónde, cuándo y cómo se identificó la situación, así como las condiciones presentes al momento del evento y las medidas adoptadas, cuando aplique. Enfóquese en los hechos observados, sin hacer suposiciones ni señalar responsables."),ev()]},
 {p:"SARLAFT",c:"#0F766E",t:"SARLAFT – LA/FT/FPADM",d:"Reporte de señales de alerta y posibles operaciones inusuales relacionadas con el lavado de activos, financiación del terrorismo y financiación de la proliferación de armas de destrucción masiva.",r:"Oficial de Cumplimiento o responsable autorizado",i:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="M12 8v5M12 16h.01"/>',
  sub:"Sistema de Administración del Riesgo de Lavado de Activos, Financiación del Terrorismo y Financiación de la Proliferación de Armas de Destrucción Masiva.",
- aviso:"🔒 La información suministrada será tratada de manera reservada y gestionada exclusivamente por el personal autorizado. El presente formulario constituye un canal interno de reporte y no corresponde a un Reporte de Operación Sospechosa (ROS) ante la UIAF. La clasificación definitiva y la necesidad de realizar reportes externos corresponden al Oficial de Cumplimiento o responsable autorizado.",f:[...anon,sedeX,
- S("clasificacion","Clasificación preliminar del reporte","Señal de alerta|Posible operación inusual|Posible operación sospechosa|Incumplimiento de controles SARLAFT|No sé cómo clasificarlo|Otro"),
- S("tipo","¿Qué tipo de situación deseas reportar?","Operaciones en efectivo inusuales|Fraccionamiento de operaciones|Pagos realizados por terceros sin justificación aparente|Inconsistencias en documentación|Posible falsedad o adulteración documental|Negativa injustificada a suministrar información|Inconsistencias en el origen de los recursos|Operaciones sin justificación económica aparente|Posible coincidencia en listas restrictivas o vinculantes|Inconsistencias en la identificación del beneficiario final|Movimientos financieros atípicos|Contratación con contrapartes de riesgo|Incumplimiento de la debida diligencia|Omisión de controles SARLAFT|Otro"),
+ aviso:"🔒 La información suministrada será tratada de manera reservada y gestionada exclusivamente por el personal autorizado. El presente formulario constituye un canal interno de reporte y no corresponde a un Reporte de Operación Sospechosa (ROS) ante la UIAF. La clasificación definitiva y la necesidad de realizar reportes externos corresponden al Oficial de Cumplimiento o responsable autorizado.",f:[...QUIEN(),...CARGO,sedeX,
+ S("clasificacion","Clasificación del reporte","Señal de alerta|Posible operación inusual|Posible operación sospechosa|Incumplimiento de controles SARLAFT|Otro"),tipoCat("SARLAFT"),sit,
  S("contraparte","Contraparte relacionada","Paciente o usuario|Proveedor|Contratista|Colaborador|Cliente institucional|Accionista o asociado|Aliado estratégico|Otro|No identificado"),
- F("area","Área o proceso relacionado","text"),F("fecha","Fecha de identificación de la situación","date",{unk:"Fecha desconocida"}),auto,F("valor","Valor aproximado de la operación (COP)","num",{req:false}),
+ S("area","Área o proceso relacionado",AREAS.join("|")),F("fecha","Fecha de identificación de la situación","date",{unk:"Fecha desconocida"}),auto,F("valor","Valor aproximado de la operación (COP)","num",{req:false}),
  desc("Describa de manera clara y objetiva la situación identificada, indicando los hechos observados, las personas o contrapartes relacionadas, las fechas y demás información relevante, cuando se conozca. Evite emitir juicios, realizar acusaciones o afirmar la existencia de actividades ilícitas sin el análisis correspondiente.","Descripción de los hechos"),ev("Documentos, fotografías o evidencias")]},
 {p:"SICOF",c:"#9F1239",t:"SICOF – Corrupción, Opacidad y Fraude",d:"Reporte de posibles situaciones de corrupción, opacidad y fraude.",r:"Responsable designado del SICOF",i:'<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7h6ZM19 7l-3 7h6Z"/>',
- sub:"Subsistema de Administración del Riesgo de Corrupción, Opacidad y Fraude.",aviso:"🔒 La información suministrada será tratada de manera reservada y su consulta estará restringida al personal autorizado para la gestión y análisis del reporte.",f:[...anon,sedeX,
- S("clasificacion","Clasificación preliminar del reporte","Posible acto de corrupción|Posible acto de fraude|Posible acto de opacidad|Conflicto de interés|Incumplimiento de controles institucionales|No sé cómo clasificarlo|Otro"),
- S("tipo","¿Qué tipo de situación deseas reportar?","Soborno o cohecho|Conflicto de interés no declarado|Favorecimiento indebido de terceros|Apropiación indebida de recursos|Fraude financiero o contable|Fraude en facturación de servicios de salud|Falsificación o adulteración documental|Manipulación de información institucional|Ocultamiento de información|Irregularidades en contratación|Irregularidades en compras y adquisiciones|Cobros indebidos|Abuso de autoridad|Uso indebido de recursos institucionales|Recepción indebida de regalos o beneficios|Obstrucción de actividades de control o auditoría|Otro"),
- S("area","Área o proceso relacionado","Gerencia|Contratación|Compras y adquisiciones|Facturación|Cartera|Contabilidad|Tesorería|Talento Humano|Atención Asistencial|Admisiones|Servicio Farmacéutico|Tecnología de la Información|Calidad|Otro|No identificado"),
+ sub:"Subsistema de Administración del Riesgo de Corrupción, Opacidad y Fraude.",aviso:"🔒 La información suministrada será tratada de manera reservada y su consulta estará restringida al personal autorizado para la gestión y análisis del reporte.",f:[...QUIEN(),...CARGO,sedeX,
+ S("clasificacion","Clasificación del reporte","Posible acto de corrupción|Posible acto de fraude|Posible acto de opacidad|Conflicto de interés|Incumplimiento de controles institucionales|Otro"),tipoCat("SICOF"),sit,S("area","Área o proceso relacionado",AREAS.join("|")),
  F("fecha","Fecha de ocurrencia o identificación de la situación","date",{unk:"Fecha desconocida"}),auto,
  desc("Describa los hechos identificados de manera clara y objetiva, indicando qué ocurrió, dónde, cuándo y cómo tuvo conocimiento de la situación. Incluya únicamente la información relevante y evite realizar acusaciones o emitir juicios sin contar con los elementos correspondientes.","Descripción de los hechos"),ev("Documentos, fotografías o evidencias")]}];
 
 
-window.QREP_DEF={SP_ANTES,sedes:sedesPorInstitucion,servicios,MOD,L,T_PD,T_SI,PD,SI,AMBOS,NOSE,DB:'https://qualisig-auditorias-default-rtdb.firebaseio.com',INST:{foca:{n:'FOCA',d:'Fundación Oftalmológica del Caribe'},viu:{n:'VIU',d:'Clínica Oftalmológica Internacional'}}};
+window.QREP_DEF={SP_ANTES,CATS,aCat,ATR,OTRA,DUDA,sedes:sedesPorInstitucion,servicios,MOD,L,T_PD,T_SI,PD,SI,AMBOS,NOSE,DB:'https://qualisig-auditorias-default-rtdb.firebaseio.com',INST:{foca:{n:'FOCA',d:'Fundación Oftalmológica del Caribe'},viu:{n:'VIU',d:'Clínica Oftalmológica Internacional'}}};
 })();
 /* ═══ Módulo Reportes · dashboards de los reportes recibidos por QR ═══ */
 window.QREP=(function(){
@@ -24973,26 +25006,34 @@ function boot(u){
 }
 function aplicar(correo,v){
   S.admin=correo||v.app===true||v.adm===true;S.rol={};MODS.forEach(m=>{if(v[m]==='gestor'||v[m]==='lector')S.rol[m]=v[m];});
-  const firma=misMods().map(m=>m+(CLAS[m]&&puedeClas(m)?'g':'l')).join()+S.admin,tab=$('tab-reportes');
+  const firma=misMods().map(m=>m+(conGestion(m)&&puedeClas(m)?'g':'l')).join()+S.admin,tab=$('tab-reportes');
   tab.hidden=!misMods().length;
   if(firma===S.firma)return;S.firma=firma;
   sueltaTodo(datos);S.rep={};S.ges={};S.conocidos=null;S.sel=null;S.error=false;
   if(tab.hidden){if($('module-reportes').classList.contains('active'))switchModule('auditorias');return;}
   misMods().forEach(m=>{
     oye(datos,'reportes/'+m,s=>{S.rep[m]=s.val()||{};cambio();},()=>{S.rep[m]={};S.error=true;cambio();});
-    if(CLAS[m])oye(datos,'reportes_gestion/'+m,s=>{S.ges[m]=s.val()||{};cambio();},()=>{S.ges[m]={};cambio();});
+    if(conGestion(m))oye(datos,'reportes_gestion/'+m,s=>{S.ges[m]=s.val()||{};cambio();},()=>{S.ges[m]={};cambio();});
   });
   if($('module-reportes').classList.contains('active'))render();
 }
 /* ── clasificación: en estos reportes la pone quien los recibe, no quien reporta ── */
-const CLAS={SP:[['Evento adverso','La atención le causó un daño al paciente','#b91c1c'],['Incidente (sin daño al paciente)','Algo falló, pero no hubo daño','#b45309'],['Indicio de atención insegura','Una señal de alerta que conviene revisar','#1e3c72'],['Complicación clínica','Se debe a la enfermedad, no a la atención','#1e3c72']]};
+const CLAS={SP:[['Evento adverso','La atención le causó un daño al paciente','#b91c1c'],['Incidente (sin daño al paciente)','Algo falló, pero no hubo daño','#b45309'],['Indicio de atención insegura','Una señal de alerta que conviene revisar','#1e3c72'],['Complicación clínica','Se debe a la enfermedad, no a la atención','#1e3c72']],
+  PDPSI:[[D.PD,'Información de personas expuesta, perdida o mal usada','#7567D8'],[D.SI,'Sistemas, equipos, claves o archivos en riesgo','#1e3c72'],[D.AMBOS,'Se afectaron las dos cosas','#b45309']],
+  SARLAFT:[['Señal de alerta','Un hecho que se sale de lo normal','#b45309'],['Posible operación inusual','No encaja con el perfil o la actividad','#b45309'],['Posible operación sospechosa','Es inusual y no tiene explicación razonable','#b91c1c'],['Incumplimiento de controles SARLAFT','No se aplicó un control establecido','#1e3c72'],['Otro','Ninguna de las anteriores','#64748b']],
+  SICOF:[['Posible acto de corrupción','Uso del cargo para un beneficio indebido','#b91c1c'],['Posible acto de fraude','Un engaño para obtener provecho','#b91c1c'],['Posible acto de opacidad','Información oculta o poco transparente','#b45309'],['Conflicto de interés','Un interés personal puede influir en una decisión','#1e3c72'],['Incumplimiento de controles institucionales','No se aplicó un control establecido','#1e3c72'],['Otro','Ninguna de las anteriores','#64748b']]};
+/* análisis: lo que antes se le preguntaba a quien reporta y ahora precisa el equipo. m: varias respuestas */
+const ANA={SST:[['situacion','Situación específica']],SARLAFT:[['situacion','Situación específica']],SICOF:[['situacion','Situación específica']],
+  PDPSI:[['tipoDato','Tipo de dato comprometido',['Datos públicos','Datos semiprivados','Datos privados','Datos sensibles']],['atributos','Atributo de seguridad afectado',['Confidencialidad','Integridad','Disponibilidad']],['situacion','Situación específica']]};
+const conGestion=m=>!!(CLAS[m]||ANA[m]);
 const puedeClas=m=>S.admin||S.rol[m]==='gestor',porClas=x=>!!CLAS[x.m]&&!x.d.clasificacion;
 /* ── lectura de los reportes ── */
 const SEDES_OK=new Set(Object.values(D.sedes).flat().concat(['No identificada','No aplica']));
 const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const mesDe=t=>dia(t).slice(0,7),mesTxt=k=>MES[+k.slice(5)-1]+' '+k.slice(0,4);
 function lista(){
-  const out=[];misMods().forEach(m=>Object.entries(S.rep[m]||{}).forEach(([id,r])=>{if(!r||!r.createdAt)return;const g=m==='SP'&&(S.ges[m]||{})[id]||{},d=Object.assign({},r.data);if(CLAS[m]){if(d.clasificacion===D.NOSE)delete d.clasificacion;if(g.clasificacion)d.clasificacion=g.clasificacion;}
+  const out=[];misMods().forEach(m=>Object.entries(S.rep[m]||{}).forEach(([id,r])=>{if(!r||!r.createdAt)return;const g=conGestion(m)&&(S.ges[m]||{})[id]||{},d=Object.assign({},r.data);if(CLAS[m]){if(String(d.clasificacion||'').startsWith(D.NOSE))delete d.clasificacion;if(g.clasificacion)d.clasificacion=g.clasificacion;}
+    if(m!=='SP'&&d.tipo){const c=D.aCat(m,d.tipo);if(c!==d.tipo){d.situacion=d.tipo;d.tipo=c;}}(ANA[m]||[]).forEach(([k])=>{if(g[k])d[k]=g[k];else if(g[k]==='')delete d[k];});
     if(m==='SP'&&d.tipo){const n=D.SP_ANTES(d.tipo);if(n!==d.tipo){d.tipoPrevio=d.tipo;d.tipo=n;}}
     out.push({id,m,r,d,g,t:r.createdAt,inst:r.inst==='VIU'?'VIU':'FOCA',sede:SEDES_OK.has(d.sede)?d.sede:'Sin sede',mes:mesDe(r.createdAt),copia:!!r.remitidoDe,anon:d.anonimo==='Sí'});}));
   return out.sort((a,b)=>b.t-a.t);
@@ -25017,10 +25058,11 @@ function indicadores(L){
   const n=L.length,c=re=>L.filter(x=>re.test(x.d.clasificacion||'')).length,de=v=>n?pct(v,n)+'% del total':'—',hoy=mesDe(Date.now()),ant=(()=>{const d=new Date(hoy+'-15T12:00');d.setMonth(d.getMonth()-1);return mesDe(d.getTime());})();
   const eM=L.filter(x=>x.mes===hoy).length,aM=L.filter(x=>x.mes===ant).length,s=new Set(L.map(x=>x.sede).filter(q=>q!=='Sin sede'&&q!=='No aplica'&&q!=='No identificada')).size,R='#b91c1c',A='#b45309',V='#15803d',Z='#1e3c72';
   const tot=['Reportes',n,s+(s===1?' sede':' sedes'),''],k=(t,v,col)=>[t,v,de(v),v?col:''];
+  if(CLAS[S.vista]&&S.vista!=='SP'){const p=L.filter(porClas).length;if(n)tot[2]=p?p+' por clasificar':'todos clasificados';}
   switch(S.vista){
   case'SP':{const p=L.filter(porClas).length;return[['Reportes',n,p?p+' por clasificar':n?'todos clasificados':'—',''],k('Eventos adversos',c(/^Evento adverso/),R),k('Incidentes sin daño',c(/^Incidente/),A),k('Atención insegura',c(/^Indicio/),Z),k('Complicaciones',c(/^Complicación/),Z)];}
   case'SST':{const at=L.filter(x=>x.d.atencion==='Sí').length;return[tot,k('Presuntos accidentes',c(/^Presunto/),R),k('Casi accidentes',c(/^Incidente/),A),k('Actos y condiciones',c(/insegur/),Z),['Atención médica',at,'requirieron atención',at?R:'']];}
-  case'PDPSI':{const me=L.filter(x=>x.d.menores==='Sí').length,ac=L.filter(x=>/^Activo/.test(x.d.estado||'')).length;return[tot,k('Datos personales',c(/^Protección/),Z),k('Seguridad de la información',c(/^Seguridad/),Z),['En curso al reportar',ac,de(ac),ac?R:''],['Con datos de menores',me,de(me),me?A:'']];}
+  case'PDPSI':{const me=L.filter(x=>x.d.menores==='Sí').length,ac=L.filter(x=>/^Activo/.test(x.d.estado||'')).length;return[tot,k('Datos personales',c(/Protección de Datos/),Z),k('Seguridad de la información',c(/Seguridad de la/),Z),['En curso al reportar',ac,de(ac),ac?R:''],['Con datos de menores',me,de(me),me?A:'']];}
   case'SARLAFT':{const v=L.reduce((t,x)=>t+(+x.d.valor||0),0),cv=L.filter(x=>+x.d.valor).length;return[tot,k('Señales de alerta',c(/^Señal/),A),k('Posible inusual',c(/inusual/),A),k('Posible sospechosa',c(/sospechosa/),R),['Valor reportado',v?plata(v):'—',cv?cv+(cv===1?' reporte con valor':' reportes con valor'):'sin valores','']];}
   case'SICOF':return[tot,k('Corrupción',c(/corrupción/),R),k('Fraude',c(/fraude/),R),k('Opacidad',c(/opacidad/),A),k('Conflicto de interés',c(/^Conflicto/),A)];}
   const an=L.filter(x=>x.anon).length,ev=L.filter(x=>+x.r.nAdj).length;
@@ -25121,17 +25163,35 @@ const cabM=(m,t,s)=>`<header><span>${emblema(m,40)}</span><div><h3>${t}</h3><p>$
 const busca=k=>{const i=k.indexOf('|');return lista().find(x=>x.m===k.slice(0,i)&&x.id===k.slice(i+1));};
 function verSit(k){const i=k.indexOf('|'),m=k.slice(0,i),t=k.slice(i+1),L=filtrados().filter(x=>x.m===m&&(x.d.tipo||'Sin especificar').split(': ')[0]===t&&(!S.pill||clasDe(x)===S.pill)),s=new Set(L.map(x=>x.sede));
   abreModal(cabM(m,esc(corto(t)),`${L.length} ${L.length===1?'reporte':'reportes'} en ${s.size} ${s.size===1?'sede':'sedes'}`)+`<div class="rp-mc">${L.map(x=>`<button type="button" class="rp-obs" data-rep="${x.m}|${esc(x.id)}"><small>${esc(x.sede)} · ${fecha(x.t)}</small><p>${esc((x.d.descripcion||'Sin descripción').slice(0,240))}</p></button>`).join('')}</div>`);}
-const etiqueta=(m,k)=>CLAS[m]&&k==='clasificacion'?'Clasificación del evento':(INFO[m].f.find(f=>f.k===k)||{}).l||k;
+const etiqueta=(m,k)=>CLAS[m]&&k==='clasificacion'?(m==='SP'?'Clasificación del evento':'Clasificación'):(INFO[m].f.find(f=>f.k===k)||{}).l||k;
 const valor=(k,v)=>/^(fecha|deteccion)$/.test(k)&&/^\d{4}-\d\d-\d\d/.test(v)?v.slice(8,10)+'/'+v.slice(5,7)+'/'+v.slice(0,4)+(v[10]==='T'?' '+v.slice(11,16):''):k==='valor'&&/^\d+$/.test(v)?'$ '+mil(v):v;
 const camposDe=x=>{const o=INFO[x.m].f.map(f=>f.k).filter(k=>x.d[k]);return o.concat(Object.keys(x.d).filter(k=>!o.includes(k)));};
+const enAna=(m,k)=>(ANA[m]||[]).some(a=>a[0]===k);
 function verRep(k){const x=busca(k);if(!x)return;S.sel=k;
-  abreModal(cabM(x.m,esc(x.r.radicado),`${esc(INFO[x.m].t)} · ${x.inst} · recibido ${fecha(x.t)}`)+`<div class="rp-mc">${CLAS[x.m]?'<section class="rp-cl" id="rp-cl"></section>':''}<dl class="rp-dl">${camposDe(x).filter(c=>!(CLAS[x.m]&&c==='clasificacion')).map(c=>`<div><dt>${esc(etiqueta(x.m,c))}</dt><dd>${esc(valor(c,String(x.d[c])))}</dd></div>`).join('')}</dl>${+x.r.nAdj?`<div id="rp-adj" class="rp-adj"><button type="button" class="rp-btn" data-adj>Ver evidencias (${+x.r.nAdj})</button></div>`:''}</div><footer><button type="button" class="rp-btn pri" data-uno>Descargar PDF</button></footer>`);pintaClas();}
+  abreModal(cabM(x.m,esc(x.r.radicado),`${esc(INFO[x.m].t)} · ${x.inst} · recibido ${fecha(x.t)}`)+`<div class="rp-mc">${conGestion(x.m)?'<section class="rp-cl" id="rp-cl"></section>':''}<dl class="rp-dl">${camposDe(x).filter(c=>!(CLAS[x.m]&&c==='clasificacion')&&!enAna(x.m,c)).map(c=>`<div><dt>${esc(etiqueta(x.m,c))}</dt><dd>${esc(valor(c,String(x.d[c])))}</dd></div>`).join('')}</dl>${+x.r.nAdj?`<div id="rp-adj" class="rp-adj"><button type="button" class="rp-btn" data-adj>Ver evidencias (${+x.r.nAdj})</button></div>`:''}</div><footer><button type="button" class="rp-btn pri" data-uno>Descargar PDF</button></footer>`);pintaClas();}
 function pintaClas(){
   const s=$('rp-cl'),x=S.sel&&busca(S.sel);if(!s||!x)return;const ed=puedeClas(x.m),c=x.d.clasificacion||'',g=x.g;
   const nota=!c?(ed?'Lee el reporte y elige la que corresponda.':'Aún no se ha clasificado.'):g.clasificacion?`${esc(g.clasPor||'')}${g.clasEn?(g.clasPor?' · ':'')+fecha(g.clasEn):''}`:'La eligió quien reportó.'+(ed?' Confírmala o cámbiala.':'');
   const f=s.contains(document.activeElement)&&document.activeElement.dataset.clas;
-  s.innerHTML=`<div class="rp-clh"><h4>Clasificación del evento</h4><p>${nota}</p></div>`+(ed?`<div class="rp-clo" role="group" aria-label="Clasificación del evento">${CLAS[x.m].map(([o,t,k])=>`<button type="button" data-clas="${esc(o)}" aria-pressed="${o===c}" style="--k:${k}"><i></i><span><b>${esc(o)}</b><small>${esc(t)}</small></span></button>`).join('')}</div>`:c?`<p class="rp-clv">${esc(c)}</p>`:'');
-  if(f){const b=[...s.querySelectorAll('[data-clas]')].find(z=>z.dataset.clas===f);if(b)b.focus();}}
+  const tC=x.m==='SP'?'Clasificación del evento':'Clasificación',fa=s.contains(document.activeElement)&&document.activeElement.dataset.ana;
+  s.innerHTML=(CLAS[x.m]?`<div class="rp-clh"><h4>${tC}</h4><p>${nota}</p></div>`+(ed?`<div class="rp-clo" role="group" aria-label="${tC}">${CLAS[x.m].map(([o,t,k])=>`<button type="button" data-clas="${esc(o)}" aria-pressed="${o===c.split(': ')[0]}" style="--k:${k}"><i></i><span><b>${esc(o)}</b><small>${esc(t)}</small></span></button>`).join('')}</div>`:c?`<p class="rp-clv">${esc(c)}</p>`:''):'')+pintaAna(x,ed);
+  if(f){const b=[...s.querySelectorAll('[data-clas]')].find(z=>z.dataset.clas===f);if(b)b.focus();}else if(fa){const b=[...s.querySelectorAll('[data-ana]')].find(z=>z.dataset.ana===fa);if(b)b.focus();}}
+/* precisiones del equipo */
+function pintaAna(x,ed){
+  const A=ANA[x.m];if(!A)return'';const t=k=>String(x.d[k]||'');if(!ed&&!A.some(a=>t(a[0])))return'';
+  return`<div class="rp-an${CLAS[x.m]?'':' solo'}"><div class="rp-clh"><h4>Análisis del equipo</h4>${ed?'<p>Se guarda al elegir. Es opcional.</p>':''}</div>`+A.map(([k,n,o])=>{const v=t(k);
+    if(!ed)return v?`<div class="rp-ac"><span>${n}</span><p class="rp-clv">${esc(v)}</p></div>`:'';
+    if(o){const a=v.split('; ');return`<div class="rp-ac"><span>${n}</span><div class="rp-ch" role="group" aria-label="${n}">${o.map(q=>`<button type="button" data-ana="${k}|${esc(q)}" aria-pressed="${a.includes(q)}">${esc(q)}</button>`).join('')}</div></div>`;}
+    const C=D.CATS[x.m],suya=C[x.d.tipo]&&C[x.d.tipo].de.length?x.d.tipo:'',op=c=>C[c].de.map(q=>opt(q,q,v)).join(''),fuera=v&&!Object.values(C).some(c=>c.de.includes(v));
+    return`<label class="rp-ac"><span>${n}</span><select class="rp-ss" data-ana="${k}"><option value="">Sin precisar</option>${fuera?opt(v,v,v):''}${(suya?[suya]:[]).concat(Object.keys(C).filter(c=>c!==suya&&C[c].de.length)).map(c=>`<optgroup label="${esc(c)}">${op(c)}</optgroup>`).join('')}</select></label>`;}).join('')+'</div>';}
+async function anota(k,v){
+  const x=busca(S.sel),a=x&&(ANA[x.m]||[]).find(q=>q[0]===k);if(!a||guardando||!puedeClas(x.m))return;
+  const antes=String(x.d[k]||'');if(antes===v)return;const t=firebase.database.ServerValue.TIMESTAMP,ref=db.ref('reportes_gestion/'+x.m+'/'+x.id),q=ref.child('log').push().key,yoN=yo().slice(0,120);guardando=true;
+  try{await ref.update({[k]:v,['log/'+q]:{uid:S.uid,nombre:yoN,t,txt:`${a[1]}: ${antes?`de «${antes}» a `:''}«${v||'sin precisar'}»`}});}
+  catch(e){toast(/permission/i.test(e.code||e.message||'')?'Tu usuario puede ver este reporte, pero no analizarlo. Pide el acceso «Ver y clasificar».':'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.','error');}
+  guardando=false;pintaClas();}
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('.rp-zona select[data-ana]'))anota(t.dataset.ana,t.value);});
+function anaBoton(t){const[k,o]=t.dataset.ana.split('|'),x=busca(S.sel);if(!x)return;const L=ANA[x.m].find(q=>q[0]===k)[2],a=String(x.d[k]||'').split('; ').filter(q=>L.includes(q)),n=a.includes(o)?a.filter(q=>q!==o):L.filter(q=>q===o||a.includes(q));anota(k,n.join('; '));}
 let guardando=false;
 async function clasifica(o){
   const x=busca(S.sel);if(!x||guardando||!puedeClas(x.m)||!CLAS[x.m].some(c=>c[0]===o)||x.g.clasificacion===o)return;
@@ -25288,8 +25348,8 @@ async function accesos(b){
   if(!b.isConnected||!S.admin)return;
   S.acceso=acc||{};S.admins=adm||{};
   const P=Object.entries(per||{}).map(([uid,p])=>({uid,n:(p&&(p.nombre||p.email))||uid,e:(p&&p.email)||''})).sort((a,z)=>a.n.localeCompare(z.n));
-  b.innerHTML=`<p style="font-size:13px;color:var(--rp-m);margin:0 0 12px">Cada persona ve solo los tipos que le asignes. En Seguridad del Paciente, <b>Ver y clasificar</b> permite además definir si es evento adverso, incidente u otro. <b>Administrador</b> ve todos y asigna accesos.</p>
-  <div class="rp-tw"><table><thead><tr><th>Persona</th>${MODS.map(m=>`<th>${CORTO[m]}</th>`).join('')}<th>Administrador</th></tr></thead><tbody>${P.map(p=>`<tr style="cursor:default"><td>${esc(p.n)}<small>${esc(p.e)}</small></td>${MODS.map(m=>{if(esApp(p.uid))return '<td><small>Todo (administrador)</small></td>';const v=(S.acceso[m]||{})[p.uid]||'';return `<td><select data-acc="${m}|${esc(p.uid)}" aria-label="${CORTO[m]} para ${esc(p.n)}">${opt('','Sin acceso',v)}${CLAS[m]?opt('gestor','Ver y clasificar',v)+opt('lector','Solo ver',v):opt(v||'lector','Con acceso',v)}</select></td>`;}).join('')}<td><input type="checkbox" data-adm="${esc(p.uid)}" ${esApp(p.uid)?'checked disabled':S.admins[p.uid]===true?'checked':''} aria-label="Administrador ${esc(p.n)}"></td></tr>`).join('')}</tbody></table></div>`;
+  b.innerHTML=`<p style="font-size:13px;color:var(--rp-m);margin:0 0 12px">Cada persona ve solo los tipos que le asignes. <b>Solo ver</b> consulta los reportes. <b>Ver y clasificar</b> permite además definir la clasificación y completar el análisis. <b>Administrador</b> ve todos y asigna accesos.</p>
+  <div class="rp-tw"><table><thead><tr><th>Persona</th>${MODS.map(m=>`<th>${CORTO[m]}</th>`).join('')}<th>Administrador</th></tr></thead><tbody>${P.map(p=>`<tr style="cursor:default"><td>${esc(p.n)}<small>${esc(p.e)}</small></td>${MODS.map(m=>{if(esApp(p.uid))return '<td><small>Todo (administrador)</small></td>';const v=(S.acceso[m]||{})[p.uid]||'';return `<td><select data-acc="${m}|${esc(p.uid)}" aria-label="${CORTO[m]} para ${esc(p.n)}">${opt('','Sin acceso',v)}${conGestion(m)?opt('gestor','Ver y clasificar',v)+opt('lector','Solo ver',v):opt(v||'lector','Con acceso',v)}</select></td>`;}).join('')}<td><input type="checkbox" data-adm="${esc(p.uid)}" ${esApp(p.uid)?'checked disabled':S.admins[p.uid]===true?'checked':''} aria-label="Administrador ${esc(p.n)}"></td></tr>`).join('')}</tbody></table></div>`;
   const set=async(path,v,el)=>{try{await db.ref(path).set(v);toast('Acceso actualizado','success');try{QCF.log('reportes','Cambió un acceso',path,String(v));}catch(e){}}catch(e){toast('No se pudo guardar el acceso. Revisa las reglas de Firebase.','error');}};
   b.querySelectorAll('[data-acc]').forEach(s=>s.onchange=()=>{const [m,u]=s.dataset.acc.split('|');set('config/reportes/acceso/'+m+'/'+u,s.value||null,s);});
   b.querySelectorAll('[data-adm]').forEach(c=>c.onchange=()=>set('config/reportes/admins/'+c.dataset.adm,c.checked?true:null,c));
@@ -25303,7 +25363,7 @@ function permisos(uid){
     if(!c.isConnected)return;
     const todo=app===true;
     c.innerHTML=todo?'<p class="qa-hint">Es administrador de Qualisig: ya ve todos los reportes.</p>':
-      MODS.map(m=>{const v=((acc||{})[m]||{})[uid]||'';return `<label class="qa-it"><span class="qa-itt"><b>${esc(INFO[m].t)}</b><small>${esc(CORTO[m])}</small></span><select class="rp-sel" data-rp="${m}">${opt('','Sin acceso',v)}${CLAS[m]?opt('gestor','Ver y clasificar',v)+opt('lector','Solo ver',v):opt(v||'lector','Con acceso',v)}</select></label>`;}).join('')+
+      MODS.map(m=>{const v=((acc||{})[m]||{})[uid]||'';return `<label class="qa-it"><span class="qa-itt"><b>${esc(INFO[m].t)}</b><small>${esc(CORTO[m])}</small></span><select class="rp-sel" data-rp="${m}">${opt('','Sin acceso',v)}${conGestion(m)?opt('gestor','Ver y clasificar',v)+opt('lector','Solo ver',v):opt(v||'lector','Con acceso',v)}</select></label>`;}).join('')+
       `<label class="qa-it"><span class="qa-itt"><b>Administrar reportes</b><small>Ve todos los tipos y asigna accesos</small></span><span class="qa-tgl"><input type="checkbox" data-rp="admin" ${adm===true?'checked':''}><span class="qa-tg"></span></span></label>`;
     c.querySelectorAll('[data-rp]').forEach(el=>el.addEventListener('change',async e=>{e.stopPropagation();
       const k=el.dataset.rp,path=k==='admin'?'config/reportes/admins/'+uid:'config/reportes/acceso/'+k+'/'+uid,val=k==='admin'?(el.checked||null):(el.value||null);
@@ -25323,6 +25383,7 @@ document.addEventListener('click',e=>{
   if((t=c('[data-sit]')))return verSit(t.dataset.sit);
   if((t=c('[data-rep]')))return verRep(t.dataset.rep);
   if((t=c('[data-clas]')))return clasifica(t.dataset.clas);
+  if((t=c('button[data-ana]')))return anaBoton(t);
   if(c('[data-adj]'))return verAdj();
   if((t=c('[data-uno]')))return unoPDF();
   if((t=c('[data-act]')))switch(t.dataset.act){case'png':return qrPNG();case'imprimir':return imprimir();case'copiar':return navigator.clipboard.writeText($('rp-url').value).then(()=>toast('Enlace copiado','success'));}
