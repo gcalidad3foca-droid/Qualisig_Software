@@ -24870,16 +24870,22 @@ const T_PD=L("Acceso no autorizado a datos personales|Divulgación no autorizada
 const ns=v=>v.clasificacion===NOSE, verPD=v=>[PD,AMBOS,NOSE].includes(v.clasificacion)||v.hayDatos, verSI=v=>[SI,AMBOS,NOSE].includes(v.clasificacion)||v.hayActivo;
 const grupos=v=>{const g=[];if(v.clasificacion!==SI)g.push([ns(v)?PD:"",T_PD]);if(v.clasificacion!==PD)g.push([ns(v)?SI:"",T_SI]);g.push(["",["Otro"]]);return g;};
 const ATR={"Confidencialidad":"Acceso, consulta o divulgación no autorizada de información.","Integridad":"Modificación, alteración o afectación de la exactitud y completitud de la información.","Disponibilidad":"Imposibilidad o dificultad para acceder a la información o a los sistemas cuando se requieren.",[NS]:"El reportante no logra identificar el atributo de seguridad afectado."};
+const DOC_REP=L("Cédula de ciudadanía|Cédula de extranjería|Pasaporte|Permiso por Protección Temporal|Otro documento"),DOC_PAC=L("Cédula de ciudadanía|Tarjeta de identidad|Registro civil|Cédula de extranjería|Pasaporte|Permiso por Protección Temporal|Certificado de nacido vivo|Otro documento");
+/* Seguridad del Paciente: diez categorías; la clasificación definitiva la hace el equipo */
+const SP_CAT={"Caídas y lesiones":"Caídas, golpes, traumas o quemaduras.","Medicamentos y dispositivos médicos":"Medicamentos, insumos o dispositivos médicos.","Cirugía y anestesia":"Procedimientos quirúrgicos, anestesia o sedación.","Identificación y comunicación":"Identificación del paciente o comunicación asistencial.","Atención y diagnóstico":"Procesos asistenciales, diagnósticos, exámenes o remisiones.","Infecciones":"Infecciones asociadas a la atención en salud.","Equipos e infraestructura":"Equipos biomédicos, instalaciones o gases medicinales.","Documentación clínica":"Historia clínica o consentimiento informado.","Otra situación":"Situaciones no contempladas anteriormente.","No estoy seguro":"No sé cómo clasificar la situación."};
+/* los reportes hechos con la lista anterior se suman a la categoría que les corresponde */
+const SP_ANTES=t=>{if(SP_CAT[t])return t;const x=[[/^(Caída|Trauma|Quemadura)/,0],[/medicamentos|dispositivos/,1],[/quirúrgicos|anestesia/,2],[/^Identificación|comunicación/,3],[/proceso asistencial|diagnóstic|referencia/,4],[/^Infección/,5],[/biomédicos|infraestructura|gases/,6],[/historia|consentimiento/,7],[/^Otr/,8]].find(r=>r[0].test(t));return x?Object.keys(SP_CAT)[x[1]]:t;};
 const PEL={"Biológico":"Virus, bacterias, hongos, parásitos, picaduras, mordeduras, fluidos o excrementos.","Físico":"Ruido, iluminación, vibración, temperaturas extremas, radiaciones ionizantes y radiaciones no ionizantes.","Psicosocial":"Gestión organizacional, características de la organización del trabajo, características del grupo social de trabajo, condiciones de la tarea, interfase persona-tarea y jornada de trabajo.","Biomecánico":"Postura prolongada, mantenida o forzada; esfuerzo, movimiento repetitivo y manipulación manual de cargas.","Condiciones de seguridad":"Mecánico, eléctrico, locativo, tecnológico, accidentes de tránsito, públicos, trabajo en alturas y trabajo en espacios confinados.","Fenómenos naturales":"Movimiento sísmico, vendaval, inundación, derrumbe, lluvias y granizadas.","Químico":"Gases, vapores, polvos, ácidos y solventes de limpieza.",[NS]:"El reportante no logra identificar el tipo de peligro asociado a la situación."};
 const trab=v=>v.involucrado==="Sí, identificada";
 const MOD=[
-{p:"SP",c:"#D6456A",t:"Seguridad del Paciente",d:"Reporte de eventos adversos, incidentes y situaciones de atención insegura.",r:"Líder de Seguridad del Paciente",i:'<path d="M12 21s-7-4.6-7-10.5A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 7 4.5C19 16.4 12 21 12 21Z"/>',f:[anon[0],F("nombre","Nombre del reportante","text",{si:v=>!v.anonimo}),
- S("clasificacion","Clasificación preliminar del evento","Evento adverso|Incidente (sin daño al paciente)|Indicio de atención insegura|Complicación clínica|No sé cómo clasificarlo",{help:"La clasificación definitiva la realizará el equipo de Seguridad del Paciente después del análisis."}),
- S("tipo","¿Qué tipo de evento deseas reportar?","Caída de paciente|Trauma, golpe o lesión accidental|Identificación incorrecta del paciente|Evento relacionado con medicamentos|Evento relacionado con dispositivos médicos|Evento relacionado con equipos biomédicos|Evento relacionado con procedimientos quirúrgicos|Evento relacionado con anestesia o sedación|Infección asociada a la atención en salud (IAAS)|Falla en el proceso asistencial|Falla en la comunicación asistencial|Evento relacionado con el diagnóstico|Evento relacionado con ayudas diagnósticas|Evento relacionado con la historia clínica|Evento relacionado con el consentimiento informado|Evento relacionado con referencia y contrarreferencia|Evento relacionado con gases medicinales|Evento relacionado con infraestructura y ambiente físico|Quemadura o lesión térmica o química|Otro",{esp:"Especifique el tipo de evento"}),
- sede,F("servicio","Servicio donde se presentó el evento","sel",{o:servicios}),F("fecha","Fecha del incidente o evento","date",{unk:"Fecha desconocida"}),auto,
- S("pacienteEstado","Identificación del paciente","Identificado|No identificado|No aplica",{opc:v=>v.clasificacion==="Indicio de atención insegura"}),
- F("paciente","Número o dato de identificación del paciente","text",{si:v=>v.pacienteEstado==="Identificado"}),
- desc("Describa de forma clara y objetiva lo sucedido, incluyendo qué ocurrió, dónde, cuándo y cómo se identificó el evento. Enfóquese en los hechos observados, sin hacer suposiciones ni señalar responsables. Incluya únicamente la información necesaria para la gestión del reporte."),ev("Fotografías o evidencias")]},
+{p:"SP",c:"#D6456A",t:"Seguridad del Paciente",d:"Reporte de eventos adversos, incidentes y situaciones de atención insegura.",r:"Líder de Seguridad del Paciente",i:'<path d="M12 21s-7-4.6-7-10.5A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 7 4.5C19 16.4 12 21 12 21Z"/>',f:[anon[0],F("nombre","Nombre completo del reportante","text",{req:false}),
+ F("tipoDocumento","Tipo de identificación del reportante","sel",{o:DOC_REP,req:false}),F("numDocumento","Número de identificación del reportante","text",{req:false}),
+ S("clasificacion","Clasificación del evento","Evento adverso|Incidente (sin daño al paciente)|Indicio de atención insegura|Complicación clínica|No sé cómo clasificarlo"),
+ F("tipo","¿Con qué está relacionada la situación?","sel",{o:Object.keys(SP_CAT),info:SP_CAT}),F("tipoPrevio","Situación elegida (lista anterior)","text",{req:false}),
+ sede,F("servicio","Servicio donde ocurrió","sel",{o:servicios.concat("Pasillos","Otro","No lo sé")}),F("fecha","Fecha de lo ocurrido","date",{unk:"Fecha desconocida"}),auto,
+ F("descripcion","Descripción de lo sucedido","area",{help:"Cuéntanos qué ocurrió, cómo se identificó la situación, si tuvo alguna consecuencia para el paciente y qué acciones se tomaron, si las conoces."}),ev("Fotografías o evidencias"),
+ S("pacienteEstado","¿Conoce los datos del paciente?","Identificado|No identificado|No aplica"),
+ F("tipoDocPaciente","Tipo de identificación del paciente","sel",{o:DOC_PAC,req:false}),F("paciente","Número de identificación del paciente","text",{req:false}),F("pacienteNombre","Nombre completo del paciente","text",{req:false})]},
 {p:"PDPSI",c:"#7C3AED",t:"Protección de Datos Personales y Seguridad de la Información",d:"Reporte de incidentes e incumplimientos relacionados con el tratamiento y protección de datos personales, así como situaciones que comprometan la seguridad de la información institucional.",i:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9a2 2 0 0 1 4 0v2"/>',f:[nombre,sede,
  S("clasificacion","Clasificación preliminar del reporte",[PD,SI,NOSE].join("|")),
  S("tipo","¿Qué tipo de situación deseas reportar?","",{opc:ns,si:v=>v.clasificacion,dyn:v=>grupos(v),esp:"Especifica la situación *"}),
@@ -24922,7 +24928,7 @@ const MOD=[
  desc("Describa los hechos identificados de manera clara y objetiva, indicando qué ocurrió, dónde, cuándo y cómo tuvo conocimiento de la situación. Incluya únicamente la información relevante y evite realizar acusaciones o emitir juicios sin contar con los elementos correspondientes.","Descripción de los hechos"),ev("Documentos, fotografías o evidencias")]}];
 
 
-window.QREP_DEF={sedes:sedesPorInstitucion,servicios,MOD,L,T_PD,T_SI,PD,SI,AMBOS,NOSE,DB:'https://qualisig-auditorias-default-rtdb.firebaseio.com',INST:{foca:{n:'FOCA',d:'Fundación Oftalmológica del Caribe'},viu:{n:'VIU',d:'Clínica Oftalmológica Internacional'}}};
+window.QREP_DEF={SP_ANTES,sedes:sedesPorInstitucion,servicios,MOD,L,T_PD,T_SI,PD,SI,AMBOS,NOSE,DB:'https://qualisig-auditorias-default-rtdb.firebaseio.com',INST:{foca:{n:'FOCA',d:'Fundación Oftalmológica del Caribe'},viu:{n:'VIU',d:'Clínica Oftalmológica Internacional'}}};
 })();
 /* ═══ Módulo Reportes · dashboards de los reportes recibidos por QR ═══ */
 window.QREP=(function(){
@@ -24987,6 +24993,7 @@ const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Di
 const mesDe=t=>dia(t).slice(0,7),mesTxt=k=>MES[+k.slice(5)-1]+' '+k.slice(0,4);
 function lista(){
   const out=[];misMods().forEach(m=>Object.entries(S.rep[m]||{}).forEach(([id,r])=>{if(!r||!r.createdAt)return;const g=m==='SP'&&(S.ges[m]||{})[id]||{},d=Object.assign({},r.data);if(CLAS[m]){if(d.clasificacion===D.NOSE)delete d.clasificacion;if(g.clasificacion)d.clasificacion=g.clasificacion;}
+    if(m==='SP'&&d.tipo){const n=D.SP_ANTES(d.tipo);if(n!==d.tipo){d.tipoPrevio=d.tipo;d.tipo=n;}}
     out.push({id,m,r,d,g,t:r.createdAt,inst:r.inst==='VIU'?'VIU':'FOCA',sede:SEDES_OK.has(d.sede)?d.sede:'Sin sede',mes:mesDe(r.createdAt),copia:!!r.remitidoDe,anon:d.anonimo==='Sí'});}));
   return out.sort((a,b)=>b.t-a.t);
 }
@@ -25000,7 +25007,7 @@ const plata=n=>n>=1e9?'$'+(n/1e9).toLocaleString('es-CO',{maximumFractionDigits:
 const COL={TODO:'#1E3C72',SP:'#2B8FC7',PDPSI:'#7567D8',SST:'#D9820F',SARLAFT:'#1F8C7E',SICOF:'#BF3F61'};
 const NOMV=m=>m==='TODO'?'Consolidado institucional':INFO[m].t;
 const DIMS={TODO:[['_tipo','Tipo de reporte'],['servicio','Servicio'],['_anon','Forma de reporte']],
-  SP:[['servicio','Servicio'],['tipo','Tipo de evento'],['pacienteEstado','Identificación del paciente'],['_anon','Forma de reporte']],
+  SP:[['servicio','Servicio'],['tipo','Relacionada con'],['pacienteEstado','Datos del paciente'],['_anon','Forma de reporte']],
   SST:[['peligro','Peligro asociado'],['parte','Parte del cuerpo'],['servicio','Servicio o área'],['atencion','Atención médica']],
   PDPSI:[['sistema','Sistema o activo'],['tipoDato','Tipo de dato'],['titulares','Titulares'],['atributos','Atributo afectado'],['estado','Estado al reportar']],
   SARLAFT:[['contraparte','Contraparte'],['area','Área o proceso'],['_anon','Forma de reporte']],
@@ -25143,7 +25150,7 @@ function pintaAdj(L){
 /* ── informes: PDF, PowerPoint y Excel con los filtros que estén puestos ── */
 const NAVY='1E3662',GRIS='5B6880',LINEA='DDE3EC',SUAVE='F5F8FB';
 const RGB=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16));};
-const PRIVADOS=['nombre','cargo','contacto','paciente','trabajador','documento'];
+const PRIVADOS=['nombre','cargo','contacto','paciente','trabajador','documento','tipoDocumento','numDocumento','tipoDocPaciente','pacienteNombre'];
 const libs={};const carga=(u,ok)=>ok()?Promise.resolve():(libs[u]||(libs[u]=new Promise((a,z)=>{const s=document.createElement('script');s.src=u;s.onload=()=>ok()?a():z(new Error('lib'));s.onerror=()=>{delete libs[u];s.remove();z(new Error('red'));};document.head.append(s);})));
 const imgDe=src=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src;});
 async function emblemaPNG(m){if(m==='SP')return SP_ICO;if(m==='TODO')return null;
